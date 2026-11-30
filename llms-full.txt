@@ -28,7 +28,7 @@ Rules that are easy to get wrong:
 - `repeat i from a to b` counts down when a > b, so `repeat k from 0 to len(xs) - 1` runs twice on an empty list. Guard it with `if len(xs) > 0 then`. Walk backwards when removing items.
 - `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 500).
 - Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = 0 "Type" options "A|B|C"` (value = position from 0), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
-- Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`). See section 15 of the language reference.
+- Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Avoid `:=` in tools (the tool then reruns on every bar). Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
@@ -473,6 +473,8 @@ Rules:
   tool draws past the last candle.
 - Other inputs (numbers, yes/no, colours, `options`) appear in the drawing's settings.
 
+Avoid `:=` in a tool: without it the tool runs on the newest bar only, which keeps dragging smooth.
+
 Functions made for tools (they also work in indicators):
 
 | Function | Meaning |
@@ -483,9 +485,33 @@ Functions made for tools (they also work in indicators):
 | `bar_time(bar)` | open time of any bar, future bars estimated from the chart's timeframe |
 | `bar_date(bar, tz?)` | that time as text (date only on daily charts and above) |
 | `high_between(bar1, bar2)` / `low_between(bar1, bar2)` | highest high / lowest low between two bars |
+| `time_bar(time)` | the bar number at a time in ms, future times too (the inverse of `bar_time`) |
+
+##### Astronomy (moon and planets)
+
+Built in, with no outside service. Times are in ms (`time`, a point like `a`, or `next_moon(...)`), and the
+time defaults to the bar's own time. Longitudes are tropical (0 = Aries 0°, 30 = Taurus 0° …), seen from Earth.
+
+| Function | Meaning |
+|---|---|
+| `moon_phase(time?)` | 0 new moon, 0.25 first quarter, 0.5 full moon, 0.75 last quarter |
+| `next_moon(time, phase)` | time of the next new (0), first quarter (0.25), full (0.5) or last quarter (0.75) moon; within a few hours of the published times |
+| `planet(name, time?, helio?)` | longitude 0..360 of `"sun"`, `"moon"`, `"mercury"`, `"venus"`, `"mars"`, `"jupiter"`, `"saturn"`, `"uranus"`, `"neptune"`, `"pluto"` (or `"المريخ"` …); `helio` = `yes` for the view from the Sun. Error well under 1°, 1800–2050 |
+| `retrograde(name, time?)` | `yes` while the planet moves backwards as seen from Earth |
+
+```via
+tool "Next full moons"
+input a = point "Start"
+if a > 0 then
+  repeat k from 0 to 3
+    let fm = next_moon(next_moon(a, 0.5) + k * 29.530589 * 86400000 - 3 * 86400000, 0.5)
+    vline(time_bar(fm), "Full moon " + bar_date(time_bar(fm), 2), gold)
+  end
+end
+```
 
 `style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
-`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`; the header keyword is `أداة`.
+`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`, `شمعة_الوقت`, `طور_القمر`, `القمر_التالي`, `كوكب`, `تراجع`; the header keyword is `أداة`.
 
 ## Part 3. Every built-in series, function and keyword
 
@@ -614,6 +640,16 @@ Functions made for tools (they also work in indicators):
 | `bar_date(bar, tz?)` | Date of a bar as text: "2026-11-30" on daily charts and above, "2026-11-30 14:00" below. <br>تاريخ الشمعة نصًا: "2026-11-30" على اليومي وما فوقه، و"2026-11-30 14:00" على ما دونه. | `bar_date(a_bar + 55, 2)` |
 | `high_between(bar1, bar2)` | Highest high from bar1 to bar2 (both included). <br>أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). | `high_between(a_bar, b_bar)` |
 | `low_between(bar1, bar2)` | Lowest low from bar1 to bar2 (both included). <br>أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). |  |
+| `time_bar(time)` | The bar number at a time in ms (the bar it falls in), counted on past the last bar, so a future date gets a future bar. <br>رقم الشمعة عند وقت بالمللي ثانية (الشمعة التي يقع فيها)، ويُحسب بعد آخر شمعة أيضًا، فيعطي التاريخ القادم شمعة قادمة. | `vline(time_bar(next_moon(time, 0.5)), "Full moon")` |
+
+#### Astronomy (moon and planets) · الفلك (القمر والكواكب)
+
+| Function | Meaning | Example |
+|---|---|---|
+| `moon_phase(time?)` | Moon phase from 0 to 1: 0 new moon, 0.25 first quarter, 0.5 full moon, 0.75 last quarter. Default time: this bar. <br>طور القمر من 0 إلى 1: 0 محاق، 0.25 تربيع أول، 0.5 بدر، 0.75 تربيع أخير. الوقت الافتراضي: وقت الشمعة. | `moon_phase() > 0.45 and moon_phase() < 0.55` |
+| `next_moon(time, phase)` | Time in ms of the next new (0), first quarter (0.25), full (0.5) or last quarter (0.75) moon after a time. Within a few hours of the published times. <br>وقت المحاق (0) أو التربيع الأول (0.25) أو البدر (0.5) أو التربيع الأخير (0.75) التالي بعد وقت معيّن، بالمللي ثانية. الفرق عن الأوقات المنشورة ساعات قليلة. | `next_moon(time, 0)` |
+| `planet(name, time?, helio?)` | Ecliptic longitude 0..360 of "sun", "moon", "mercury" ... "pluto" (or the Arabic names), tropical, as seen from Earth; helio = yes for the view from the Sun. Error well under 1 degree, 1800-2050. <br>خط طول البرج من 0 إلى 360 لـ "sun" و"moon" و"mercury" حتى "pluto" (أو أسمائها بالعربية)، استوائي ومن الأرض، وhelio = yes للرؤية من الشمس. الخطأ أقل كثيرًا من درجة واحدة بين 1800 و2050. | `planet("mars")` |
+| `retrograde(name, time?)` | yes while the planet moves backwards as seen from Earth (never for the sun and moon). <br>yes ما دام الكوكب في حركة تراجعية كما تُرى من الأرض (لا تنطبق على الشمس والقمر). | `retrograde("mercury")` |
 
 #### Text, time and higher timeframes (Via 0.2) · النصوص والوقت والأطر الزمنية الأعلى (ڤيا 0.2)
 
@@ -686,6 +722,11 @@ Functions made for tools (they also work in indicators):
 - `تاريخ_شمعة` = `bar_date`
 - `أعلى_بين` = `high_between`
 - `أدنى_بين` = `low_between`
+- `شمعة_الوقت` = `time_bar`
+- `طور_القمر` = `moon_phase`
+- `القمر_التالي` = `next_moon`
+- `كوكب` = `planet`
+- `تراجع` = `retrograde`
 
 #### Keywords and their Arabic spellings
 
@@ -1410,6 +1451,59 @@ if a > 0 and a_price > 0 then
     hline(dn, to_text(deg) + "°  " + to_text(dn, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
   end
   new_label(a_bar, a_price, "0°  " + to_text(a_price, 2), lineColor, "left")
+end
+```
+
+### tool-moon-cycles
+
+Drawing tool: new and full moons and Mercury retrograde from one point
+
+أداة رسم: المحاق والبدر وتراجع عطارد من نقطة واحدة
+
+```via
+# en: Drawing tool: new and full moons and Mercury retrograde from one point
+# ar: أداة رسم: المحاق والبدر وتراجع عطارد من نقطة واحدة
+
+tool "Moon cycles"
+# One click on a candle. Vertical lines mark the next new and full moons from there, also in the future,
+# and boxes shade the times Mercury moves backwards. Built-in astronomy, a few hours from the published times.
+
+input a = point "Start · البداية"
+input count = 6 "Moon cycles · عدد دورات القمر" 1..24
+input showNew = yes "New moons · المحاق"
+input showFull = yes "Full moons · البدر"
+input showRx = yes "Mercury retrograde · تراجع عطارد"
+input tz = 2 "Time zone, hours from UTC · المنطقة الزمنية بالساعات من UTC" -12..14
+input fullColor = #c9a227 "Full moon colour · لون البدر"
+input newColor = #7480ff "New moon colour · لون المحاق"
+
+let day = 86400000
+if a > 0 then
+  # The first new and full moons after the click, then one lunation (29.53 days) apart, each found exactly.
+  let firstNew = next_moon(a, 0)
+  let firstFull = next_moon(a, 0.5)
+  repeat k from 0 to count - 1
+    let nm = next_moon(firstNew + k * 29.530589 * day - 3 * day, 0)
+    let fm = next_moon(firstFull + k * 29.530589 * day - 3 * day, 0.5)
+    if showNew then vline(time_bar(nm), "● " + bar_date(time_bar(nm), tz), newColor, "dashed")
+    if showFull then vline(time_bar(fm), "○ " + bar_date(time_bar(fm), tz), fullColor, "solid")
+  end
+  # Mercury retrograde: find each day it turns backwards, then the day it turns forward again, and shade between.
+  if showRx then
+    let top = high_between(a_bar - 100, a_bar) * 1.02
+    let bottom = low_between(a_bar - 100, a_bar) * 0.98
+    repeat d from 0 to round(count * 29.53)
+      let t = a + d * day
+      if retrograde("mercury", t) and not retrograde("mercury", t - day) then
+        repeat e from 1 to 30
+          let u = t + e * day
+          if not retrograde("mercury", u) and retrograde("mercury", u - day) then
+            new_box(time_bar(t), top, time_bar(u), bottom, fade(rose, 0.5), fade(rose, 0.06), "☿ R")
+          end
+        end
+      end
+    end
+  end
 end
 ```
 
@@ -3781,5 +3875,6 @@ Values in quotes below are examples.
 | `bad_point` | "a value" needs a bar number and a price for each point | "a value" تحتاج إلى رقم شمعة وسعر لكل نقطة |
 | `bad_cell` | cell row must be 0-29 and column 0-11 | يجب أن يكون صف الخلية من 0 إلى 29 والعمود من 0 إلى 11 |
 | `bad_panel` | unknown panel place "3" (use "top_right", "top_left", "bottom_right" or "bottom_left") | مكان لوحة غير معروف "3" (المتاح: "top_right", "top_left", "bottom_right", "bottom_left") |
+| `bad_planet` | unknown body "3" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto") | جرم غير معروف "3" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية) |
 | `bad_field` | unknown field "3" (use "open", "high", "low" or "close") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close") |
 | `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |

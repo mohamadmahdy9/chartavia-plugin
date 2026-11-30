@@ -20,6 +20,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [tool-time-cycles](../examples/basics/tool-time-cycles.via) | Drawing tool: Fibonacci time cycles from a low and a high | أداة رسم: دورات فيبوناتشي الزمنية من قاع وقمة |  |
 | [tool-swing-levels](../examples/basics/tool-swing-levels.via) | Drawing tool: your own retracement levels from a swing | أداة رسم: مستويات تصحيح تختارها أنت من موجة |  |
 | [tool-square-of-nine](../examples/basics/tool-square-of-nine.via) | Drawing tool: square-of-nine price levels from one point | أداة رسم: مستويات مربع التسعة من نقطة واحدة |  |
+| [tool-moon-cycles](../examples/basics/tool-moon-cycles.via) | Drawing tool: new and full moons and Mercury retrograde from one point | أداة رسم: المحاق والبدر وتراجع عطارد من نقطة واحدة |  |
 | [expert-average-cross](../examples/basics/expert-average-cross.via) | Expert: trade the average cross | خبير: تداول تقاطع المتوسطات |  |
 | [expert-rsi-reversion](../examples/basics/expert-rsi-reversion.via) | Expert: RSI mean reversion with stop and target | خبير: الارتداد بمؤشر القوة النسبية مع وقف وهدف |  |
 | [expert-breakout](../examples/basics/expert-breakout.via) | Expert: channel breakout with ATR stop | خبير: اختراق القناة مع وقف بالـ ATR |  |

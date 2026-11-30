@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
+exports.barOfTime = barOfTime;
+const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
 exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "erase", "cell", "panel"]);
 exports.MAX_OBJECTS = 500; // per type; the oldest is removed when a script makes more
@@ -59,6 +61,27 @@ function timeOfBar(t, b) {
     gaps.sort((x, y) => x - y);
     const step = gaps.length ? gaps[gaps.length >> 1] : 0;
     return k < 0 ? t[0] + k * step : t[n - 1] + (k - n + 1) * step;
+}
+/** The bar a time falls in (the last bar that opens at or before it); before the first or after the last bar, counted at the bar spacing. */
+function barOfTime(t, ms) {
+    const n = t.length;
+    if (!n || !Number.isFinite(ms))
+        return null;
+    if (ms >= t[0] && ms <= t[n - 1]) {
+        let lo = 0, hi = n - 1;
+        while (lo < hi) {
+            const m = (lo + hi + 1) >> 1;
+            if (t[m] <= ms)
+                lo = m;
+            else
+                hi = m - 1;
+        }
+        return lo;
+    }
+    const step = n > 1 ? (timeOfBar(t, n) ?? 0) - t[n - 1] : 0;
+    if (!step)
+        return ms < t[0] ? 0 : n - 1;
+    return ms < t[0] ? -Math.ceil((t[0] - ms) / step) : n - 1 + Math.floor((ms - t[n - 1]) / step);
 }
 const two = (v) => String(v).padStart(2, "0");
 /** Highest high / lowest low between two bar numbers (both included), from a table built once per bar list. */
@@ -226,6 +249,8 @@ exports.OBJECT_FUNCS = {
     // ---------- bars by number (drawing tools) ----------
     // bar_time(bar): the bar's time in ms, also for bars past the last one
     bar_time: { min: 1, max: 1, f: (a, c) => (isNum(a[0]) ? timeOfBar(c.bars.time, a[0]) : null) },
+    // time_bar(time): the bar number at a time in ms (the bar it falls in), counted on past the last bar
+    time_bar: { min: 1, max: 1, f: (a, c) => (isNum(a[0]) ? barOfTime(c.bars.time, a[0]) : null) },
     // bar_date(bar, tz?): the bar's date as text, "2026-11-30" on daily and higher, "2026-11-30 14:00" below that
     bar_date: {
         min: 1, max: 2,
@@ -314,10 +339,12 @@ exports.OBJECT_FUNCS = {
             return bk[bk.length - 1 - back]?.[field] ?? null;
         },
     },
+    ...astro_1.ASTRO_FUNCS,
 };
 exports.OBJECT_FUNC_AR = {
     "قائمة": "list", "أضف": "push", "اسحب": "pop", "عنصر": "get", "عدد": "len",
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
     "خلية": "cell", "لوحة": "panel", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf",
+    ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };
