@@ -269,7 +269,7 @@ let (line, signal, hist) = macd(close, 12, 26, 9)
 draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4]
 level <number> [name "<label>"] [color <color>] [dashed]
 mark above|below "<text>" [color <color>]
-paint <color>                          # colors this bar's candle
+paint <color>                          # colors this bar's whole candle (body and wick)
 ```
 
 - `draw` may appear only at the top level (not inside `if`); use a conditional value
@@ -396,7 +396,7 @@ instead of calling them there.
 `to_text(x, digits?)` turns a value into text, and `+` joins text: `"RSI " + to_text(r, 1)`.
 `hour(tz)`, `minute`, `weekday` (1 = Monday), `monthday`, `month`, `year` and
 `in_session(start_hhmm, end_hhmm, tz)` read the bar's open time; `tz` is hours from UTC.
-`bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
+`symbol()` is the chart's symbol as upper-case text ("XAUUSD"), and `symbol_has("XAU")` is `yes` when it contains that text, so one script can treat gold, forex or crypto differently. `bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
@@ -522,7 +522,7 @@ end
 - `list_max(xs)`: Largest number in the list.
 - `list_min(xs)`: Smallest number in the list.
 - `list_sum(xs)`: Sum of the numbers in the list.
-- `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)`: Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". At most 500 lines; the oldest goes first.
+- `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)`: Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 500 lines; the oldest goes first.
 - `new_box(bar1, top, bar2, bottom, color?, fill?, text?)`: Draw a filled rectangle and return its id (zones, order blocks, gaps).
 - `new_label(bar, price, text, color?, where?, text_color?)`: Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color shows the text alone.
 - `move(id, bar1, price1, bar2?, price2?)`: Move an object's points.
@@ -558,6 +558,8 @@ end
 - `year(tz?)`: Year.
 - `in_session(start, end, tz?)`: yes when the bar opens inside a daily window given as hhmm; windows may cross midnight.
 - `bar_minutes()`: The chart's timeframe in minutes.
+- `symbol()`: The chart's symbol as text, upper case, such as "XAUUSD".
+- `symbol_has(text)`: yes when the chart's symbol contains the text (any case).
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
 - `abs(x)`: Absolute value.
 - `min(a, b, ...)`: Smallest value.

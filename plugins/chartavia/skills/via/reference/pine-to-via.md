@@ -52,6 +52,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `hl2`, `hlc3` | `median`, `typical` |
 | `barstate.islast` | `last` |
 | `timeframe.multiplier` / `timeframe.in_seconds()` | `bar_minutes()` |
+| `syminfo.ticker` / `str.contains(syminfo.ticker, "XAU")` | `symbol()` / `symbol_has("XAU")` |
 | `hour`, `minute`, `dayofmonth`, `month`, `year` | `hour(tz)`, `minute(tz)`, `monthday(tz)`, `month(tz)`, `year(tz)`; `tz` = hours from UTC |
 | `dayofweek` (Sunday = 1) | `weekday(tz)` (**Monday = 1** ... Sunday = 7) |
 | `time(timeframe.period, "0700-0800")` | `in_session(700, 800, tz)` |
@@ -132,6 +133,6 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 
 ## Not available in Via (yet)
 
-Other symbols in one script, tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
+Other symbols' data in one script (the chart's own symbol name is `symbol()`), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
 user-defined types and methods, libraries/imports, `while` loops, and changing a past bar's plot.
 Write around them or keep the idea simpler.

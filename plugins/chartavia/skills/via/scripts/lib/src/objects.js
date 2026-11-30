@@ -290,6 +290,10 @@ exports.OBJECT_FUNCS = {
             return s <= e ? now >= s && now < e : now >= s || now < e;
         },
     },
+    // symbol(): the chart's symbol as text, upper case ("XAUUSD"); "" when unknown (e.g. a run without a chart)
+    symbol: { min: 0, max: 0, f: (_a, c) => c.sym },
+    // symbol_has(text): yes when the symbol contains the text, any case: symbol_has("XAU") or symbol_has("GOLD")
+    symbol_has: { min: 1, max: 1, f: (a, c) => typeof a[0] === "string" && a[0] !== "" && c.sym.includes(a[0].toUpperCase()) },
     // bar_minutes(): the chart's timeframe in minutes, read from the spacing of the loaded bars
     bar_minutes: {
         min: 0, max: 0,
@@ -344,7 +348,7 @@ exports.OBJECT_FUNCS = {
 exports.OBJECT_FUNC_AR = {
     "قائمة": "list", "أضف": "push", "اسحب": "pop", "عنصر": "get", "عدد": "len",
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
-    "أعلى_بين": "high_between", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
+    "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
     "خلية": "cell", "لوحة": "panel", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };

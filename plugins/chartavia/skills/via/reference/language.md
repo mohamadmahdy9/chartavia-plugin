@@ -228,7 +228,7 @@ let (line, signal, hist) = macd(close, 12, 26, 9)
 draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4]
 level <number> [name "<label>"] [color <color>] [dashed]
 mark above|below "<text>" [color <color>]
-paint <color>                          # colors this bar's candle
+paint <color>                          # colors this bar's whole candle (body and wick)
 ```
 
 - `draw` may appear only at the top level (not inside `if`); use a conditional value
@@ -395,7 +395,7 @@ instead of calling them there.
 `to_text(x, digits?)` turns a value into text, and `+` joins text: `"RSI " + to_text(r, 1)`.
 `hour(tz)`, `minute`, `weekday` (1 = Monday), `monthday`, `month`, `year` and
 `in_session(start_hhmm, end_hhmm, tz)` read the bar's open time; `tz` is hours from UTC.
-`bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
+`symbol()` is the chart's symbol as upper-case text ("XAUUSD"), and `symbol_has("XAU")` is `yes` when it contains that text, so one script can treat gold, forex or crypto differently. `bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
