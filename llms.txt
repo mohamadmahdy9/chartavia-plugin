@@ -24,6 +24,9 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [arabic](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/arabic.via): A full script written in Arabic
 - [swing-structure](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/swing-structure.via): Swing structure with zones and a panel (Via 0.2)
 - [gann-two-points](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/gann-two-points.via): Gann angles from two points you pick on the chart
+- [tool-time-cycles](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/tool-time-cycles.via): Drawing tool: Fibonacci time cycles from a low and a high
+- [tool-swing-levels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/tool-swing-levels.via): Drawing tool: your own retracement levels from a swing
+- [tool-square-of-nine](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/tool-square-of-nine.via): Drawing tool: square-of-nine price levels from one point
 - [expert-average-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-average-cross.via): Expert: trade the average cross
 - [expert-rsi-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-reversion.via): Expert: RSI mean reversion with stop and target
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop

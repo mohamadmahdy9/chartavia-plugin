@@ -60,11 +60,11 @@ class Parser {
     program() {
         this.skipNl();
         const h = this.cur;
-        if (!(this.isKw("indicator") || this.isKw("expert")))
+        if (!(this.isKw("indicator") || this.isKw("expert") || this.isKw("tool")))
             (0, errors_1.fail)("no_header", h);
         const kind = this.next().value;
         const title = this.expect("str", undefined, "a title in quotes").value;
-        let overlay = kind === "expert";
+        let overlay = kind !== "indicator";
         if (this.isKw("overlay")) {
             this.next();
             overlay = true;
@@ -72,7 +72,7 @@ class Parser {
         this.endLine();
         const body = [];
         while (this.cur.type !== "eof") {
-            if (this.isKw("indicator") || this.isKw("expert"))
+            if (this.isKw("indicator") || this.isKw("expert") || this.isKw("tool"))
                 (0, errors_1.fail)("header_twice", this.cur);
             body.push(this.stmt());
         }

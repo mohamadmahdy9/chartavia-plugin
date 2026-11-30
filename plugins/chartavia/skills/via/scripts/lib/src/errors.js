@@ -12,8 +12,16 @@ const M = {
     bad_number: (p) => ({ en: `"${p.text}" is not a valid number`, ar: `"${p.text}" ليس رقمًا صحيحًا` }),
     expected: (p) => ({ en: `expected ${p.what}, found ${p.found}`, ar: `كان المتوقع ${p.what}، لكن وُجد ${p.found}` }),
     no_header: () => ({
-        en: 'a script must start with `indicator "title"` or `expert "title"`',
-        ar: 'يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"`',
+        en: 'a script must start with `indicator "title"`, `expert "title"` or `tool "title"`',
+        ar: 'يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"`',
+    }),
+    not_in_tool: (p) => ({
+        en: `"${p.what}" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle`,
+        ar: `"${p.what}" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle`,
+    }),
+    tool_points: (p) => ({
+        en: `a drawing tool needs 1 to ${p.max} chart points (input a = point "Label"); it has ${p.got}`,
+        ar: `أداة الرسم تحتاج من 1 إلى ${p.max} نقاط على الشارت (input a = point "الاسم")؛ وفيها ${p.got}`,
     }),
     header_twice: () => ({ en: "the header can appear only once, on the first line", ar: "سطر العنوان يُكتب مرة واحدة فقط في أول السكربت" }),
     unknown_name: (p) => ({

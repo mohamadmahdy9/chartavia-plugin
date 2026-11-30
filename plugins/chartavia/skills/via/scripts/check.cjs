@@ -46,6 +46,14 @@ function readBars(path) {
   });
 }
 
+// A drawing tool (or any script with point inputs) draws once its points are clicked: place them at 40%, 70%… of the bars.
+function placePoints(script, bars) {
+  const pts = script.inputs.filter((d) => d.type === "point");
+  const out = {};
+  pts.forEach((d, k) => { const at = pts.length > 1 ? 0.4 + 0.3 * k / (pts.length - 1) : 0.4; const b = bars[Math.floor(bars.length * at)]; if (b) { out[d.name] = b.time; out[d.name + "_price"] = b.close; } });
+  return out;
+}
+
 const c = compile(source);
 if (!c.ok) {
   if (json) console.log(JSON.stringify({ ok: false, errors: c.errors }, null, 2));
@@ -61,7 +69,8 @@ if (!flag("--run")) {
 }
 
 const bars = opt("--bars") ? readBars(opt("--bars")) : sampleBars();
-const r = execute(s, bars);
+const placed = flag("--no-points") ? {} : placePoints(s, bars);
+const r = execute(s, bars, { inputs: placed });
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]; return null; };
 const firstIdx = (arr) => arr.findIndex((v) => v !== null);
 const summary = {
@@ -75,7 +84,7 @@ const summary = {
   marks: r.marks.length,
   paints: r.paints.length,
   alerts: r.alerts.length,
-  objects: { lines: r.drawings.filter((d) => d.type === "line").length, boxes: r.drawings.filter((d) => d.type === "box").length, labels: r.drawings.filter((d) => d.type === "label").length },
+  objects: { vlines: r.drawings.filter((d) => d.type === "vline").length, hlines: r.drawings.filter((d) => d.type === "hline").length, circles: r.drawings.filter((d) => d.type === "circle").length, lines: r.drawings.filter((d) => d.type === "line").length, boxes: r.drawings.filter((d) => d.type === "box").length, labels: r.drawings.filter((d) => d.type === "label").length },
   panelCells: r.panel ? r.panel.cells.length : 0,
   lastAlerts: r.alerts.slice(-3).map((a) => a.message),
   ops: r.ops,
@@ -96,8 +105,9 @@ else {
   for (const p of summary.plots) console.log(`  draw "${p.name}" (${p.style}): ${p.empty ? "NO VALUES (check the formula)" : `starts at bar ${p.firstValueAtBar}, last = ${p.last}`}`);
   for (const l of r.levels) console.log(`  level ${l.value}${l.name ? ` "${l.name}"` : ""}`);
   console.log(`  marks: ${summary.marks}, painted bars: ${summary.paints}, alerts: ${summary.alerts}, operations: ${r.ops}`);
+  if (Object.keys(placed).length) console.log(`  point inputs placed for the test at bars: ${s.inputs.filter((d) => d.type === "point").map((d) => `${d.name}=${bars.findIndex((b) => b.time === placed[d.name])}`).join(", ")} (--no-points to leave them empty)`);
   const o = summary.objects;
-  if (o.lines + o.boxes + o.labels + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${summary.panelCells} panel cell(s)`);
+  if (o.lines + o.boxes + o.labels + o.vlines + o.hlines + o.circles + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${o.vlines + o.hlines} vertical/horizontal line(s), ${o.circles} circle(s), ${summary.panelCells} panel cell(s)`);
   if (summary.report) {
     const p = summary.report;
     console.log(`  backtest: net ${p.netProfit} (${p.netPct}%), ${p.trades} trades, win ${p.winRate}%, PF ${p.profitFactor}, max DD ${p.maxDrawdownPct}%, open: ${p.openPosition}`);

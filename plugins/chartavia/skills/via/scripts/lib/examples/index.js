@@ -265,6 +265,89 @@ end
 `,
     },
     {
+        id: "tool-time-cycles",
+        en: "Drawing tool: Fibonacci time cycles from a low and a high",
+        ar: "أداة رسم: دورات فيبوناتشي الزمنية من قاع وقمة",
+        source: `tool "Fibonacci time cycles"
+# A drawing tool: the member clicks the two points, then drags them; everything below is redrawn.
+
+input a = point "Start · البداية"
+input b = point "End · النهاية"
+input showDates = yes "Show dates · إظهار التواريخ"
+input tz = 2 "Time zone, hours from UTC · المنطقة الزمنية بالساعات من UTC" -12..14
+input lineColor = #3540d6 "Lines colour · لون الخطوط"
+
+keep ratios = list(1, 1.618, 2, 2.618, 3.618, 4.236)
+
+if a > 0 and b > 0 and b_bar != a_bar then
+  let span = b_bar - a_bar
+  new_box(a_bar, a_price, b_bar, b_price, lineColor, fade(lineColor, 0.08))
+  repeat k from 0 to len(ratios) - 1
+    let r = get(ratios, k)
+    let x = a_bar + round(span * r)
+    let tag = to_text(r) + (showDates ? "  " + bar_date(x, tz) : "")
+    vline(x, tag, r == 1 or r == 2 ? lineColor : fade(lineColor, 0.6), r == 1 or r == 2 ? "solid" : "dashed")
+  end
+  new_label(b_bar, b_price, to_text(abs(span), 0) + " bars", none, "above", lineColor)
+end
+`,
+    },
+    {
+        id: "tool-swing-levels",
+        en: "Drawing tool: your own retracement levels from a swing",
+        ar: "أداة رسم: مستويات تصحيح تختارها أنت من موجة",
+        source: `tool "Swing levels"
+# Two clicks on a swing; the levels are read from the highest high and lowest low between them.
+
+input a = point "Swing start · بداية الموجة"
+input b = point "Swing end · نهاية الموجة"
+input levels = 0 "Levels · المستويات" options "Fibonacci · فيبوناتشي|Thirds · الأثلاث|Quarters · الأرباع"
+input upColor = #3540d6 "Colour · اللون"
+
+if a > 0 and b > 0 then
+  let top = high_between(a_bar, b_bar)
+  let bottom = low_between(a_bar, b_bar)
+  let up = b_price > a_price
+  let fibs = list(0, 0.236, 0.382, 0.5, 0.618, 0.786, 1)
+  let thirds = list(0, 0.333333, 0.666667, 1)
+  let quarters = list(0, 0.25, 0.5, 0.75, 1)
+  let ratios = levels == 0 ? fibs : levels == 1 ? thirds : quarters
+  repeat k from 0 to len(ratios) - 1
+    let r = get(ratios, k)
+    let price = up ? top - (top - bottom) * r : bottom + (top - bottom) * r
+    hline(price, to_text(r * 100, 1) + "%  " + to_text(price, 2), upColor, r == 0 or r == 1 ? "solid" : "dashed", 1, min(a_bar, b_bar))
+  end
+end
+`,
+    },
+    {
+        id: "tool-square-of-nine",
+        en: "Drawing tool: square-of-nine price levels from one point",
+        ar: "أداة رسم: مستويات مربع التسعة من نقطة واحدة",
+        source: `tool "Square of nine levels"
+# One click on a high or low. Levels are a full turn (360°) of the square root apart, split into steps.
+
+input a = point "Pivot · المحور"
+input step = 45 "Step in degrees · الخطوة بالدرجات" 5..360
+input turns = 1 "Turns up and down · عدد الدورات صعودًا وهبوطًا" 1..4
+input lineColor = #3540d6 "Colour · اللون"
+
+if a > 0 and a_price > 0 then
+  let root = sqrt(a_price)
+  let n = floor(360 / step) * turns
+  repeat k from 1 to n
+    let deg = k * step
+    let up = pow(root + deg / 180, 2)
+    let dn = pow(max(root - deg / 180, 0), 2)
+    let main = deg % 90 == 0
+    hline(up, to_text(deg) + "°  " + to_text(up, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
+    hline(dn, to_text(deg) + "°  " + to_text(dn, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
+  end
+  new_label(a_bar, a_price, "0°  " + to_text(a_price, 2), lineColor, "left")
+end
+`,
+    },
+    {
         id: "expert-average-cross",
         en: "Expert: trade the average cross",
         ar: "خبير: تداول تقاطع المتوسطات",

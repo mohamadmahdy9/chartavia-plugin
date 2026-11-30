@@ -24,12 +24,19 @@ function bars(n = 3000) {
 const data = bars();
 const walk = (d, ext) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name), ext) : e.name.endsWith(ext) ? [path.join(d, e.name)] : []);
 
+// A drawing tool (or any script with point inputs) draws once its points are clicked: place them at 40%, 70%… of the bars.
+function placePoints(script, bars) {
+  const pts = script.inputs.filter((d) => d.type === "point");
+  const out = {};
+  pts.forEach((d, k) => { const at = pts.length > 1 ? 0.4 + 0.3 * k / (pts.length - 1) : 0.4; const b = bars[Math.floor(bars.length * at)]; if (b) { out[d.name] = b.time; out[d.name + "_price"] = b.close; } });
+  return out;
+}
 let failed = 0, count = 0;
 function check(label, source) {
   count++;
   const c = compile(source);
   if (!c.ok) { failed++; console.log(`FAIL ${label}\n  ` + c.errors.map((e) => formatError(e)).join("\n  ")); return; }
-  const r = execute(c.script, data);
+  const r = execute(c.script, data, { inputs: placePoints(c.script, data) });
   const visible = r.plots.some((p) => p.values.some((v) => v !== null)) || r.drawings.length || r.marks.length || r.paints.length || (r.panel && r.panel.cells.length);
   const problem = !r.ok ? formatError(r.error) : !visible ? "shows nothing on the chart" : c.script.kind === "expert" && !(r.report && r.report.trades) ? "made no trades" : "";
   if (problem) { failed++; console.log(`FAIL ${label}: ${problem}`); }
@@ -39,7 +46,7 @@ for (const f of walk(path.join(root, "docs"), ".md")) {
   let k = 0;
   for (const m of fs.readFileSync(f, "utf8").matchAll(/```via\n([\s\S]*?)```/g)) {
     k++;
-    if (/^\s*(indicator|expert|مؤشر|خبير)\s/.test(m[1])) check(`${path.relative(root, f)} (code block ${k})`, m[1]);
+    if (/^\s*(indicator|expert|tool|مؤشر|خبير|أداة|اداة)\s/.test(m[1])) check(`${path.relative(root, f)} (code block ${k})`, m[1]);
   }
 }
 console.log(`${count - failed} of ${count} scripts OK`);

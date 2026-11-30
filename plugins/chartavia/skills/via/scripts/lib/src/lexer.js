@@ -7,6 +7,7 @@ const errors_1 = require("./errors");
 exports.KEYWORDS = {
     indicator: "indicator", "مؤشر": "indicator",
     expert: "expert", "خبير": "expert",
+    tool: "tool", "أداة": "tool", "اداة": "tool",
     overlay: "overlay", "على_السعر": "overlay",
     input: "input", "مدخل": "input",
     option: "option", "خيار": "option",

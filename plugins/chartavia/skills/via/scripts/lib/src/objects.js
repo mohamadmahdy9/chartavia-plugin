@@ -1,7 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OBJECTS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
+exports.timeOfBar = timeOfBar;
+/** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
+exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "erase", "cell", "panel"]);
 exports.MAX_OBJECTS = 500; // per type; the oldest is removed when a script makes more
 exports.MAX_LIST = 10_000;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
@@ -40,6 +43,54 @@ function index(xs, i) {
 }
 function grow(c, xs) { if (xs.length >= exports.MAX_LIST)
     c.fx.fail("list_limit", { max: exports.MAX_LIST }); }
+const lineWidth = (v) => (isNum(v) ? Math.max(1, Math.min(4, Math.round(v))) : 1);
+const lineStyle = (v) => (STYLES.includes(v) ? v : "solid");
+/** The time of any bar number; bars past the last one (or before the first) are counted on at the chart's bar spacing. */
+function timeOfBar(t, b) {
+    const n = t.length;
+    if (!n || !Number.isFinite(b))
+        return null;
+    const k = Math.round(b);
+    if (k >= 0 && k < n)
+        return t[k];
+    const gaps = [];
+    for (let j = 1; j < Math.min(n, 50); j++)
+        gaps.push(t[j] - t[j - 1]);
+    gaps.sort((x, y) => x - y);
+    const step = gaps.length ? gaps[gaps.length >> 1] : 0;
+    return k < 0 ? t[0] + k * step : t[n - 1] + (k - n + 1) * step;
+}
+const two = (v) => String(v).padStart(2, "0");
+/** Highest high / lowest low between two bar numbers (both included), from a table built once per bar list. */
+const extremes = new WeakMap();
+function between(c, a, hi) {
+    if (!isNum(a[0]) || !isNum(a[1]))
+        return null;
+    const n = c.bars.high.length;
+    const l = Math.max(0, Math.round(Math.min(a[0], a[1])));
+    let r = Math.min(n - 1, Math.round(Math.max(a[0], a[1])));
+    if (l > r)
+        return null;
+    let t = extremes.get(c.bars.high);
+    if (!t) {
+        // Sparse tables: level k holds the extreme of 2^k bars from each start.
+        const H = [c.bars.high.slice()], L = [c.bars.low.slice()];
+        for (let k = 1; 1 << k <= n; k++) {
+            const ph = H[k - 1], pl = L[k - 1], h = [], lo = [], w = 1 << (k - 1);
+            for (let j = 0; j + (1 << k) <= n; j++) {
+                h.push(Math.max(ph[j], ph[j + w]));
+                lo.push(Math.min(pl[j], pl[j + w]));
+            }
+            H.push(h);
+            L.push(lo);
+        }
+        t = { hi: H, lo: L };
+        extremes.set(c.bars.high, t);
+    }
+    const k = 31 - Math.clz32(r - l + 1);
+    r = r - (1 << k) + 1;
+    return hi ? Math.max(t.hi[k][l], t.hi[k][r]) : Math.min(t.lo[k][l], t.lo[k][r]);
+}
 const effect = (min, max, f) => ({ min, max, effect: true, f });
 const pure = (min, max, f) => ({ min, max, pure: true, f });
 function point(c, a, k, what) {
@@ -89,6 +140,30 @@ exports.OBJECT_FUNCS = {
         const where = ["above", "below", "center", "right", "left"].find((w) => w === a[4]) ?? "center";
         return c.fx.add({ type: "label", x1, y1, x2: x1, y2: y1, color: a[3] === null ? "#00000000" : str(a[3]) ?? "#7480ff", width: 1, style: "solid",
             extend: "none", text: toText(a[2]), where, textColor: str(a[5]) });
+    }),
+    // vline(bar, text?, color?, style?, width?): a vertical line with its text at the top; bars past the last one are fine
+    vline: effect(1, 5, (a, c) => {
+        const v = a[0];
+        if (!isNum(v))
+            return c.fx.fail("bad_point", { what: "vline" });
+        const x = Math.round(v);
+        return c.fx.add({ type: "vline", x1: x, y1: 0, x2: x, y2: 0, color: str(a[2]) ?? "#7480ff", width: lineWidth(a[4]), style: lineStyle(a[3]), extend: "both",
+            text: a[1] === undefined || a[1] === null ? undefined : toText(a[1]) });
+    }),
+    // hline(price, text?, color?, style?, width?, from_bar?): a horizontal level with its text on the right; from_bar starts it there
+    hline: effect(1, 6, (a, c) => {
+        const v = a[0];
+        if (!isNum(v))
+            return c.fx.fail("bad_point", { what: "hline" });
+        const from = isNum(a[5]) ? Math.round(a[5]) : null;
+        return c.fx.add({ type: "hline", x1: from ?? 0, y1: v, x2: from ?? 0, y2: v, color: str(a[2]) ?? "#7480ff", width: lineWidth(a[4]), style: lineStyle(a[3]),
+            extend: from === null ? "both" : "right", text: a[1] === undefined || a[1] === null ? undefined : toText(a[1]) });
+    }),
+    // new_circle(bar1, price1, bar2, price2, color?, fill?): centre (bar1, price1), through (bar2, price2)
+    new_circle: effect(4, 6, (a, c) => {
+        const [x1, y1] = point(c, a, 0, "new_circle"), [x2, y2] = point(c, a, 2, "new_circle");
+        const color = str(a[4]) ?? "#7480ff";
+        return c.fx.add({ type: "circle", x1, y1, x2, y2, color, fill: str(a[5]), width: 1, style: "solid", extend: "none" });
     }),
     // move(id, bar1, price1, bar2?, price2?)
     move: effect(3, 5, (a, c) => {
@@ -148,6 +223,27 @@ exports.OBJECT_FUNCS = {
         c.fx.panel(a[0]);
         return null;
     }),
+    // ---------- bars by number (drawing tools) ----------
+    // bar_time(bar): the bar's time in ms, also for bars past the last one
+    bar_time: { min: 1, max: 1, f: (a, c) => (isNum(a[0]) ? timeOfBar(c.bars.time, a[0]) : null) },
+    // bar_date(bar, tz?): the bar's date as text, "2026-11-30" on daily and higher, "2026-11-30 14:00" below that
+    bar_date: {
+        min: 1, max: 2,
+        f: (a, c) => {
+            if (!isNum(a[0]))
+                return null;
+            const t = timeOfBar(c.bars.time, a[0]);
+            if (t === null)
+                return null;
+            const d = timeParts(t, a[1]);
+            const tt = c.bars.time, daily = tt.length > 1 && tt[tt.length - 1] - tt[tt.length - 2] >= 864e5;
+            const day = `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+            return daily ? day : `${day} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+        },
+    },
+    // high_between(bar1, bar2) / low_between(bar1, bar2): the highest high and lowest low from bar1 to bar2
+    high_between: { min: 2, max: 2, f: (a, c) => between(c, a, true) },
+    low_between: { min: 2, max: 2, f: (a, c) => between(c, a, false) },
     // ---------- text ----------
     to_text: pure(1, 2, (a) => toText(a[0], isNum(a[1]) ? a[1] : undefined)),
     // ---------- time of day (tz = hours from UTC, e.g. 2 for Cairo winter) ----------
@@ -221,6 +317,7 @@ exports.OBJECT_FUNCS = {
 };
 exports.OBJECT_FUNC_AR = {
     "قائمة": "list", "أضف": "push", "اسحب": "pop", "عنصر": "get", "عدد": "len",
-    "خط_جديد": "new_line", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
+    "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
+    "أعلى_بين": "high_between", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
     "خلية": "cell", "لوحة": "panel", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf",
 };

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.INFO_FIELDS = exports.OPTIONS = void 0;
+exports.MAX_TOOL_POINTS = exports.INFO_FIELDS = exports.OPTIONS = void 0;
 exports.resolveFn = resolveFn;
 exports.resolveSeries = resolveSeries;
 exports.check = check;
@@ -11,6 +11,8 @@ const objects_1 = require("./objects");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
 exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
 const MAX_DRAW = 16, MAX_LEVEL = 8;
+/** Most chart points a drawing tool may ask the member to click. */
+exports.MAX_TOOL_POINTS = 8;
 function resolveFn(name) { return builtins_1.FUNC_AR[name] ?? name; }
 function resolveSeries(name) { return builtins_1.SERIES_AR[name] ?? name; }
 function check(p) {
@@ -113,6 +115,11 @@ function check(p) {
             err("top_only", s, { what }); };
         const expertOnly = (what) => { if (!expert)
             err("expert_only", s, { what }); };
+        // A drawing tool draws only chart objects, from the points the member clicks.
+        if (p.kind === "tool" && (s.k === "draw" || s.k === "level" || s.k === "mark" || s.k === "paint" || s.k === "alert")) {
+            err("not_in_tool", s, { what: s.k });
+            return;
+        }
         switch (s.k) {
             case "input":
                 topOnly("input");
@@ -232,5 +239,10 @@ function check(p) {
         }
     };
     block(p.body, true, new Set());
+    if (p.kind === "tool") {
+        const pts = p.body.filter((s) => s.k === "input" && s.point).length;
+        if (pts < 1 || pts > exports.MAX_TOOL_POINTS)
+            err("tool_points", { line: 1, col: 1 }, { max: exports.MAX_TOOL_POINTS, got: pts });
+    }
     return errs;
 }

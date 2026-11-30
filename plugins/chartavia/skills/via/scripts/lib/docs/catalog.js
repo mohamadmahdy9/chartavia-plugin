@@ -114,6 +114,18 @@ exports.FN_GROUPS = [
         ],
     },
     {
+        id: "tools", en: "Drawing tools (tool scripts) and bars by number", ar: "أدوات الرسم (سكربت tool) والشموع بأرقامها",
+        items: [
+            { sig: "vline(bar, text?, color?, style?, width?)", en: "A vertical line at a bar number with its text at the top. Bars after the last one work too (time cycles).", ar: "خط رأسي عند رقم شمعة ونصه في الأعلى. يعمل أيضًا على الشموع بعد آخر شمعة (الدورات الزمنية).", example: "vline(a_bar + 34, \"34\", blue, \"dashed\")" },
+            { sig: "hline(price, text?, color?, style?, width?, from_bar?)", en: "A horizontal level with its text on the right. With from_bar it starts at that bar instead of running across the chart.", ar: "مستوى أفقي ونصه على اليمين. إن أُعطي from_bar بدأ من تلك الشمعة بدل أن يمتد على عرض الشارت.", example: "hline(a_price * 1.0618, \"61.8\", gold)" },
+            { sig: "new_circle(bar1, price1, bar2, price2, color?, fill?)", en: "A circle centred on the first point that passes through the second; it stays round when zooming.", ar: "دائرة مركزها النقطة الأولى وتمر بالنقطة الثانية، وتبقى مستديرة عند التكبير.", example: "new_circle(a_bar, a_price, b_bar, b_price, blue)" },
+            { sig: "bar_time(bar)", en: "Time of any bar number in ms, counted on at the chart's bar spacing after the last bar.", ar: "وقت أي رقم شمعة بالمللي ثانية، ويُحسب بعد آخر شمعة بالمسافة نفسها بين الشموع." },
+            { sig: "bar_date(bar, tz?)", en: "Date of a bar as text: \"2026-11-30\" on daily charts and above, \"2026-11-30 14:00\" below.", ar: "تاريخ الشمعة نصًا: \"2026-11-30\" على اليومي وما فوقه، و\"2026-11-30 14:00\" على ما دونه.", example: "bar_date(a_bar + 55, 2)" },
+            { sig: "high_between(bar1, bar2)", en: "Highest high from bar1 to bar2 (both included).", ar: "أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين).", example: "high_between(a_bar, b_bar)" },
+            { sig: "low_between(bar1, bar2)", en: "Lowest low from bar1 to bar2 (both included).", ar: "أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين)." },
+        ],
+    },
+    {
         id: "text-time", en: "Text, time and higher timeframes (Via 0.2)", ar: "النصوص والوقت والأطر الزمنية الأعلى (ڤيا 0.2)",
         items: [
             { sig: "to_text(x, digits?)", en: "A number as text. \"+\" also joins text: \"RSI \" + to_text(r, 1).", ar: "يحوّل الرقم إلى نص. وعلامة + تصل النصوص: \"RSI \" + to_text(r, 1).", example: "to_text(close, 2)" },
@@ -153,5 +165,6 @@ exports.ARABIC_FN_ALIASES = [
     ["مدى_حقيقي", "atr"], ["قيمة_مطلقة", "abs"], ["تقريب", "round"], ["أكبر", "max"], ["أصغر", "min"],
     ["قائمة", "list"], ["أضف", "push"], ["اسحب", "pop"], ["عنصر", "get"], ["عدد", "len"], ["خط_جديد", "new_line"],
     ["صندوق_جديد", "new_box"], ["لافتة_جديدة", "new_label"], ["حرّك", "move"], ["امسح", "erase"], ["خلية", "cell"],
-    ["لوحة", "panel"], ["نص", "to_text"], ["ساعة", "hour"], ["فريم_أعلى", "htf"],
+    ["لوحة", "panel"], ["نص", "to_text"], ["ساعة", "hour"], ["فريم_أعلى", "htf"], ["خط_رأسي", "vline"], ["خط_أفقي", "hline"],
+    ["دائرة_جديدة", "new_circle"], ["تاريخ_شمعة", "bar_date"], ["أعلى_بين", "high_between"], ["أدنى_بين", "low_between"],
 ];

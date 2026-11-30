@@ -49,6 +49,43 @@ function barOfPoint(times, t) {
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const truthy = (v) => v === true || (isNum(v) && v !== 0);
 const kindOf = (v) => (v === null ? "none" : Array.isArray(v) ? "a group" : typeof v === "boolean" ? "yes/no" : typeof v === "string" ? "text" : "number");
+/**
+ * Whether a drawing tool can run on the newest bar alone: nothing in it carries values from bar to bar (`set`),
+ * and every function that reads past values reads them straight from the bars (close, high, …) or from an input.
+ * Such functions catch up on the bars before by themselves, so the result is the same, hundreds of times faster.
+ * That matters because a tool runs again on every move of a point.
+ */
+function lastBarOnly(p) {
+    const inputs = new Set(p.body.flatMap((s) => (s.k === "input" ? [s.name, `${s.name}_price`, `${s.name}_bar`] : [])));
+    const plain = (a) => a.k !== "name" ? a.k === "num" || a.k === "str" || a.k === "bool" || a.k === "none" : builtins_1.BAR_SERIES.includes((0, check_1.resolveSeries)(a.name)) || inputs.has(a.name);
+    const expr = (e) => {
+        switch (e.k) {
+            case "call": {
+                const f = builtins_1.FUNCS[(0, check_1.resolveFn)(e.name)];
+                if (f?.series?.some((k) => e.args[k] && !plain(e.args[k])))
+                    return false;
+                return e.args.every(expr);
+            }
+            case "un": return expr(e.e);
+            case "bin": return expr(e.a) && expr(e.b);
+            case "cond": return expr(e.c) && expr(e.a) && expr(e.b);
+            default: return true;
+        }
+    };
+    const stmts = (list) => list.every((s) => {
+        switch (s.k) {
+            case "set": return false;
+            case "let":
+            case "keep":
+            case "expr": return expr(s.e);
+            case "fn": return expr(s.body);
+            case "if": return s.branches.every((b) => expr(b.c) && stmts(b.body)) && (!s.other || stmts(s.other));
+            case "repeat": return expr(s.from) && expr(s.to) && stmts(s.body);
+            default: return true;
+        }
+    });
+    return stmts(p.body);
+}
 function run(p, input, opts = {}) {
     const n = input.length;
     const bars = {
@@ -126,13 +163,17 @@ function run(p, input, opts = {}) {
     const paints = [];
     const alerts = [];
     const objects = new Map(); // insertion order = creation order
-    const perType = { line: [], box: [], label: [] };
+    const perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [] };
+    // A drawing tool keeps only what it draws on the last bar (the bars before it only build up series values).
+    const tool = p.kind === "tool";
     let nextId = 1;
     let panelWhere = "top_right";
     const cells = new Map();
     let callPos = { line: 0, col: 0 };
     const fx = {
         add(d) {
+            if (tool && i < n - 1)
+                return 0;
             const id = nextId++;
             objects.set(id, { id, ...d });
             const q = perType[d.type];
@@ -286,6 +327,9 @@ function run(p, input, opts = {}) {
         const f = builtins_1.FUNCS[(0, check_1.resolveFn)(e.name)];
         if (!f)
             (0, errors_1.fail)("unknown_fn", e, { name: e.name, hint: "" });
+        // A drawing tool draws on the newest bar only: before it, drawing calls do nothing (and their values may not exist yet).
+        if (tool && i < n - 1 && objects_1.DRAW_FNS.has((0, check_1.resolveFn)(e.name)))
+            return 0;
         let slot = state.get(key);
         if (!slot) {
             slot = { st: {}, bufs: [] };
@@ -484,7 +528,8 @@ function run(p, input, opts = {}) {
         }
     };
     try {
-        for (i = 0; i < n; i++) {
+        // A drawing tool keeps only what the newest bar draws; when nothing needs the bars before, only that bar runs.
+        for (i = tool && n > 0 && lastBarOnly(p) ? n - 1 : 0; i < n; i++) {
             for (const nm of lets)
                 env.set(nm, null);
             bt?.beforeBar(i, bars);
