@@ -432,6 +432,8 @@ Rules:
   tool draws past the last candle.
 - Other inputs (numbers, yes/no, colours, `options`) appear in the drawing's settings.
 
+Avoid `:=` in a tool: without it the tool runs on the newest bar only, which keeps dragging smooth.
+
 Functions made for tools (they also work in indicators):
 
 | Function | Meaning |
@@ -442,6 +444,30 @@ Functions made for tools (they also work in indicators):
 | `bar_time(bar)` | open time of any bar, future bars estimated from the chart's timeframe |
 | `bar_date(bar, tz?)` | that time as text (date only on daily charts and above) |
 | `high_between(bar1, bar2)` / `low_between(bar1, bar2)` | highest high / lowest low between two bars |
+| `time_bar(time)` | the bar number at a time in ms, future times too (the inverse of `bar_time`) |
+
+### Astronomy (moon and planets)
+
+Built in, with no outside service. Times are in ms (`time`, a point like `a`, or `next_moon(...)`), and the
+time defaults to the bar's own time. Longitudes are tropical (0 = Aries 0°, 30 = Taurus 0° …), seen from Earth.
+
+| Function | Meaning |
+|---|---|
+| `moon_phase(time?)` | 0 new moon, 0.25 first quarter, 0.5 full moon, 0.75 last quarter |
+| `next_moon(time, phase)` | time of the next new (0), first quarter (0.25), full (0.5) or last quarter (0.75) moon; within a few hours of the published times |
+| `planet(name, time?, helio?)` | longitude 0..360 of `"sun"`, `"moon"`, `"mercury"`, `"venus"`, `"mars"`, `"jupiter"`, `"saturn"`, `"uranus"`, `"neptune"`, `"pluto"` (or `"المريخ"` …); `helio` = `yes` for the view from the Sun. Error well under 1°, 1800–2050 |
+| `retrograde(name, time?)` | `yes` while the planet moves backwards as seen from Earth |
+
+```via
+tool "Next full moons"
+input a = point "Start"
+if a > 0 then
+  repeat k from 0 to 3
+    let fm = next_moon(next_moon(a, 0.5) + k * 29.530589 * 86400000 - 3 * 86400000, 0.5)
+    vline(time_bar(fm), "Full moon " + bar_date(time_bar(fm), 2), gold)
+  end
+end
+```
 
 `style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
-`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`; the header keyword is `أداة`.
+`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`, `شمعة_الوقت`, `طور_القمر`, `القمر_التالي`, `كوكب`, `تراجع`; the header keyword is `أداة`.

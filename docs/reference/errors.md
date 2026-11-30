@@ -43,5 +43,6 @@ Values in quotes below are examples.
 | `bad_point` | "a value" needs a bar number and a price for each point | "a value" تحتاج إلى رقم شمعة وسعر لكل نقطة |
 | `bad_cell` | cell row must be 0-29 and column 0-11 | يجب أن يكون صف الخلية من 0 إلى 29 والعمود من 0 إلى 11 |
 | `bad_panel` | unknown panel place "3" (use "top_right", "top_left", "bottom_right" or "bottom_left") | مكان لوحة غير معروف "3" (المتاح: "top_right", "top_left", "bottom_right", "bottom_left") |
+| `bad_planet` | unknown body "3" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto") | جرم غير معروف "3" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية) |
 | `bad_field` | unknown field "3" (use "open", "high", "low" or "close") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close") |
 | `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |

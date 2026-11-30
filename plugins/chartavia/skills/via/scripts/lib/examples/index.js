@@ -348,6 +348,53 @@ end
 `,
     },
     {
+        id: "tool-moon-cycles",
+        en: "Drawing tool: new and full moons and Mercury retrograde from one point",
+        ar: "أداة رسم: المحاق والبدر وتراجع عطارد من نقطة واحدة",
+        source: `tool "Moon cycles"
+# One click on a candle. Vertical lines mark the next new and full moons from there, also in the future,
+# and boxes shade the times Mercury moves backwards. Built-in astronomy, a few hours from the published times.
+
+input a = point "Start · البداية"
+input count = 6 "Moon cycles · عدد دورات القمر" 1..24
+input showNew = yes "New moons · المحاق"
+input showFull = yes "Full moons · البدر"
+input showRx = yes "Mercury retrograde · تراجع عطارد"
+input tz = 2 "Time zone, hours from UTC · المنطقة الزمنية بالساعات من UTC" -12..14
+input fullColor = #c9a227 "Full moon colour · لون البدر"
+input newColor = #7480ff "New moon colour · لون المحاق"
+
+let day = 86400000
+if a > 0 then
+  # The first new and full moons after the click, then one lunation (29.53 days) apart, each found exactly.
+  let firstNew = next_moon(a, 0)
+  let firstFull = next_moon(a, 0.5)
+  repeat k from 0 to count - 1
+    let nm = next_moon(firstNew + k * 29.530589 * day - 3 * day, 0)
+    let fm = next_moon(firstFull + k * 29.530589 * day - 3 * day, 0.5)
+    if showNew then vline(time_bar(nm), "● " + bar_date(time_bar(nm), tz), newColor, "dashed")
+    if showFull then vline(time_bar(fm), "○ " + bar_date(time_bar(fm), tz), fullColor, "solid")
+  end
+  # Mercury retrograde: find each day it turns backwards, then the day it turns forward again, and shade between.
+  if showRx then
+    let top = high_between(a_bar - 100, a_bar) * 1.02
+    let bottom = low_between(a_bar - 100, a_bar) * 0.98
+    repeat d from 0 to round(count * 29.53)
+      let t = a + d * day
+      if retrograde("mercury", t) and not retrograde("mercury", t - day) then
+        repeat e from 1 to 30
+          let u = t + e * day
+          if not retrograde("mercury", u) and retrograde("mercury", u - day) then
+            new_box(time_bar(t), top, time_bar(u), bottom, fade(rose, 0.5), fade(rose, 0.06), "☿ R")
+          end
+        end
+      end
+    end
+  end
+end
+`,
+    },
+    {
         id: "expert-average-cross",
         en: "Expert: trade the average cross",
         ar: "خبير: تداول تقاطع المتوسطات",

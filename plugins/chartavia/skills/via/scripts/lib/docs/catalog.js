@@ -123,6 +123,16 @@ exports.FN_GROUPS = [
             { sig: "bar_date(bar, tz?)", en: "Date of a bar as text: \"2026-11-30\" on daily charts and above, \"2026-11-30 14:00\" below.", ar: "تاريخ الشمعة نصًا: \"2026-11-30\" على اليومي وما فوقه، و\"2026-11-30 14:00\" على ما دونه.", example: "bar_date(a_bar + 55, 2)" },
             { sig: "high_between(bar1, bar2)", en: "Highest high from bar1 to bar2 (both included).", ar: "أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين).", example: "high_between(a_bar, b_bar)" },
             { sig: "low_between(bar1, bar2)", en: "Lowest low from bar1 to bar2 (both included).", ar: "أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين)." },
+            { sig: "time_bar(time)", en: "The bar number at a time in ms (the bar it falls in), counted on past the last bar, so a future date gets a future bar.", ar: "رقم الشمعة عند وقت بالمللي ثانية (الشمعة التي يقع فيها)، ويُحسب بعد آخر شمعة أيضًا، فيعطي التاريخ القادم شمعة قادمة.", example: "vline(time_bar(next_moon(time, 0.5)), \"Full moon\")" },
+        ],
+    },
+    {
+        id: "astro", en: "Astronomy (moon and planets)", ar: "الفلك (القمر والكواكب)",
+        items: [
+            { sig: "moon_phase(time?)", en: "Moon phase from 0 to 1: 0 new moon, 0.25 first quarter, 0.5 full moon, 0.75 last quarter. Default time: this bar.", ar: "طور القمر من 0 إلى 1: 0 محاق، 0.25 تربيع أول، 0.5 بدر، 0.75 تربيع أخير. الوقت الافتراضي: وقت الشمعة.", example: "moon_phase() > 0.45 and moon_phase() < 0.55" },
+            { sig: "next_moon(time, phase)", en: "Time in ms of the next new (0), first quarter (0.25), full (0.5) or last quarter (0.75) moon after a time. Within a few hours of the published times.", ar: "وقت المحاق (0) أو التربيع الأول (0.25) أو البدر (0.5) أو التربيع الأخير (0.75) التالي بعد وقت معيّن، بالمللي ثانية. الفرق عن الأوقات المنشورة ساعات قليلة.", example: "next_moon(time, 0)" },
+            { sig: "planet(name, time?, helio?)", en: "Ecliptic longitude 0..360 of \"sun\", \"moon\", \"mercury\" ... \"pluto\" (or the Arabic names), tropical, as seen from Earth; helio = yes for the view from the Sun. Error well under 1 degree, 1800-2050.", ar: "خط طول البرج من 0 إلى 360 لـ \"sun\" و\"moon\" و\"mercury\" حتى \"pluto\" (أو أسمائها بالعربية)، استوائي ومن الأرض، وhelio = yes للرؤية من الشمس. الخطأ أقل كثيرًا من درجة واحدة بين 1800 و2050.", example: "planet(\"mars\")" },
+            { sig: "retrograde(name, time?)", en: "yes while the planet moves backwards as seen from Earth (never for the sun and moon).", ar: "yes ما دام الكوكب في حركة تراجعية كما تُرى من الأرض (لا تنطبق على الشمس والقمر).", example: "retrograde(\"mercury\")" },
         ],
     },
     {
@@ -167,4 +177,5 @@ exports.ARABIC_FN_ALIASES = [
     ["صندوق_جديد", "new_box"], ["لافتة_جديدة", "new_label"], ["حرّك", "move"], ["امسح", "erase"], ["خلية", "cell"],
     ["لوحة", "panel"], ["نص", "to_text"], ["ساعة", "hour"], ["فريم_أعلى", "htf"], ["خط_رأسي", "vline"], ["خط_أفقي", "hline"],
     ["دائرة_جديدة", "new_circle"], ["تاريخ_شمعة", "bar_date"], ["أعلى_بين", "high_between"], ["أدنى_بين", "low_between"],
+    ["شمعة_الوقت", "time_bar"], ["طور_القمر", "moon_phase"], ["القمر_التالي", "next_moon"], ["كوكب", "planet"], ["تراجع", "retrograde"],
 ];

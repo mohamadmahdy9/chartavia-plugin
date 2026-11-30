@@ -76,6 +76,7 @@ const M = {
     bad_point: (p) => ({ en: `"${p.what}" needs a bar number and a price for each point`, ar: `"${p.what}" تحتاج إلى رقم شمعة وسعر لكل نقطة` }),
     bad_cell: () => ({ en: "cell row must be 0-29 and column 0-11", ar: "يجب أن يكون صف الخلية من 0 إلى 29 والعمود من 0 إلى 11" }),
     bad_panel: (p) => ({ en: `unknown panel place "${p.got}" (use "top_right", "top_left", "bottom_right" or "bottom_left")`, ar: `مكان لوحة غير معروف "${p.got}" (المتاح: "top_right", "top_left", "bottom_right", "bottom_left")` }),
+    bad_planet: (p) => ({ en: `unknown body "${p.got}" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto")`, ar: `جرم غير معروف "${p.got}" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية)` }),
     bad_field: (p) => ({ en: `unknown field "${p.got}" (use "open", "high", "low" or "close")`, ar: `حقل غير معروف "${p.got}" (المتاح: "open", "high", "low", "close")` }),
     limit_marks: () => ({ en: "more than 500 marks; extra marks were dropped", ar: "أكثر من 500 علامة؛ تم تجاهل الزائد" }),
 };

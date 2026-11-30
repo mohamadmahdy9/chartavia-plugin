@@ -123,6 +123,16 @@
 | `bar_date(bar, tz?)` | Date of a bar as text: "2026-11-30" on daily charts and above, "2026-11-30 14:00" below. <br>تاريخ الشمعة نصًا: "2026-11-30" على اليومي وما فوقه، و"2026-11-30 14:00" على ما دونه. | `bar_date(a_bar + 55, 2)` |
 | `high_between(bar1, bar2)` | Highest high from bar1 to bar2 (both included). <br>أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). | `high_between(a_bar, b_bar)` |
 | `low_between(bar1, bar2)` | Lowest low from bar1 to bar2 (both included). <br>أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). |  |
+| `time_bar(time)` | The bar number at a time in ms (the bar it falls in), counted on past the last bar, so a future date gets a future bar. <br>رقم الشمعة عند وقت بالمللي ثانية (الشمعة التي يقع فيها)، ويُحسب بعد آخر شمعة أيضًا، فيعطي التاريخ القادم شمعة قادمة. | `vline(time_bar(next_moon(time, 0.5)), "Full moon")` |
+
+## Astronomy (moon and planets) · الفلك (القمر والكواكب)
+
+| Function | Meaning | Example |
+|---|---|---|
+| `moon_phase(time?)` | Moon phase from 0 to 1: 0 new moon, 0.25 first quarter, 0.5 full moon, 0.75 last quarter. Default time: this bar. <br>طور القمر من 0 إلى 1: 0 محاق، 0.25 تربيع أول، 0.5 بدر، 0.75 تربيع أخير. الوقت الافتراضي: وقت الشمعة. | `moon_phase() > 0.45 and moon_phase() < 0.55` |
+| `next_moon(time, phase)` | Time in ms of the next new (0), first quarter (0.25), full (0.5) or last quarter (0.75) moon after a time. Within a few hours of the published times. <br>وقت المحاق (0) أو التربيع الأول (0.25) أو البدر (0.5) أو التربيع الأخير (0.75) التالي بعد وقت معيّن، بالمللي ثانية. الفرق عن الأوقات المنشورة ساعات قليلة. | `next_moon(time, 0)` |
+| `planet(name, time?, helio?)` | Ecliptic longitude 0..360 of "sun", "moon", "mercury" ... "pluto" (or the Arabic names), tropical, as seen from Earth; helio = yes for the view from the Sun. Error well under 1 degree, 1800-2050. <br>خط طول البرج من 0 إلى 360 لـ "sun" و"moon" و"mercury" حتى "pluto" (أو أسمائها بالعربية)، استوائي ومن الأرض، وhelio = yes للرؤية من الشمس. الخطأ أقل كثيرًا من درجة واحدة بين 1800 و2050. | `planet("mars")` |
+| `retrograde(name, time?)` | yes while the planet moves backwards as seen from Earth (never for the sun and moon). <br>yes ما دام الكوكب في حركة تراجعية كما تُرى من الأرض (لا تنطبق على الشمس والقمر). | `retrograde("mercury")` |
 
 ## Text, time and higher timeframes (Via 0.2) · النصوص والوقت والأطر الزمنية الأعلى (ڤيا 0.2)
 
@@ -195,6 +205,11 @@
 - `تاريخ_شمعة` = `bar_date`
 - `أعلى_بين` = `high_between`
 - `أدنى_بين` = `low_between`
+- `شمعة_الوقت` = `time_bar`
+- `طور_القمر` = `moon_phase`
+- `القمر_التالي` = `next_moon`
+- `كوكب` = `planet`
+- `تراجع` = `retrograde`
 
 ## Keywords and their Arabic spellings
 
