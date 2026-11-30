@@ -92,6 +92,7 @@ function run(p, input, opts = {}) {
         time: input.map((b) => b.time), open: input.map((b) => b.open), high: input.map((b) => b.high),
         low: input.map((b) => b.low), close: input.map((b) => b.close), volume: input.map((b) => b.volume ?? 0),
     };
+    const sym = typeof opts.symbol === "string" ? opts.symbol.trim().toUpperCase().slice(0, 40) : "";
     const maxOps = opts.maxOps ?? 5_000_000, maxMs = opts.maxMs ?? 1500;
     const started = Date.now();
     let ops = 0;
@@ -379,7 +380,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx,
+            i, bars, st: s.st, fx, sym,
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")

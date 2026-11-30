@@ -269,7 +269,7 @@ let (line, signal, hist) = macd(close, 12, 26, 9)
 draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4]
 level <number> [name "<label>"] [color <color>] [dashed]
 mark above|below "<text>" [color <color>]
-paint <color>                          # colors this bar's candle
+paint <color>                          # colors this bar's whole candle (body and wick)
 ```
 
 - `draw` may appear only at the top level (not inside `if`); use a conditional value
@@ -436,7 +436,7 @@ instead of calling them there.
 `to_text(x, digits?)` turns a value into text, and `+` joins text: `"RSI " + to_text(r, 1)`.
 `hour(tz)`, `minute`, `weekday` (1 = Monday), `monthday`, `month`, `year` and
 `in_session(start_hhmm, end_hhmm, tz)` read the bar's open time; `tz` is hours from UTC.
-`bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
+`symbol()` is the chart's symbol as upper-case text ("XAUUSD"), and `symbol_has("XAU")` is `yes` when it contains that text, so one script can treat gold, forex or crypto differently. `bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
@@ -613,7 +613,7 @@ end
 
 | Function | Meaning | Example |
 |---|---|---|
-| `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)` | Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". At most 500 lines; the oldest goes first. <br>يرسم خطًا بين نقطتين ويُرجع رقمه. الشكل: solid أو dashed أو dotted، والامتداد: none أو right أو left أو both. 500 خط على الأكثر، ويُزال الأقدم. | `new_line(bar - 10, low, bar, high, blue, 2, "dashed")` |
+| `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)` | Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 500 lines; the oldest goes first. <br>يرسم خطًا بين نقطتين ويُرجع رقمه. الشكل: solid أو dashed أو dotted، والامتداد: none أو right أو left أو both. يمكن أن تقع النقطتان بعد آخر شمعة (bar + 10)، ورقم الشمعة نفسه مرتين يعطي خطًا رأسيًا بين سعرين. 500 خط على الأكثر، ويُزال الأقدم. | `new_line(bar - 10, low, bar, high, blue, 2, "dashed")` |
 | `new_box(bar1, top, bar2, bottom, color?, fill?, text?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15))` |
 | `new_label(bar, price, text, color?, where?, text_color?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color shows the text alone. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا يظهر النص وحده. | `new_label(bar, high, "HH", gold, "above")` |
 | `move(id, bar1, price1, bar2?, price2?)` | Move an object's points. <br>يحرّك نقاط الرسمة. |  |
@@ -664,6 +664,8 @@ end
 | `year(tz?)` | Year. <br>السنة. |  |
 | `in_session(start, end, tz?)` | yes when the bar opens inside a daily window given as hhmm; windows may cross midnight. <br>نعم إن افتُتحت الشمعة داخل فترة يومية مكتوبة hhmm؛ ويمكن أن تتجاوز الفترة منتصف الليل. | `in_session(1500, 1800, 2)` |
 | `bar_minutes()` | The chart's timeframe in minutes. <br>الإطار الزمني للشارت بالدقائق. |  |
+| `symbol()` | The chart's symbol as text, upper case, such as "XAUUSD". <br>رمز الشارت نصًا بحروف كبيرة، مثل "XAUUSD". | `new_label(bar, high, symbol())` |
+| `symbol_has(text)` | yes when the chart's symbol contains the text (any case). <br>نعم إن احتوى رمز الشارت على النص (بأي حالة أحرف). | `symbol_has("XAU") or symbol_has("GOLD")` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
 #### Math · الرياضيات
@@ -722,6 +724,8 @@ end
 - `تاريخ_شمعة` = `bar_date`
 - `أعلى_بين` = `high_between`
 - `أدنى_بين` = `low_between`
+- `الرمز` = `symbol`
+- `الرمز_يحوي` = `symbol_has`
 - `شمعة_الوقت` = `time_bar`
 - `طور_القمر` = `moon_phase`
 - `القمر_التالي` = `next_moon`
@@ -959,6 +963,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `hl2`, `hlc3` | `median`, `typical` |
 | `barstate.islast` | `last` |
 | `timeframe.multiplier` / `timeframe.in_seconds()` | `bar_minutes()` |
+| `syminfo.ticker` / `str.contains(syminfo.ticker, "XAU")` | `symbol()` / `symbol_has("XAU")` |
 | `hour`, `minute`, `dayofmonth`, `month`, `year` | `hour(tz)`, `minute(tz)`, `monthday(tz)`, `month(tz)`, `year(tz)`; `tz` = hours from UTC |
 | `dayofweek` (Sunday = 1) | `weekday(tz)` (**Monday = 1** ... Sunday = 7) |
 | `time(timeframe.period, "0700-0800")` | `in_session(700, 800, tz)` |
@@ -1039,7 +1044,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 
 #### Not available in Via (yet)
 
-Other symbols in one script, tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
+Other symbols' data in one script (the chart's own symbol name is `symbol()`), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
 user-defined types and methods, libraries/imports, `while` loops, and changing a past bar's plot.
 Write around them or keep the idea simpler.
 
