@@ -9,7 +9,9 @@ Values in quotes below are examples.
 | `bad_string` | text is missing its closing quote | النص ينقصه علامة التنصيص في آخره |
 | `bad_number` | "1x" is not a valid number | "1x" ليس رقمًا صحيحًا |
 | `expected` | expected a value, found "then" | كان المتوقع a value، لكن وُجد "then" |
-| `no_header` | a script must start with `indicator "title"` or `expert "title"` | يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` |
+| `no_header` | a script must start with `indicator "title"`, `expert "title"` or `tool "title"` | يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"` |
+| `not_in_tool` | "a value" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle | "a value" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle |
+| `tool_points` | a drawing tool needs 1 to 16 chart points (input a = point "Label"); it has 3 | أداة الرسم تحتاج من 1 إلى 16 نقاط على الشارت (input a = point "الاسم")؛ وفيها 3 |
 | `header_twice` | the header can appear only once, on the first line | سطر العنوان يُكتب مرة واحدة فقط في أول السكربت |
 | `unknown_name` | unknown name "clse". Did you mean "close"? | اسم غير معروف "clse". هل تقصد "close"؟ |
 | `unknown_fn` | unknown function "clse". Did you mean "close"? | دالة غير معروفة "clse". هل تقصد "close"؟ |

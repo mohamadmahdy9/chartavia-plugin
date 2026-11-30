@@ -28,6 +28,7 @@ Rules that are easy to get wrong:
 - `repeat i from a to b` counts down when a > b, so `repeat k from 0 to len(xs) - 1` runs twice on an empty list. Guard it with `if len(xs) > 0 then`. Walk backwards when removing items.
 - `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 500).
 - Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = 0 "Type" options "A|B|C"` (value = position from 0), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
+- Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`). See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
@@ -75,6 +76,7 @@ A script has one header line, then statements, one per line.
 ```
 indicator "<title>" [overlay]      # an indicator; overlay = drawn on the price pane
 expert    "<title>"                # a strategy that places orders (always overlay)
+tool      "<title>"                # a drawing tool the member places by clicking chart points (section 15)
 ```
 
 Comments start with `#` and run to the end of the line. Blank lines are ignored.
@@ -398,6 +400,53 @@ instead of calling them there.
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
+#### 15. Drawing tools (`tool`)
+
+A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
+the chart's left toolbar under **Via tools**. The member clicks its points on the chart (its `input … = point`
+lines, in order), and the tool draws its lines, boxes and labels from them. Dragging a point or changing a
+setting draws it again. The drawing is saved with the member's other drawings.
+
+```via
+tool "Range thirds"
+input a = point "Start · البداية"
+input b = point "End · النهاية"
+input lineColor = #3540d6 "Colour"
+
+if a > 0 and b > 0 then
+  let top = max(a_price, b_price)
+  let bottom = min(a_price, b_price)
+  new_box(a_bar, top, b_bar, bottom, lineColor, fade(lineColor, 0.08))
+  repeat k from 1 to 2
+    let p = bottom + (top - bottom) * k / 3
+    hline(p, to_text(k) + "/3", lineColor, "dashed", 1, a_bar)
+  end
+end
+```
+
+Rules:
+- 1 to 8 `point` inputs. Each gives `a` (time in ms, 0 until placed), `a_price` and `a_bar` (bar number).
+  Check `a > 0` before using a point: while the member is still clicking, the later points are not set.
+- A tool draws with chart objects only: `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`.
+  `draw`, `level`, `mark`, `paint` and `alert` are not allowed, and tools never trade or send alerts.
+- Objects are drawn once, on the newest bar. Bar numbers may be in the future (`a_bar + 100`): the
+  tool draws past the last candle.
+- Other inputs (numbers, yes/no, colours, `options`) appear in the drawing's settings.
+
+Functions made for tools (they also work in indicators):
+
+| Function | Meaning |
+|---|---|
+| `vline(bar, text?, color?, style?, width?)` | vertical line at a bar (future bars too), with an optional label at the top |
+| `hline(price, text?, color?, style?, width?, from_bar?)` | horizontal line across the chart, or to the right from `from_bar` |
+| `new_circle(bar1, price1, bar2, price2, color?, fill?)` | circle centred on point 1 through point 2 |
+| `bar_time(bar)` | open time of any bar, future bars estimated from the chart's timeframe |
+| `bar_date(bar, tz?)` | that time as text (date only on daily charts and above) |
+| `high_between(bar1, bar2)` / `low_between(bar1, bar2)` | highest high / lowest low between two bars |
+
+`style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
+`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`; the header keyword is `أداة`.
+
 ## Part 3. Function list
 
 - `avg(x, n)`: Simple average of the last n values.
@@ -462,6 +511,13 @@ is the last finished one.
 - `y2_of(id)`: Price of an object's second point.
 - `cell(row, col, text, color?, background?)`: Write one cell of the dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar.
 - `panel(where)`: Where the panel sits: "top_right" (default), "top_left", "bottom_right", "bottom_left".
+- `vline(bar, text?, color?, style?, width?)`: A vertical line at a bar number with its text at the top. Bars after the last one work too (time cycles).
+- `hline(price, text?, color?, style?, width?, from_bar?)`: A horizontal level with its text on the right. With from_bar it starts at that bar instead of running across the chart.
+- `new_circle(bar1, price1, bar2, price2, color?, fill?)`: A circle centred on the first point that passes through the second; it stays round when zooming.
+- `bar_time(bar)`: Time of any bar number in ms, counted on at the chart's bar spacing after the last bar.
+- `bar_date(bar, tz?)`: Date of a bar as text: "2026-11-30" on daily charts and above, "2026-11-30 14:00" below.
+- `high_between(bar1, bar2)`: Highest high from bar1 to bar2 (both included).
+- `low_between(bar1, bar2)`: Lowest low from bar1 to bar2 (both included).
 - `to_text(x, digits?)`: A number as text. "+" also joins text: "RSI " + to_text(r, 1).
 - `hour(tz?)`: Hour the bar opened; tz is hours from UTC (2 for Cairo winter).
 - `minute(tz?)`: Minute the bar opened.

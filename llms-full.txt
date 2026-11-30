@@ -28,6 +28,7 @@ Rules that are easy to get wrong:
 - `repeat i from a to b` counts down when a > b, so `repeat k from 0 to len(xs) - 1` runs twice on an empty list. Guard it with `if len(xs) > 0 then`. Walk backwards when removing items.
 - `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 500).
 - Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = 0 "Type" options "A|B|C"` (value = position from 0), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
+- Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`). See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
@@ -75,6 +76,7 @@ A script has one header line, then statements, one per line.
 ```
 indicator "<title>" [overlay]      # an indicator; overlay = drawn on the price pane
 expert    "<title>"                # a strategy that places orders (always overlay)
+tool      "<title>"                # a drawing tool the member places by clicking chart points (section 15)
 ```
 
 Comments start with `#` and run to the end of the line. Blank lines are ignored.
@@ -438,6 +440,53 @@ instead of calling them there.
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
+#### 15. Drawing tools (`tool`)
+
+A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
+the chart's left toolbar under **Via tools**. The member clicks its points on the chart (its `input … = point`
+lines, in order), and the tool draws its lines, boxes and labels from them. Dragging a point or changing a
+setting draws it again. The drawing is saved with the member's other drawings.
+
+```via
+tool "Range thirds"
+input a = point "Start · البداية"
+input b = point "End · النهاية"
+input lineColor = #3540d6 "Colour"
+
+if a > 0 and b > 0 then
+  let top = max(a_price, b_price)
+  let bottom = min(a_price, b_price)
+  new_box(a_bar, top, b_bar, bottom, lineColor, fade(lineColor, 0.08))
+  repeat k from 1 to 2
+    let p = bottom + (top - bottom) * k / 3
+    hline(p, to_text(k) + "/3", lineColor, "dashed", 1, a_bar)
+  end
+end
+```
+
+Rules:
+- 1 to 8 `point` inputs. Each gives `a` (time in ms, 0 until placed), `a_price` and `a_bar` (bar number).
+  Check `a > 0` before using a point: while the member is still clicking, the later points are not set.
+- A tool draws with chart objects only: `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`.
+  `draw`, `level`, `mark`, `paint` and `alert` are not allowed, and tools never trade or send alerts.
+- Objects are drawn once, on the newest bar. Bar numbers may be in the future (`a_bar + 100`): the
+  tool draws past the last candle.
+- Other inputs (numbers, yes/no, colours, `options`) appear in the drawing's settings.
+
+Functions made for tools (they also work in indicators):
+
+| Function | Meaning |
+|---|---|
+| `vline(bar, text?, color?, style?, width?)` | vertical line at a bar (future bars too), with an optional label at the top |
+| `hline(price, text?, color?, style?, width?, from_bar?)` | horizontal line across the chart, or to the right from `from_bar` |
+| `new_circle(bar1, price1, bar2, price2, color?, fill?)` | circle centred on point 1 through point 2 |
+| `bar_time(bar)` | open time of any bar, future bars estimated from the chart's timeframe |
+| `bar_date(bar, tz?)` | that time as text (date only on daily charts and above) |
+| `high_between(bar1, bar2)` / `low_between(bar1, bar2)` | highest high / lowest low between two bars |
+
+`style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
+`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`; the header keyword is `أداة`.
+
 ## Part 3. Every built-in series, function and keyword
 
 ### Via built-ins (generated, do not edit)
@@ -554,6 +603,18 @@ is the last finished one.
 | `cell(row, col, text, color?, background?)` | Write one cell of the dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. <br>يكتب خلية في لوحة البيانات (صفوف 0-29، أعمدة 0-11). تعرض اللوحة قيم آخر شمعة. | `cell(0, 0, "Trend"); cell(0, 1, up ? "Up" : "Down", white, blue)` |
 | `panel(where)` | Where the panel sits: "top_right" (default), "top_left", "bottom_right", "bottom_left". <br>موضع اللوحة: top_right (الافتراضي) أو top_left أو bottom_right أو bottom_left. |  |
 
+#### Drawing tools (tool scripts) and bars by number · أدوات الرسم (سكربت tool) والشموع بأرقامها
+
+| Function | Meaning | Example |
+|---|---|---|
+| `vline(bar, text?, color?, style?, width?)` | A vertical line at a bar number with its text at the top. Bars after the last one work too (time cycles). <br>خط رأسي عند رقم شمعة ونصه في الأعلى. يعمل أيضًا على الشموع بعد آخر شمعة (الدورات الزمنية). | `vline(a_bar + 34, "34", blue, "dashed")` |
+| `hline(price, text?, color?, style?, width?, from_bar?)` | A horizontal level with its text on the right. With from_bar it starts at that bar instead of running across the chart. <br>مستوى أفقي ونصه على اليمين. إن أُعطي from_bar بدأ من تلك الشمعة بدل أن يمتد على عرض الشارت. | `hline(a_price * 1.0618, "61.8", gold)` |
+| `new_circle(bar1, price1, bar2, price2, color?, fill?)` | A circle centred on the first point that passes through the second; it stays round when zooming. <br>دائرة مركزها النقطة الأولى وتمر بالنقطة الثانية، وتبقى مستديرة عند التكبير. | `new_circle(a_bar, a_price, b_bar, b_price, blue)` |
+| `bar_time(bar)` | Time of any bar number in ms, counted on at the chart's bar spacing after the last bar. <br>وقت أي رقم شمعة بالمللي ثانية، ويُحسب بعد آخر شمعة بالمسافة نفسها بين الشموع. |  |
+| `bar_date(bar, tz?)` | Date of a bar as text: "2026-11-30" on daily charts and above, "2026-11-30 14:00" below. <br>تاريخ الشمعة نصًا: "2026-11-30" على اليومي وما فوقه، و"2026-11-30 14:00" على ما دونه. | `bar_date(a_bar + 55, 2)` |
+| `high_between(bar1, bar2)` | Highest high from bar1 to bar2 (both included). <br>أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). | `high_between(a_bar, b_bar)` |
+| `low_between(bar1, bar2)` | Lowest low from bar1 to bar2 (both included). <br>أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). |  |
+
 #### Text, time and higher timeframes (Via 0.2) · النصوص والوقت والأطر الزمنية الأعلى (ڤيا 0.2)
 
 | Function | Meaning | Example |
@@ -619,6 +680,12 @@ is the last finished one.
 - `نص` = `to_text`
 - `ساعة` = `hour`
 - `فريم_أعلى` = `htf`
+- `خط_رأسي` = `vline`
+- `خط_أفقي` = `hline`
+- `دائرة_جديدة` = `new_circle`
+- `تاريخ_شمعة` = `bar_date`
+- `أعلى_بين` = `high_between`
+- `أدنى_بين` = `low_between`
 
 #### Keywords and their Arabic spellings
 
@@ -626,6 +693,7 @@ is the last finished one.
 |---|---|
 | `indicator` | `indicator` `مؤشر` |
 | `expert` | `expert` `خبير` |
+| `tool` | `tool` `أداة` `اداة` |
 | `overlay` | `overlay` `على_السعر` |
 | `input` | `input` `مدخل` |
 | `option` | `option` `خيار` |
@@ -1241,6 +1309,107 @@ end
 # Until both points are picked, say so on the newest candle.
 if last and (t1 == 0 or t2 == 0) then
   new_label(bar, high, "Pick T1 and T2 on the chart · اختر T1 وT2 على الشارت", none, "above", gray)
+end
+```
+
+### tool-time-cycles
+
+Drawing tool: Fibonacci time cycles from a low and a high
+
+أداة رسم: دورات فيبوناتشي الزمنية من قاع وقمة
+
+```via
+# en: Drawing tool: Fibonacci time cycles from a low and a high
+# ar: أداة رسم: دورات فيبوناتشي الزمنية من قاع وقمة
+
+tool "Fibonacci time cycles"
+# A drawing tool: the member clicks the two points, then drags them; everything below is redrawn.
+
+input a = point "Start · البداية"
+input b = point "End · النهاية"
+input showDates = yes "Show dates · إظهار التواريخ"
+input tz = 2 "Time zone, hours from UTC · المنطقة الزمنية بالساعات من UTC" -12..14
+input lineColor = #3540d6 "Lines colour · لون الخطوط"
+
+keep ratios = list(1, 1.618, 2, 2.618, 3.618, 4.236)
+
+if a > 0 and b > 0 and b_bar != a_bar then
+  let span = b_bar - a_bar
+  new_box(a_bar, a_price, b_bar, b_price, lineColor, fade(lineColor, 0.08))
+  repeat k from 0 to len(ratios) - 1
+    let r = get(ratios, k)
+    let x = a_bar + round(span * r)
+    let tag = to_text(r) + (showDates ? "  " + bar_date(x, tz) : "")
+    vline(x, tag, r == 1 or r == 2 ? lineColor : fade(lineColor, 0.6), r == 1 or r == 2 ? "solid" : "dashed")
+  end
+  new_label(b_bar, b_price, to_text(abs(span), 0) + " bars", none, "above", lineColor)
+end
+```
+
+### tool-swing-levels
+
+Drawing tool: your own retracement levels from a swing
+
+أداة رسم: مستويات تصحيح تختارها أنت من موجة
+
+```via
+# en: Drawing tool: your own retracement levels from a swing
+# ar: أداة رسم: مستويات تصحيح تختارها أنت من موجة
+
+tool "Swing levels"
+# Two clicks on a swing; the levels are read from the highest high and lowest low between them.
+
+input a = point "Swing start · بداية الموجة"
+input b = point "Swing end · نهاية الموجة"
+input levels = 0 "Levels · المستويات" options "Fibonacci · فيبوناتشي|Thirds · الأثلاث|Quarters · الأرباع"
+input upColor = #3540d6 "Colour · اللون"
+
+if a > 0 and b > 0 then
+  let top = high_between(a_bar, b_bar)
+  let bottom = low_between(a_bar, b_bar)
+  let up = b_price > a_price
+  let fibs = list(0, 0.236, 0.382, 0.5, 0.618, 0.786, 1)
+  let thirds = list(0, 0.333333, 0.666667, 1)
+  let quarters = list(0, 0.25, 0.5, 0.75, 1)
+  let ratios = levels == 0 ? fibs : levels == 1 ? thirds : quarters
+  repeat k from 0 to len(ratios) - 1
+    let r = get(ratios, k)
+    let price = up ? top - (top - bottom) * r : bottom + (top - bottom) * r
+    hline(price, to_text(r * 100, 1) + "%  " + to_text(price, 2), upColor, r == 0 or r == 1 ? "solid" : "dashed", 1, min(a_bar, b_bar))
+  end
+end
+```
+
+### tool-square-of-nine
+
+Drawing tool: square-of-nine price levels from one point
+
+أداة رسم: مستويات مربع التسعة من نقطة واحدة
+
+```via
+# en: Drawing tool: square-of-nine price levels from one point
+# ar: أداة رسم: مستويات مربع التسعة من نقطة واحدة
+
+tool "Square of nine levels"
+# One click on a high or low. Levels are a full turn (360°) of the square root apart, split into steps.
+
+input a = point "Pivot · المحور"
+input step = 45 "Step in degrees · الخطوة بالدرجات" 5..360
+input turns = 1 "Turns up and down · عدد الدورات صعودًا وهبوطًا" 1..4
+input lineColor = #3540d6 "Colour · اللون"
+
+if a > 0 and a_price > 0 then
+  let root = sqrt(a_price)
+  let n = floor(360 / step) * turns
+  repeat k from 1 to n
+    let deg = k * step
+    let up = pow(root + deg / 180, 2)
+    let dn = pow(max(root - deg / 180, 0), 2)
+    let main = deg % 90 == 0
+    hline(up, to_text(deg) + "°  " + to_text(up, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
+    hline(dn, to_text(deg) + "°  " + to_text(dn, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
+  end
+  new_label(a_bar, a_price, "0°  " + to_text(a_price, 2), lineColor, "left")
 end
 ```
 
@@ -3578,7 +3747,9 @@ Values in quotes below are examples.
 | `bad_string` | text is missing its closing quote | النص ينقصه علامة التنصيص في آخره |
 | `bad_number` | "1x" is not a valid number | "1x" ليس رقمًا صحيحًا |
 | `expected` | expected a value, found "then" | كان المتوقع a value، لكن وُجد "then" |
-| `no_header` | a script must start with `indicator "title"` or `expert "title"` | يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` |
+| `no_header` | a script must start with `indicator "title"`, `expert "title"` or `tool "title"` | يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"` |
+| `not_in_tool` | "a value" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle | "a value" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle |
+| `tool_points` | a drawing tool needs 1 to 16 chart points (input a = point "Label"); it has 3 | أداة الرسم تحتاج من 1 إلى 16 نقاط على الشارت (input a = point "الاسم")؛ وفيها 3 |
 | `header_twice` | the header can appear only once, on the first line | سطر العنوان يُكتب مرة واحدة فقط في أول السكربت |
 | `unknown_name` | unknown name "clse". Did you mean "close"? | اسم غير معروف "clse". هل تقصد "close"؟ |
 | `unknown_fn` | unknown function "clse". Did you mean "close"? | دالة غير معروفة "clse". هل تقصد "close"؟ |

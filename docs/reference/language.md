@@ -35,6 +35,7 @@ A script has one header line, then statements, one per line.
 ```
 indicator "<title>" [overlay]      # an indicator; overlay = drawn on the price pane
 expert    "<title>"                # a strategy that places orders (always overlay)
+tool      "<title>"                # a drawing tool the member places by clicking chart points (section 15)
 ```
 
 Comments start with `#` and run to the end of the line. Blank lines are ignored.
@@ -397,3 +398,50 @@ instead of calling them there.
 `bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
+
+## 15. Drawing tools (`tool`)
+
+A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
+the chart's left toolbar under **Via tools**. The member clicks its points on the chart (its `input … = point`
+lines, in order), and the tool draws its lines, boxes and labels from them. Dragging a point or changing a
+setting draws it again. The drawing is saved with the member's other drawings.
+
+```via
+tool "Range thirds"
+input a = point "Start · البداية"
+input b = point "End · النهاية"
+input lineColor = #3540d6 "Colour"
+
+if a > 0 and b > 0 then
+  let top = max(a_price, b_price)
+  let bottom = min(a_price, b_price)
+  new_box(a_bar, top, b_bar, bottom, lineColor, fade(lineColor, 0.08))
+  repeat k from 1 to 2
+    let p = bottom + (top - bottom) * k / 3
+    hline(p, to_text(k) + "/3", lineColor, "dashed", 1, a_bar)
+  end
+end
+```
+
+Rules:
+- 1 to 8 `point` inputs. Each gives `a` (time in ms, 0 until placed), `a_price` and `a_bar` (bar number).
+  Check `a > 0` before using a point: while the member is still clicking, the later points are not set.
+- A tool draws with chart objects only: `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`.
+  `draw`, `level`, `mark`, `paint` and `alert` are not allowed, and tools never trade or send alerts.
+- Objects are drawn once, on the newest bar. Bar numbers may be in the future (`a_bar + 100`): the
+  tool draws past the last candle.
+- Other inputs (numbers, yes/no, colours, `options`) appear in the drawing's settings.
+
+Functions made for tools (they also work in indicators):
+
+| Function | Meaning |
+|---|---|
+| `vline(bar, text?, color?, style?, width?)` | vertical line at a bar (future bars too), with an optional label at the top |
+| `hline(price, text?, color?, style?, width?, from_bar?)` | horizontal line across the chart, or to the right from `from_bar` |
+| `new_circle(bar1, price1, bar2, price2, color?, fill?)` | circle centred on point 1 through point 2 |
+| `bar_time(bar)` | open time of any bar, future bars estimated from the chart's timeframe |
+| `bar_date(bar, tz?)` | that time as text (date only on daily charts and above) |
+| `high_between(bar1, bar2)` / `low_between(bar1, bar2)` | highest high / lowest low between two bars |
+
+`style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
+`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`; the header keyword is `أداة`.

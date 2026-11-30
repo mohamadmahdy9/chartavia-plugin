@@ -112,6 +112,18 @@
 | `cell(row, col, text, color?, background?)` | Write one cell of the dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. <br>يكتب خلية في لوحة البيانات (صفوف 0-29، أعمدة 0-11). تعرض اللوحة قيم آخر شمعة. | `cell(0, 0, "Trend"); cell(0, 1, up ? "Up" : "Down", white, blue)` |
 | `panel(where)` | Where the panel sits: "top_right" (default), "top_left", "bottom_right", "bottom_left". <br>موضع اللوحة: top_right (الافتراضي) أو top_left أو bottom_right أو bottom_left. |  |
 
+## Drawing tools (tool scripts) and bars by number · أدوات الرسم (سكربت tool) والشموع بأرقامها
+
+| Function | Meaning | Example |
+|---|---|---|
+| `vline(bar, text?, color?, style?, width?)` | A vertical line at a bar number with its text at the top. Bars after the last one work too (time cycles). <br>خط رأسي عند رقم شمعة ونصه في الأعلى. يعمل أيضًا على الشموع بعد آخر شمعة (الدورات الزمنية). | `vline(a_bar + 34, "34", blue, "dashed")` |
+| `hline(price, text?, color?, style?, width?, from_bar?)` | A horizontal level with its text on the right. With from_bar it starts at that bar instead of running across the chart. <br>مستوى أفقي ونصه على اليمين. إن أُعطي from_bar بدأ من تلك الشمعة بدل أن يمتد على عرض الشارت. | `hline(a_price * 1.0618, "61.8", gold)` |
+| `new_circle(bar1, price1, bar2, price2, color?, fill?)` | A circle centred on the first point that passes through the second; it stays round when zooming. <br>دائرة مركزها النقطة الأولى وتمر بالنقطة الثانية، وتبقى مستديرة عند التكبير. | `new_circle(a_bar, a_price, b_bar, b_price, blue)` |
+| `bar_time(bar)` | Time of any bar number in ms, counted on at the chart's bar spacing after the last bar. <br>وقت أي رقم شمعة بالمللي ثانية، ويُحسب بعد آخر شمعة بالمسافة نفسها بين الشموع. |  |
+| `bar_date(bar, tz?)` | Date of a bar as text: "2026-11-30" on daily charts and above, "2026-11-30 14:00" below. <br>تاريخ الشمعة نصًا: "2026-11-30" على اليومي وما فوقه، و"2026-11-30 14:00" على ما دونه. | `bar_date(a_bar + 55, 2)` |
+| `high_between(bar1, bar2)` | Highest high from bar1 to bar2 (both included). <br>أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). | `high_between(a_bar, b_bar)` |
+| `low_between(bar1, bar2)` | Lowest low from bar1 to bar2 (both included). <br>أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). |  |
+
 ## Text, time and higher timeframes (Via 0.2) · النصوص والوقت والأطر الزمنية الأعلى (ڤيا 0.2)
 
 | Function | Meaning | Example |
@@ -177,6 +189,12 @@
 - `نص` = `to_text`
 - `ساعة` = `hour`
 - `فريم_أعلى` = `htf`
+- `خط_رأسي` = `vline`
+- `خط_أفقي` = `hline`
+- `دائرة_جديدة` = `new_circle`
+- `تاريخ_شمعة` = `bar_date`
+- `أعلى_بين` = `high_between`
+- `أدنى_بين` = `low_between`
 
 ## Keywords and their Arabic spellings
 
@@ -184,6 +202,7 @@
 |---|---|
 | `indicator` | `indicator` `مؤشر` |
 | `expert` | `expert` `خبير` |
+| `tool` | `tool` `أداة` `اداة` |
 | `overlay` | `overlay` `على_السعر` |
 | `input` | `input` `مدخل` |
 | `option` | `option` `خيار` |

@@ -1,0 +1,24 @@
+# Drawing tool: square-of-nine price levels from one point
+# أداة رسم: مستويات مربع التسعة من نقطة واحدة
+
+tool "Square of nine levels"
+# One click on a high or low. Levels are a full turn (360°) of the square root apart, split into steps.
+
+input a = point "Pivot · المحور"
+input step = 45 "Step in degrees · الخطوة بالدرجات" 5..360
+input turns = 1 "Turns up and down · عدد الدورات صعودًا وهبوطًا" 1..4
+input lineColor = #3540d6 "Colour · اللون"
+
+if a > 0 and a_price > 0 then
+  let root = sqrt(a_price)
+  let n = floor(360 / step) * turns
+  repeat k from 1 to n
+    let deg = k * step
+    let up = pow(root + deg / 180, 2)
+    let dn = pow(max(root - deg / 180, 0), 2)
+    let main = deg % 90 == 0
+    hline(up, to_text(deg) + "°  " + to_text(up, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
+    hline(dn, to_text(deg) + "°  " + to_text(dn, 2), main ? lineColor : fade(lineColor, 0.55), main ? "solid" : "dotted", 1, a_bar)
+  end
+  new_label(a_bar, a_price, "0°  " + to_text(a_price, 2), lineColor, "left")
+end
