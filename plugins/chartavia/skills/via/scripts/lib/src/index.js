@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VIA_VERSION = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.runSource = runSource;
@@ -14,6 +14,8 @@ Object.defineProperty(exports, "makeError", { enumerable: true, get: function ()
 Object.defineProperty(exports, "ERROR_CODES", { enumerable: true, get: function () { return errors_2.ERROR_CODES; } });
 var runtime_2 = require("./runtime");
 Object.defineProperty(exports, "barOfPoint", { enumerable: true, get: function () { return runtime_2.barOfPoint; } });
+Object.defineProperty(exports, "defaultMaxOps", { enumerable: true, get: function () { return runtime_2.defaultMaxOps; } });
+Object.defineProperty(exports, "defaultMaxMs", { enumerable: true, get: function () { return runtime_2.defaultMaxMs; } });
 var objects_1 = require("./objects");
 Object.defineProperty(exports, "timeOfBar", { enumerable: true, get: function () { return objects_1.timeOfBar; } });
 var check_2 = require("./check");
@@ -26,7 +28,7 @@ Object.defineProperty(exports, "POSITION_SERIES", { enumerable: true, get: funct
 Object.defineProperty(exports, "themeColor", { enumerable: true, get: function () { return builtins_1.themeColor; } });
 var lexer_1 = require("./lexer");
 Object.defineProperty(exports, "KEYWORDS", { enumerable: true, get: function () { return lexer_1.KEYWORDS; } });
-exports.VIA_VERSION = "0.2.0";
+exports.VIA_VERSION = "0.3.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;

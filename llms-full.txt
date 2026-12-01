@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.2.0)
+# Via for AI assistants: complete kit (Via 0.3.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -39,7 +39,7 @@ When a request matches an example in the file, start from that example. Never in
 
 ## Part 2. Language reference
 
-### Via language reference (v0.2)
+### Via language reference (v0.3)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -378,7 +378,8 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
 limited to 5,000 loop iterations per bar, 5,000,000 operations in total, and 1.5 seconds
-of run time. A script that exceeds a limit stops with a clear error.
+of run time on up to 5,000 bars. On more bars (deep 1-minute history) the limits grow by 1,000 operations
+and 0.1 ms per bar, up to 40,000,000 operations and 6 seconds. A script that exceeds a limit stops with a clear error.
 
 #### 13. Errors
 
@@ -389,7 +390,7 @@ line 7, col 12: unknown name "clse". Did you mean "close"?
 السطر 7، العمود 12: اسم غير معروف "clse". هل تقصد "close"؟
 ```
 
-#### 14. Lists, chart objects and the panel (v0.2)
+#### 14. Lists, chart objects and panels (v0.2, more panels v0.3)
 
 The new function names (`len`, `get`, `hour`, ...) can still be used as variable names, so scripts written for v0.1 keep working. A call such as `len(xs)` always means the function.
 
@@ -430,7 +431,35 @@ instead of calling them there.
 
 ##### Panel
 `cell(row, col, text, color?, background?)` writes a small table pinned to a corner of the pane
-(`panel("top_left")` moves it). The panel shows the values written on the newest bar.
+(`panel("top_left")` moves it, and `panel("top_left", "large")` also makes its text bigger: `"small"`, `"medium"`, `"large"`
+or `"xlarge"`, or 0..3 from an options input). The panel shows the values written on the newest bar. On a phone it starts
+folded into a small button; a tap opens or folds it.
+
+Places: `"top_right"`, `"top_left"`, `"top_center"`, `"bottom_right"`, `"bottom_left"`, `"bottom_center"`,
+`"middle_left"`, `"middle_center"` and `"middle_right"`.
+
+##### More panels and cell styles (v0.3)
+`new_panel(where, size?)` makes one more panel and returns its number (the first panel, the one `cell` writes to, is `0`).
+Each `new_panel` line makes one panel only, so it can run on every bar. A script can have up to 8 panels; panels in the
+same place stack one under the other. Write to a panel with `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)`.
+
+- `align` is `"left"` (default), `"center"` or `"right"`; `size` is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"`
+  (without it the cell follows its panel's size); `bold` is `yes` or `no`. `cell` takes the same three at its end.
+- `cell_style(panel, row, col, align?, size?, bold?)` changes a cell's look without rewriting it (`none` keeps that part).
+- `merge_cells(panel, row1, col1, row2, col2)` joins the cells between the two corners; the top-left cell's text and colours fill it.
+- `panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?)` sets the outer frame (0-6) and the lines
+  between cells (0-4); width `0` hides a line.
+- `panel_clear(panel)` empties a panel before writing it again.
+
+```via
+let stats = new_panel("top_right")
+let trades = new_panel("bottom_right", "small")
+panel_frame(trades, gray, 1, fade(gray, 0.5), 1)
+cell_in(stats, 0, 0, "Net profit", gray)
+cell_in(stats, 0, 1, to_text(equity - 10000, 2), white, none, "right", none, yes)
+cell_in(trades, 0, 0, "Trade log", white, fade(blue, 0.4), "center", "normal", yes)
+merge_cells(trades, 0, 0, 0, 7)
+```
 
 ##### Text, time and higher timeframes
 `to_text(x, digits?)` turns a value into text, and `+` joins text: `"RSI " + to_text(r, 1)`.
@@ -609,7 +638,7 @@ end
 | `list_min(xs)` | Smallest number in the list. <br>أصغر رقم في القائمة. |  |
 | `list_sum(xs)` | Sum of the numbers in the list. <br>مجموع الأرقام في القائمة. |  |
 
-#### Chart objects and panel (Via 0.2) · رسومات الشارت واللوحة (ڤيا 0.2)
+#### Chart objects and panels (Via 0.2, panels 0.3) · رسومات الشارت واللوحات (ڤيا 0.2، واللوحات 0.3)
 
 | Function | Meaning | Example |
 |---|---|---|
@@ -626,8 +655,14 @@ end
 | `y1_of(id)` | Price of an object's first point. <br>سعر أول نقطة في الرسمة. |  |
 | `x2_of(id)` | Bar of an object's second point. <br>شمعة النقطة الثانية في الرسمة. |  |
 | `y2_of(id)` | Price of an object's second point. <br>سعر النقطة الثانية في الرسمة. |  |
-| `cell(row, col, text, color?, background?)` | Write one cell of the dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. <br>يكتب خلية في لوحة البيانات (صفوف 0-29، أعمدة 0-11). تعرض اللوحة قيم آخر شمعة. | `cell(0, 0, "Trend"); cell(0, 1, up ? "Up" : "Down", white, blue)` |
-| `panel(where)` | Where the panel sits: "top_right" (default), "top_left", "bottom_right", "bottom_left". <br>موضع اللوحة: top_right (الافتراضي) أو top_left أو bottom_right أو bottom_left. |  |
+| `cell(row, col, text, color?, background?, align?, size?, bold?)` | Write one cell of the first dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. align: "left" (default), "center", "right"; size: "tiny", "small", "normal", "large", "huge" (default: the panel's size); bold: yes or no. <br>يكتب خلية في لوحة البيانات الأولى (صفوف 0-29، أعمدة 0-11). تعرض اللوحة قيم آخر شمعة. المحاذاة: left (الافتراضي) أو center أو right؛ والحجم: tiny أو small أو normal أو large أو huge (الافتراضي حجم اللوحة)؛ والخط العريض: yes أو no. | `cell(0, 0, "Trend"); cell(0, 1, up ? "Up" : "Down", white, blue, "center")` |
+| `panel(where, size?)` | Where the first panel sits: "top_right" (default), "top_left", "top_center", "bottom_right", "bottom_left", "bottom_center", "middle_left", "middle_center" or "middle_right"; size "small" (default), "medium", "large" or "xlarge" (or 0..3). On phones a panel starts folded into a small button the member taps to open. <br>موضع اللوحة الأولى: top_right (الافتراضي) أو top_left أو top_center أو bottom_right أو bottom_left أو bottom_center أو middle_left أو middle_center أو middle_right؛ والحجم small (الافتراضي) أو medium أو large أو xlarge (أو 0..3). وعلى الهاتف تبدأ اللوحة مطويّة في زر صغير يفتحها العضو بلمسة. | `panel("top_right", "large")` |
+| `new_panel(where, size?)` | One more panel with its own place, size and columns (up to 8 panels per script, the first one included). Returns the panel's number for cell_in() and the functions below; the first panel is 0. Each new_panel() line makes one panel, so it can run on every bar. Panels in the same place stack one under the other. <br>ينشئ لوحة إضافية لها موضعها وحجمها وأعمدتها الخاصة (حتى 8 لوحات في السكربت مع الأولى). يُرجع رقم اللوحة لاستعماله في cell_in() والدوال التالية؛ واللوحة الأولى رقمها 0. كل سطر new_panel() ينشئ لوحة واحدة فقط، فلا بأس أن يعمل على كل شمعة. واللوحات في الموضع نفسه تُرصّ بعضها تحت بعض. | `let trades = new_panel("bottom_right")` |
+| `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)` | Like cell(), in the given panel. <br>مثل cell()، لكن في اللوحة المحددة. | `cell_in(trades, 0, 0, "Entry", gray, none, "center", "small", yes)` |
+| `cell_style(panel, row, col, align?, size?, bold?)` | Change one cell's look without rewriting it; none keeps a part as it was. <br>يغيّر شكل خلية دون إعادة كتابتها؛ وnone تُبقي الجزء كما هو. | `cell_style(0, 0, 0, "center", "large", yes)` |
+| `merge_cells(panel, row1, col1, row2, col2)` | Merge the cells from (row1, col1) to (row2, col2) into one; the top-left cell's text and colours fill it, e.g. a title across all columns. <br>يدمج الخلايا من (row1, col1) إلى (row2, col2) في خلية واحدة؛ ويملؤها نص الخلية العليا اليسرى وألوانها، كعنوان يمتد على كل الأعمدة. | `merge_cells(trades, 0, 0, 0, 7)` |
+| `panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?)` | The panel's outer frame (width 0-6) and the lines between its cells (width 0-4). Width 0 hides a line. Without it: a thin frame and no lines between cells. <br>إطار اللوحة الخارجي (سُمك 0-6) والخطوط بين خلاياها (سُمك 0-4). السُّمك 0 يُخفي الخط. وبدونها: إطار رفيع ولا خطوط بين الخلايا. | `panel_frame(trades, gray, 1, fade(gray, 0.4), 1)` |
+| `panel_clear(panel)` | Empty a panel (its place, size and frame stay), e.g. before writing a trade log that may have fewer rows than before. <br>يُفرغ اللوحة (يبقى موضعها وحجمها وإطارها)، مثلًا قبل كتابة سجل صفقات قد تقل صفوفه عن السابق. | `panel_clear(trades)` |
 
 #### Drawing tools (tool scripts) and bars by number · أدوات الرسم (سكربت tool) والشموع بأرقامها
 
@@ -715,6 +750,12 @@ end
 - `امسح` = `erase`
 - `خلية` = `cell`
 - `لوحة` = `panel`
+- `لوحة_جديدة` = `new_panel`
+- `خلية_في` = `cell_in`
+- `تنسيق_خلية` = `cell_style`
+- `دمج_خلايا` = `merge_cells`
+- `إطار_لوحة` = `panel_frame`
+- `امسح_لوحة` = `panel_clear`
 - `نص` = `to_text`
 - `ساعة` = `hour`
 - `فريم_أعلى` = `htf`
@@ -1008,7 +1049,13 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `line.set_xy2` / `box.set_right` | `move(id, ...)` / `stretch(id, bar)` |
 | `label.set_text` / `*.set_color` / `*.delete` | `retext` / `recolor` / `erase` |
 | `line.get_price`-style reads | `x1_of y1_of x2_of y2_of` |
-| `table.new(position.top_right, ...)` + `table.cell(t, column, row, text)` | `panel("top_right")` + `cell(row, column, text, color, background)` (**row first**) |
+| `table.new(position.top_right, ...)` + `table.cell(t, column, row, text, text_size=size.large)` | `panel("top_right", "large")` + `cell(row, column, text, color, background)` (**row first**) |
+| a second `table.new(position.bottom_right, ...)` | `let trades = new_panel("bottom_right")` + `cell_in(trades, row, column, text, color, background)` |
+| `text_halign=text.align_center`, `text_size=size.tiny`, bold | `cell_in(t, row, column, text, color, background, "center", "tiny", yes)` or `cell_style(t, row, column, "center", "tiny", yes)` |
+| `table.merge_cells(t, c1, r1, c2, r2)` | `merge_cells(t, r1, c1, r2, c2)` (**rows first**) |
+| `frame_color`, `frame_width`, `border_color`, `border_width` | `panel_frame(t, frame_color, frame_width, border_color, border_width)` |
+| `table.clear(t, ...)` | `panel_clear(t)` |
+| `position.top_center` / `bottom_center` / `middle_*` | `"top_center"`, `"bottom_center"`, `"middle_left"`, `"middle_center"`, `"middle_right"` |
 | `bgcolor`, `fill` | not available yet; use `paint` or a box |
 
 #### Lists (arrays)
@@ -2644,6 +2691,89 @@ end
 if not inTrade and not inRange and position != 0 then exit
 ```
 
+### stats-and-trade-log
+
+Average cross expert with two panels: statistics at the top and a log of the last trades at the bottom
+
+خبير تقاطع متوسطين مع لوحتين: إحصاءات في الأعلى وسجل آخر الصفقات في الأسفل
+
+```via
+# en: Average cross expert with two panels: statistics at the top and a log of the last trades at the bottom
+# ar: خبير تقاطع متوسطين مع لوحتين: إحصاءات في الأعلى وسجل آخر الصفقات في الأسفل
+# shows: new_panel, cell_in with alignment/size/bold, merge_cells, panel_frame, panel_clear
+expert "Cross with stats and trade log"
+
+option capital = 10000
+
+input fast = 20 "Fast average" 2..200
+input slow = 50 "Slow average" 5..400
+input rows = 5 "Trades in the log" 1..20
+
+let a = ema(close, fast)
+let b = ema(close, slow)
+draw a name "Fast" color blue
+draw b name "Slow" color white
+
+if crossup(a, b) then buy
+if crossdown(a, b) then sell
+
+# Remember each closed trade: side, entry, exit, result in %.
+keep sides = list()
+keep entries = list()
+keep exits = list()
+keep results = list()
+keep wins = 0
+keep count = 0
+if prev(position) != 0 and position != prev(position) then
+  let change_pct = (close - prev(entry_price)) / prev(entry_price) * 100 * prev(position)
+  push(sides, prev(position) > 0 ? "Buy" : "Sell")
+  push(entries, prev(entry_price))
+  push(exits, close)
+  push(results, change_pct)
+  count := count + 1
+  if change_pct > 0 then wins := wins + 1
+  if len(sides) > 20 then
+    pop_front(sides)
+    pop_front(entries)
+    pop_front(exits)
+    pop_front(results)
+  end
+end
+
+let stats = new_panel("top_right")
+let trades = new_panel("bottom_right", "small")
+panel_frame(stats, gray, 1, fade(gray, 0.4), 1)
+panel_frame(trades, gray, 1, fade(gray, 0.4), 1)
+
+if last then
+  cell_in(stats, 0, 0, "Statistics", white, fade(blue, 0.5), "center", "normal", yes)
+  merge_cells(stats, 0, 0, 0, 1)
+  cell_in(stats, 1, 0, "Equity", gray)
+  cell_in(stats, 1, 1, to_text(equity, 2), white, none, "right")
+  cell_in(stats, 2, 0, "Trades", gray)
+  cell_in(stats, 2, 1, to_text(count), white, none, "right")
+  cell_in(stats, 3, 0, "Win rate", gray)
+  cell_in(stats, 3, 1, count > 0 ? to_text(wins / count * 100, 1) + "%" : "—", white, none, "right", none, yes)
+
+  panel_clear(trades)
+  cell_in(trades, 0, 0, "Last trades", white, fade(blue, 0.5), "center", "normal", yes)
+  merge_cells(trades, 0, 0, 0, 3)
+  cell_in(trades, 1, 0, "Side", gray, none, "center", "tiny")
+  cell_in(trades, 1, 1, "Entry", gray, none, "right", "tiny")
+  cell_in(trades, 1, 2, "Exit", gray, none, "right", "tiny")
+  cell_in(trades, 1, 3, "Result", gray, none, "right", "tiny")
+  let shown = min(rows, len(sides))
+  repeat k from 1 to shown
+    let i = len(sides) - k
+    let r = get(results, i)
+    cell_in(trades, k + 1, 0, get(sides, i), white, none, "center")
+    cell_in(trades, k + 1, 1, to_text(get(entries, i), 2), white, none, "right")
+    cell_in(trades, k + 1, 2, to_text(get(exits, i), 2), white, none, "right")
+    cell_in(trades, k + 1, 3, to_text(r, 2) + "%", r > 0 ? mint : rose, none, "right", none, yes)
+  end
+end
+```
+
 ### supertrend-flip
 
 SuperTrend expert: always in the market, flips long and short when the SuperTrend line flips
@@ -3879,7 +4009,10 @@ Values in quotes below are examples.
 | `list_limit` | a list can hold at most 16 items | تتسع القائمة لـ 16 عنصر على الأكثر |
 | `bad_point` | "a value" needs a bar number and a price for each point | "a value" تحتاج إلى رقم شمعة وسعر لكل نقطة |
 | `bad_cell` | cell row must be 0-29 and column 0-11 | يجب أن يكون صف الخلية من 0 إلى 29 والعمود من 0 إلى 11 |
-| `bad_panel` | unknown panel place "3" (use "top_right", "top_left", "bottom_right" or "bottom_left") | مكان لوحة غير معروف "3" (المتاح: "top_right", "top_left", "bottom_right", "bottom_left") |
+| `bad_panel` | unknown panel place "3" (use "top_right", "top_left", "top_center", "bottom_right", "bottom_left", "bottom_center", "middle_left", "middle_center" or "middle_right") | مكان لوحة غير معروف "3" (المتاح: "top_right", "top_left", "top_center", "bottom_right", "bottom_left", "bottom_center", "middle_left", "middle_center", "middle_right") |
+| `bad_panel_size` | unknown panel size "3" (use "small", "medium", "large" or "xlarge", or 0..3) | حجم لوحة غير معروف "3" (المتاح: "small", "medium", "large", "xlarge"، أو من 0 إلى 3) |
+| `bad_panel_id` | "3" is not a panel: use 0 for the first panel or the number new_panel() returned | "3" ليست لوحة: استخدم 0 للوحة الأولى أو الرقم الذي أعادته new_panel() |
+| `bad_cell_style` | unknown cell style "3" (align: "left", "center", "right"; size: "tiny", "small", "normal", "large", "huge") | تنسيق خلية غير معروف "3" (المحاذاة: "left", "center", "right"؛ الحجم: "tiny", "small", "normal", "large", "huge") |
 | `bad_planet` | unknown body "3" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto") | جرم غير معروف "3" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية) |
 | `bad_field` | unknown field "3" (use "open", "high", "low" or "close") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close") |
 | `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |

@@ -1,15 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "erase", "cell", "panel"]);
+exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "erase", "cell", "panel",
+    "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 500; // per type; the oldest is removed when a script makes more
 exports.MAX_LIST = 10_000;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
+/** Panels per script, counting the one cell() writes to. */
+exports.MAX_PANELS = 8;
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const isList = (v) => Array.isArray(v);
 const str = (v) => (typeof v === "string" ? v : undefined);
@@ -31,7 +34,10 @@ function toText(v, digits) {
 }
 const STYLES = ["solid", "dashed", "dotted"];
 const EXTENDS = ["none", "right", "left", "both"];
-const WHERE = ["top_right", "top_left", "bottom_right", "bottom_left"];
+const WHERE = ["top_right", "top_left", "bottom_right", "bottom_left", "top_center", "bottom_center", "middle_left", "middle_center", "middle_right"];
+const ALIGNS = ["left", "center", "right"];
+const CELL_SIZES = ["tiny", "small", "normal", "large", "huge"];
+const SIZES = ["small", "medium", "large", "xlarge"];
 function listArg(c, v, fn) {
     if (!isList(v))
         c.fx.fail("type_list", { fn });
@@ -116,6 +122,56 @@ function between(c, a, hi) {
 }
 const effect = (min, max, f) => ({ min, max, effect: true, f });
 const pure = (min, max, f) => ({ min, max, pure: true, f });
+function where(c, v) {
+    if (!WHERE.includes(v))
+        c.fx.fail("bad_panel", { got: toText(v) });
+    return v;
+}
+function panelSize(c, v) {
+    if (v === undefined || v === null)
+        return undefined;
+    const sz = isNum(v) ? SIZES[Math.max(0, Math.min(3, Math.round(v)))] : SIZES.find((x) => x === v);
+    if (!sz)
+        c.fx.fail("bad_panel_size", { got: toText(v) });
+    return sz;
+}
+function panelId(c, v) {
+    if (!isNum(v) || v < 0 || v >= exports.MAX_PANELS)
+        c.fx.fail("bad_panel_id", { got: toText(v) });
+    return Math.trunc(v);
+}
+function rowCol(c, r0, c0) {
+    if (!isNum(r0) || !isNum(c0))
+        c.fx.fail("bad_cell", {});
+    const row = Math.trunc(r0), col = Math.trunc(c0);
+    if (row < 0 || col < 0 || row >= exports.MAX_CELLS.rows || col >= exports.MAX_CELLS.cols)
+        c.fx.fail("bad_cell", {});
+    return [row, col];
+}
+/** Cell look from (align, size, bold); none leaves that part as it was. Sizes also take 0..4. */
+function cellStyle(c, al, sz, bold) {
+    const out = {};
+    if (al !== undefined && al !== null) {
+        if (!ALIGNS.includes(al))
+            c.fx.fail("bad_cell_style", { got: toText(al) });
+        out.align = al;
+    }
+    if (sz !== undefined && sz !== null) {
+        const v = isNum(sz) ? CELL_SIZES[Math.max(0, Math.min(4, Math.round(sz)))] : CELL_SIZES.find((x) => x === sz);
+        if (!v)
+            c.fx.fail("bad_cell_style", { got: toText(sz) });
+        out.size = v;
+    }
+    if (bold !== undefined && bold !== null)
+        out.bold = bold === true || (isNum(bold) && bold !== 0);
+    return out;
+}
+/** cell() and cell_in(): `k` is where row starts in the arguments (0 for cell, 1 for cell_in). */
+function writeCell(c, p, a, k) {
+    const [row, col] = rowCol(c, a[k], a[k + 1]);
+    const s = a.length > k + 5 ? cellStyle(c, a[k + 5], a[k + 6], a[k + 7]) : undefined;
+    c.fx.cell(p, { row, col, text: toText(a[k + 2]), color: str(a[k + 3]), bg: str(a[k + 4]) }, s);
+}
 function point(c, a, k, what) {
     const b = a[k], p = a[k + 1];
     if (!isNum(b) || !isNum(p))
@@ -228,24 +284,39 @@ exports.OBJECT_FUNCS = {
     y2_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.y2 ?? null },
     x1_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.x1 ?? null },
     x2_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.x2 ?? null },
-    // ---------- dashboard panel ----------
-    // cell(row, col, text, color?, background?)
-    cell: effect(3, 5, (a, c) => {
-        const r0 = a[0], c0 = a[1];
-        if (!isNum(r0) || !isNum(c0))
-            return c.fx.fail("bad_cell", {});
-        const row = Math.trunc(r0), col = Math.trunc(c0);
-        if (row < 0 || col < 0 || row >= exports.MAX_CELLS.rows || col >= exports.MAX_CELLS.cols)
-            c.fx.fail("bad_cell", {});
-        c.fx.cell({ row, col, text: toText(a[2]), color: str(a[3]), bg: str(a[4]) });
+    // ---------- dashboard panels ----------
+    // cell(row, col, text, color?, background?, align?, size?, bold?): the first panel
+    cell: effect(3, 8, (a, c) => { writeCell(c, 0, a, 0); return null; }),
+    // panel(where, size?): size is "small", "medium", "large" or "xlarge", or 0..3 (handy with an options input)
+    panel: effect(1, 2, (a, c) => { c.fx.panel(where(c, a[0]), panelSize(c, a[1])); return null; }),
+    // new_panel(where, size?) -> panel id: one more panel (Via 0.3). Each call site makes one panel and returns it on every bar.
+    new_panel: effect(1, 2, (a, c) => {
+        const st = c.st;
+        st.id = c.fx.newPanel(where(c, a[0]), panelSize(c, a[1]), st.id);
+        return st.id;
+    }),
+    // cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)
+    cell_in: effect(4, 9, (a, c) => { writeCell(c, panelId(c, a[0]), a, 1); return null; }),
+    // cell_style(panel, row, col, align?, size?, bold?): left/center/right, tiny/small/normal/large/huge, yes/no
+    cell_style: effect(3, 6, (a, c) => {
+        const [row, col] = rowCol(c, a[1], a[2]);
+        c.fx.style(panelId(c, a[0]), row, col, cellStyle(c, a[3], a[4], a[5]));
         return null;
     }),
-    panel: effect(1, 1, (a, c) => {
-        if (!WHERE.includes(a[0]))
-            c.fx.fail("bad_panel", { got: toText(a[0]) });
-        c.fx.panel(a[0]);
+    // merge_cells(panel, row1, col1, row2, col2): one cell from (row1, col1) to (row2, col2); the top-left cell's text shows
+    merge_cells: effect(5, 5, (a, c) => {
+        const [r1, c1] = rowCol(c, a[1], a[2]), [r2, c2] = rowCol(c, a[3], a[4]);
+        c.fx.merge(panelId(c, a[0]), Math.min(r1, r2), Math.min(c1, c2), Math.abs(r2 - r1) + 1, Math.abs(c2 - c1) + 1);
         return null;
     }),
+    // panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?): width 0 hides a line
+    panel_frame: effect(1, 5, (a, c) => {
+        const line = (col, w, max) => (col === undefined || col === null) && !isNum(w) ? undefined : { color: str(col), width: isNum(w) ? Math.max(0, Math.min(max, Math.round(w))) : 1 };
+        c.fx.frame(panelId(c, a[0]), line(a[1], a[2], 6), line(a[3], a[4], 4));
+        return null;
+    }),
+    // panel_clear(panel): empties the panel (its place, size and frame stay), e.g. before writing a shorter trade log
+    panel_clear: effect(1, 1, (a, c) => { c.fx.clearPanel(panelId(c, a[0])); return null; }),
     // ---------- bars by number (drawing tools) ----------
     // bar_time(bar): the bar's time in ms, also for bars past the last one
     bar_time: { min: 1, max: 1, f: (a, c) => (isNum(a[0]) ? timeOfBar(c.bars.time, a[0]) : null) },
@@ -349,6 +420,7 @@ exports.OBJECT_FUNC_AR = {
     "قائمة": "list", "أضف": "push", "اسحب": "pop", "عنصر": "get", "عدد": "len",
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
-    "خلية": "cell", "لوحة": "panel", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf",
+    "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
+    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };

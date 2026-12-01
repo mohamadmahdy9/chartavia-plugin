@@ -1,4 +1,4 @@
-# Via language reference (v0.2)
+# Via language reference (v0.3)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -337,7 +337,8 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
 limited to 5,000 loop iterations per bar, 5,000,000 operations in total, and 1.5 seconds
-of run time. A script that exceeds a limit stops with a clear error.
+of run time on up to 5,000 bars. On more bars (deep 1-minute history) the limits grow by 1,000 operations
+and 0.1 ms per bar, up to 40,000,000 operations and 6 seconds. A script that exceeds a limit stops with a clear error.
 
 ## 13. Errors
 
@@ -348,7 +349,7 @@ line 7, col 12: unknown name "clse". Did you mean "close"?
 السطر 7، العمود 12: اسم غير معروف "clse". هل تقصد "close"؟
 ```
 
-## 14. Lists, chart objects and the panel (v0.2)
+## 14. Lists, chart objects and panels (v0.2, more panels v0.3)
 
 The new function names (`len`, `get`, `hour`, ...) can still be used as variable names, so scripts written for v0.1 keep working. A call such as `len(xs)` always means the function.
 
@@ -389,7 +390,35 @@ instead of calling them there.
 
 ### Panel
 `cell(row, col, text, color?, background?)` writes a small table pinned to a corner of the pane
-(`panel("top_left")` moves it). The panel shows the values written on the newest bar.
+(`panel("top_left")` moves it, and `panel("top_left", "large")` also makes its text bigger: `"small"`, `"medium"`, `"large"`
+or `"xlarge"`, or 0..3 from an options input). The panel shows the values written on the newest bar. On a phone it starts
+folded into a small button; a tap opens or folds it.
+
+Places: `"top_right"`, `"top_left"`, `"top_center"`, `"bottom_right"`, `"bottom_left"`, `"bottom_center"`,
+`"middle_left"`, `"middle_center"` and `"middle_right"`.
+
+### More panels and cell styles (v0.3)
+`new_panel(where, size?)` makes one more panel and returns its number (the first panel, the one `cell` writes to, is `0`).
+Each `new_panel` line makes one panel only, so it can run on every bar. A script can have up to 8 panels; panels in the
+same place stack one under the other. Write to a panel with `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)`.
+
+- `align` is `"left"` (default), `"center"` or `"right"`; `size` is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"`
+  (without it the cell follows its panel's size); `bold` is `yes` or `no`. `cell` takes the same three at its end.
+- `cell_style(panel, row, col, align?, size?, bold?)` changes a cell's look without rewriting it (`none` keeps that part).
+- `merge_cells(panel, row1, col1, row2, col2)` joins the cells between the two corners; the top-left cell's text and colours fill it.
+- `panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?)` sets the outer frame (0-6) and the lines
+  between cells (0-4); width `0` hides a line.
+- `panel_clear(panel)` empties a panel before writing it again.
+
+```via
+let stats = new_panel("top_right")
+let trades = new_panel("bottom_right", "small")
+panel_frame(trades, gray, 1, fade(gray, 0.5), 1)
+cell_in(stats, 0, 0, "Net profit", gray)
+cell_in(stats, 0, 1, to_text(equity - 10000, 2), white, none, "right", none, yes)
+cell_in(trades, 0, 0, "Trade log", white, fade(blue, 0.4), "center", "normal", yes)
+merge_cells(trades, 0, 0, 0, 7)
+```
 
 ### Text, time and higher timeframes
 `to_text(x, digits?)` turns a value into text, and `+` joins text: `"RSI " + to_text(r, 1)`.

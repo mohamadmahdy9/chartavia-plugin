@@ -152,6 +152,11 @@ end
 `cell(row, column, text, colour, background)` writes a small table in a corner of the chart; `panel("top_left")`
 moves it. `last` is `yes` only on the newest bar. `to_text(x, 1)` turns a number into text, and `+` joins text.
 
+More panels (Via 0.3): `let trades = new_panel("bottom_right")` makes a second panel with its own columns; write to it with
+`cell_in(trades, row, column, text, colour, background, align, size, bold)`. `merge_cells(trades, 0, 0, 0, 7)` makes a
+title across eight columns, `cell_style` changes a cell's alignment, size or boldness, and `panel_frame` sets the frame
+and the lines between cells. The first panel is number `0`.
+
 ## 8. Time and higher timeframes
 
 ```via

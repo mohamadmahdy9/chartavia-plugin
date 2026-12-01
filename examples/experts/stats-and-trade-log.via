@@ -1,0 +1,74 @@
+# en: Average cross expert with two panels: statistics at the top and a log of the last trades at the bottom
+# ar: خبير تقاطع متوسطين مع لوحتين: إحصاءات في الأعلى وسجل آخر الصفقات في الأسفل
+# shows: new_panel, cell_in with alignment/size/bold, merge_cells, panel_frame, panel_clear
+expert "Cross with stats and trade log"
+
+option capital = 10000
+
+input fast = 20 "Fast average" 2..200
+input slow = 50 "Slow average" 5..400
+input rows = 5 "Trades in the log" 1..20
+
+let a = ema(close, fast)
+let b = ema(close, slow)
+draw a name "Fast" color blue
+draw b name "Slow" color white
+
+if crossup(a, b) then buy
+if crossdown(a, b) then sell
+
+# Remember each closed trade: side, entry, exit, result in %.
+keep sides = list()
+keep entries = list()
+keep exits = list()
+keep results = list()
+keep wins = 0
+keep count = 0
+if prev(position) != 0 and position != prev(position) then
+  let change_pct = (close - prev(entry_price)) / prev(entry_price) * 100 * prev(position)
+  push(sides, prev(position) > 0 ? "Buy" : "Sell")
+  push(entries, prev(entry_price))
+  push(exits, close)
+  push(results, change_pct)
+  count := count + 1
+  if change_pct > 0 then wins := wins + 1
+  if len(sides) > 20 then
+    pop_front(sides)
+    pop_front(entries)
+    pop_front(exits)
+    pop_front(results)
+  end
+end
+
+let stats = new_panel("top_right")
+let trades = new_panel("bottom_right", "small")
+panel_frame(stats, gray, 1, fade(gray, 0.4), 1)
+panel_frame(trades, gray, 1, fade(gray, 0.4), 1)
+
+if last then
+  cell_in(stats, 0, 0, "Statistics", white, fade(blue, 0.5), "center", "normal", yes)
+  merge_cells(stats, 0, 0, 0, 1)
+  cell_in(stats, 1, 0, "Equity", gray)
+  cell_in(stats, 1, 1, to_text(equity, 2), white, none, "right")
+  cell_in(stats, 2, 0, "Trades", gray)
+  cell_in(stats, 2, 1, to_text(count), white, none, "right")
+  cell_in(stats, 3, 0, "Win rate", gray)
+  cell_in(stats, 3, 1, count > 0 ? to_text(wins / count * 100, 1) + "%" : "—", white, none, "right", none, yes)
+
+  panel_clear(trades)
+  cell_in(trades, 0, 0, "Last trades", white, fade(blue, 0.5), "center", "normal", yes)
+  merge_cells(trades, 0, 0, 0, 3)
+  cell_in(trades, 1, 0, "Side", gray, none, "center", "tiny")
+  cell_in(trades, 1, 1, "Entry", gray, none, "right", "tiny")
+  cell_in(trades, 1, 2, "Exit", gray, none, "right", "tiny")
+  cell_in(trades, 1, 3, "Result", gray, none, "right", "tiny")
+  let shown = min(rows, len(sides))
+  repeat k from 1 to shown
+    let i = len(sides) - k
+    let r = get(results, i)
+    cell_in(trades, k + 1, 0, get(sides, i), white, none, "center")
+    cell_in(trades, k + 1, 1, to_text(get(entries, i), 2), white, none, "right")
+    cell_in(trades, k + 1, 2, to_text(get(exits, i), 2), white, none, "right")
+    cell_in(trades, k + 1, 3, to_text(r, 2) + "%", r > 0 ? mint : rose, none, "right", none, yes)
+  end
+end

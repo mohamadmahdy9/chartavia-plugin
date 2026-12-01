@@ -56,6 +56,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [channel-breakout-trailing](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/channel-breakout-trailing.via): Channel breakout with a trailing ATR stop that only moves in the trade's favour (longs only)
 - [risk-based-size](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/risk-based-size.via): Position size from risk: each trade risks a fixed percent of equity at its stop
 - [session-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/session-breakout.via): Opening-range breakout: trade the break of the first hour of the London session, close by session end
+- [stats-and-trade-log](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/stats-and-trade-log.via): Average cross expert with two panels: statistics at the top and a log of the last trades at the bottom
 - [supertrend-flip](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/supertrend-flip.via): SuperTrend expert: always in the market, flips long and short when the SuperTrend line flips
 - [time-filtered-macd](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/time-filtered-macd.via): MACD crosses traded only on chosen weekdays and hours, flat before the weekend
 

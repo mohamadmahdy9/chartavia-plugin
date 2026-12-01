@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.defaultMaxMs = exports.defaultMaxOps = void 0;
 exports.inputsOf = inputsOf;
 exports.barOfPoint = barOfPoint;
 exports.run = run;
@@ -86,6 +87,12 @@ function lastBarOnly(p) {
     });
     return stmts(p.body);
 }
+/** The default operation limit for a run over `n` bars. */
+const defaultMaxOps = (n) => Math.min(40_000_000, Math.max(5_000_000, n * 1000));
+exports.defaultMaxOps = defaultMaxOps;
+/** The default time limit (ms) for a run over `n` bars. */
+const defaultMaxMs = (n) => Math.min(6000, Math.max(1500, 1000 + n * 0.1));
+exports.defaultMaxMs = defaultMaxMs;
 function run(p, input, opts = {}) {
     const n = input.length;
     const bars = {
@@ -93,7 +100,9 @@ function run(p, input, opts = {}) {
         low: input.map((b) => b.low), close: input.map((b) => b.close), volume: input.map((b) => b.volume ?? 0),
     };
     const sym = typeof opts.symbol === "string" ? opts.symbol.trim().toUpperCase().slice(0, 40) : "";
-    const maxOps = opts.maxOps ?? 5_000_000, maxMs = opts.maxMs ?? 1500;
+    // Default limits grow with the number of bars (deep 1-minute history): 5 million operations and 1.5 s up to 5,000
+    // bars, then 1,000 operations and 0.1 ms more per bar, at most 40 million operations and 6 s.
+    const maxOps = opts.maxOps ?? (0, exports.defaultMaxOps)(n), maxMs = opts.maxMs ?? (0, exports.defaultMaxMs)(n);
     const started = Date.now();
     let ops = 0;
     const warnings = [];
@@ -168,8 +177,11 @@ function run(p, input, opts = {}) {
     // A drawing tool keeps only what it draws on the last bar (the bars before it only build up series values).
     const tool = p.kind === "tool";
     let nextId = 1;
-    let panelWhere = "top_right";
-    const cells = new Map();
+    const newState = (where, size) => ({ where, size, cells: new Map(), styles: new Map(), merges: new Map() });
+    const panelStates = [newState("top_right")];
+    const MAX_TOTAL_CELLS = objects_1.MAX_CELLS.rows * objects_1.MAX_CELLS.cols;
+    // A panel id that new_panel() never returned writes nowhere (fail would stop scripts that skip new_panel on some bars).
+    const ps = (id) => panelStates[id];
     let callPos = { line: 0, col: 0 };
     const fx = {
         add(d) {
@@ -196,18 +208,96 @@ function run(p, input, opts = {}) {
             if (k >= 0)
                 q.splice(k, 1);
         },
-        cell(c) {
-            if (!cells.has(`${c.row}:${c.col}`) && cells.size >= objects_1.MAX_CELLS.rows * objects_1.MAX_CELLS.cols)
+        cell(p, c, style) {
+            const s = ps(p);
+            if (!s)
                 return;
-            cells.set(`${c.row}:${c.col}`, c);
+            const key = `${c.row}:${c.col}`;
+            if (!s.cells.has(key) && s.cells.size >= MAX_TOTAL_CELLS)
+                return;
+            s.cells.set(key, c);
+            if (style)
+                s.styles.set(key, { ...s.styles.get(key), ...style });
         },
-        panel(w) { panelWhere = w; },
+        panel(w, sz) { panelStates[0].where = w; if (sz)
+            panelStates[0].size = sz; },
+        newPanel(w, sz, id) {
+            const old = id ? panelStates[id] : undefined;
+            if (old) {
+                old.where = w;
+                if (sz)
+                    old.size = sz;
+                return id;
+            }
+            if (panelStates.length >= objects_1.MAX_PANELS)
+                return 0;
+            panelStates.push(newState(w, sz));
+            return panelStates.length - 1;
+        },
+        style(p, row, col, st) {
+            const s = ps(p);
+            if (!s)
+                return;
+            const key = `${row}:${col}`;
+            s.styles.set(key, { ...s.styles.get(key), ...st });
+        },
+        merge(p, row, col, rows, cols) {
+            const s = ps(p);
+            if (!s)
+                return;
+            if (rows * cols <= 1) {
+                s.merges.delete(`${row}:${col}`);
+                return;
+            }
+            s.merges.set(`${row}:${col}`, [rows, cols]);
+        },
+        frame(p, f, b) { const s = ps(p); if (!s)
+            return; if (f)
+            s.frame = f; if (b)
+            s.border = b; },
+        clearPanel(p) { const s = ps(p); if (!s)
+            return; s.cells.clear(); s.styles.clear(); s.merges.clear(); },
         fail(code, args = {}) { (0, errors_1.fail)(code, callPos, args); },
     };
-    const finish = () => ({
-        drawings: [...objects.values()],
-        panel: cells.size ? { where: panelWhere, cells: [...cells.values()].sort((a, b) => a.row - b.row || a.col - b.col) } : null,
-    });
+    const panelOut = (s, id) => {
+        if (!s.cells.size)
+            return null;
+        // Merged areas: the top-left cell spans them (made empty when the script wrote nothing there); covered cells are dropped.
+        const cells = new Map(s.cells);
+        const covered = new Set();
+        const spans = new Map();
+        for (const [key, [rows, cols]] of s.merges) {
+            const [r0, c0] = key.split(":").map(Number);
+            const r1 = Math.min(objects_1.MAX_CELLS.rows, r0 + rows), c1 = Math.min(objects_1.MAX_CELLS.cols, c0 + cols);
+            if (covered.has(key))
+                continue; // inside an earlier merge
+            for (let r = r0; r < r1; r++)
+                for (let c = c0; c < c1; c++)
+                    if (r !== r0 || c !== c0)
+                        covered.add(`${r}:${c}`);
+            spans.set(key, [r1 - r0, c1 - c0]);
+            if (!cells.has(key))
+                cells.set(key, { row: r0, col: c0, text: "" });
+        }
+        const list = [];
+        for (const [key, c] of cells) {
+            if (covered.has(key))
+                continue;
+            const st = s.styles.get(key), sp = spans.get(key);
+            list.push({ ...c, ...st, ...(sp ? { rows: sp[0], cols: sp[1] } : {}) });
+        }
+        if (!list.length)
+            return null;
+        return {
+            where: s.where, ...(s.size ? { size: s.size } : {}), ...(id ? { id } : {}),
+            ...(s.frame ? { frame: s.frame } : {}), ...(s.border ? { border: s.border } : {}),
+            cells: list.sort((a, b) => a.row - b.row || a.col - b.col),
+        };
+    };
+    const finish = () => {
+        const more = panelStates.slice(1).map((s, k) => panelOut(s, k + 1)).filter((x) => !!x);
+        return { drawings: [...objects.values()], panel: panelOut(panelStates[0], 0), ...(more.length ? { panels: more } : {}) };
+    };
     const draws = p.body.filter((s) => s.k === "draw");
     draws.forEach((d, k) => plots.push({
         name: d.label ?? `plot ${k + 1}`, style: d.style, width: d.width, color: DEFAULT_COLORS[k % DEFAULT_COLORS.length],
@@ -474,7 +564,7 @@ function run(p, input, opts = {}) {
                     break;
                 }
                 case "alert":
-                    alerts.push({ bar: i, time: bars.time[i], message: interp(s.msg, locals) });
+                    alerts.push({ bar: i, time: bars.time[i], message: interp(s.msg, locals), src: s.msg });
                     break;
                 case "if": {
                     let done = false;
