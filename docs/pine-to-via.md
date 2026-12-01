@@ -97,7 +97,13 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `line.set_xy2` / `box.set_right` | `move(id, ...)` / `stretch(id, bar)` |
 | `label.set_text` / `*.set_color` / `*.delete` | `retext` / `recolor` / `erase` |
 | `line.get_price`-style reads | `x1_of y1_of x2_of y2_of` |
-| `table.new(position.top_right, ...)` + `table.cell(t, column, row, text)` | `panel("top_right")` + `cell(row, column, text, color, background)` (**row first**) |
+| `table.new(position.top_right, ...)` + `table.cell(t, column, row, text, text_size=size.large)` | `panel("top_right", "large")` + `cell(row, column, text, color, background)` (**row first**) |
+| a second `table.new(position.bottom_right, ...)` | `let trades = new_panel("bottom_right")` + `cell_in(trades, row, column, text, color, background)` |
+| `text_halign=text.align_center`, `text_size=size.tiny`, bold | `cell_in(t, row, column, text, color, background, "center", "tiny", yes)` or `cell_style(t, row, column, "center", "tiny", yes)` |
+| `table.merge_cells(t, c1, r1, c2, r2)` | `merge_cells(t, r1, c1, r2, c2)` (**rows first**) |
+| `frame_color`, `frame_width`, `border_color`, `border_width` | `panel_frame(t, frame_color, frame_width, border_color, border_width)` |
+| `table.clear(t, ...)` | `panel_clear(t)` |
+| `position.top_center` / `bottom_center` / `middle_*` | `"top_center"`, `"bottom_center"`, `"middle_left"`, `"middle_center"`, `"middle_right"` |
 | `bgcolor`, `fill` | not available yet; use `paint` or a box |
 
 ## Lists (arrays)

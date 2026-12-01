@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.2.0)
+# Via for AI assistants: quick version (Via 0.3.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -39,7 +39,7 @@ When a request matches an example in the file, start from that example. Never in
 
 ## Part 2. Language reference
 
-### Via language reference (v0.2)
+### Via language reference (v0.3)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -338,7 +338,8 @@ average trade, and the list of trades.
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
 limited to 5,000 loop iterations per bar, 5,000,000 operations in total, and 1.5 seconds
-of run time. A script that exceeds a limit stops with a clear error.
+of run time on up to 5,000 bars. On more bars (deep 1-minute history) the limits grow by 1,000 operations
+and 0.1 ms per bar, up to 40,000,000 operations and 6 seconds. A script that exceeds a limit stops with a clear error.
 
 #### 13. Errors
 
@@ -349,7 +350,7 @@ line 7, col 12: unknown name "clse". Did you mean "close"?
 السطر 7، العمود 12: اسم غير معروف "clse". هل تقصد "close"؟
 ```
 
-#### 14. Lists, chart objects and the panel (v0.2)
+#### 14. Lists, chart objects and panels (v0.2, more panels v0.3)
 
 The new function names (`len`, `get`, `hour`, ...) can still be used as variable names, so scripts written for v0.1 keep working. A call such as `len(xs)` always means the function.
 
@@ -390,7 +391,35 @@ instead of calling them there.
 
 ##### Panel
 `cell(row, col, text, color?, background?)` writes a small table pinned to a corner of the pane
-(`panel("top_left")` moves it). The panel shows the values written on the newest bar.
+(`panel("top_left")` moves it, and `panel("top_left", "large")` also makes its text bigger: `"small"`, `"medium"`, `"large"`
+or `"xlarge"`, or 0..3 from an options input). The panel shows the values written on the newest bar. On a phone it starts
+folded into a small button; a tap opens or folds it.
+
+Places: `"top_right"`, `"top_left"`, `"top_center"`, `"bottom_right"`, `"bottom_left"`, `"bottom_center"`,
+`"middle_left"`, `"middle_center"` and `"middle_right"`.
+
+##### More panels and cell styles (v0.3)
+`new_panel(where, size?)` makes one more panel and returns its number (the first panel, the one `cell` writes to, is `0`).
+Each `new_panel` line makes one panel only, so it can run on every bar. A script can have up to 8 panels; panels in the
+same place stack one under the other. Write to a panel with `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)`.
+
+- `align` is `"left"` (default), `"center"` or `"right"`; `size` is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"`
+  (without it the cell follows its panel's size); `bold` is `yes` or `no`. `cell` takes the same three at its end.
+- `cell_style(panel, row, col, align?, size?, bold?)` changes a cell's look without rewriting it (`none` keeps that part).
+- `merge_cells(panel, row1, col1, row2, col2)` joins the cells between the two corners; the top-left cell's text and colours fill it.
+- `panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?)` sets the outer frame (0-6) and the lines
+  between cells (0-4); width `0` hides a line.
+- `panel_clear(panel)` empties a panel before writing it again.
+
+```via
+let stats = new_panel("top_right")
+let trades = new_panel("bottom_right", "small")
+panel_frame(trades, gray, 1, fade(gray, 0.5), 1)
+cell_in(stats, 0, 0, "Net profit", gray)
+cell_in(stats, 0, 1, to_text(equity - 10000, 2), white, none, "right", none, yes)
+cell_in(trades, 0, 0, "Trade log", white, fade(blue, 0.4), "center", "normal", yes)
+merge_cells(trades, 0, 0, 0, 7)
+```
 
 ##### Text, time and higher timeframes
 `to_text(x, digits?)` turns a value into text, and `+` joins text: `"RSI " + to_text(r, 1)`.
@@ -535,8 +564,14 @@ end
 - `y1_of(id)`: Price of an object's first point.
 - `x2_of(id)`: Bar of an object's second point.
 - `y2_of(id)`: Price of an object's second point.
-- `cell(row, col, text, color?, background?)`: Write one cell of the dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar.
-- `panel(where)`: Where the panel sits: "top_right" (default), "top_left", "bottom_right", "bottom_left".
+- `cell(row, col, text, color?, background?, align?, size?, bold?)`: Write one cell of the first dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. align: "left" (default), "center", "right"; size: "tiny", "small", "normal", "large", "huge" (default: the panel's size); bold: yes or no.
+- `panel(where, size?)`: Where the first panel sits: "top_right" (default), "top_left", "top_center", "bottom_right", "bottom_left", "bottom_center", "middle_left", "middle_center" or "middle_right"; size "small" (default), "medium", "large" or "xlarge" (or 0..3). On phones a panel starts folded into a small button the member taps to open.
+- `new_panel(where, size?)`: One more panel with its own place, size and columns (up to 8 panels per script, the first one included). Returns the panel's number for cell_in() and the functions below; the first panel is 0. Each new_panel() line makes one panel, so it can run on every bar. Panels in the same place stack one under the other.
+- `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)`: Like cell(), in the given panel.
+- `cell_style(panel, row, col, align?, size?, bold?)`: Change one cell's look without rewriting it; none keeps a part as it was.
+- `merge_cells(panel, row1, col1, row2, col2)`: Merge the cells from (row1, col1) to (row2, col2) into one; the top-left cell's text and colours fill it, e.g. a title across all columns.
+- `panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?)`: The panel's outer frame (width 0-6) and the lines between its cells (width 0-4). Width 0 hides a line. Without it: a thin frame and no lines between cells.
+- `panel_clear(panel)`: Empty a panel (its place, size and frame stay), e.g. before writing a trade log that may have fewer rows than before.
 - `vline(bar, text?, color?, style?, width?)`: A vertical line at a bar number with its text at the top. Bars after the last one work too (time cycles).
 - `hline(price, text?, color?, style?, width?, from_bar?)`: A horizontal level with its text on the right. With from_bar it starts at that bar instead of running across the chart.
 - `new_circle(bar1, price1, bar2, price2, color?, fill?)`: A circle centred on the first point that passes through the second; it stays round when zooming.

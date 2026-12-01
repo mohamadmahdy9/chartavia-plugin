@@ -92,7 +92,7 @@
 | `list_min(xs)` | Smallest number in the list. <br>أصغر رقم في القائمة. |  |
 | `list_sum(xs)` | Sum of the numbers in the list. <br>مجموع الأرقام في القائمة. |  |
 
-## Chart objects and panel (Via 0.2) · رسومات الشارت واللوحة (ڤيا 0.2)
+## Chart objects and panels (Via 0.2, panels 0.3) · رسومات الشارت واللوحات (ڤيا 0.2، واللوحات 0.3)
 
 | Function | Meaning | Example |
 |---|---|---|
@@ -109,8 +109,14 @@
 | `y1_of(id)` | Price of an object's first point. <br>سعر أول نقطة في الرسمة. |  |
 | `x2_of(id)` | Bar of an object's second point. <br>شمعة النقطة الثانية في الرسمة. |  |
 | `y2_of(id)` | Price of an object's second point. <br>سعر النقطة الثانية في الرسمة. |  |
-| `cell(row, col, text, color?, background?)` | Write one cell of the dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. <br>يكتب خلية في لوحة البيانات (صفوف 0-29، أعمدة 0-11). تعرض اللوحة قيم آخر شمعة. | `cell(0, 0, "Trend"); cell(0, 1, up ? "Up" : "Down", white, blue)` |
-| `panel(where)` | Where the panel sits: "top_right" (default), "top_left", "bottom_right", "bottom_left". <br>موضع اللوحة: top_right (الافتراضي) أو top_left أو bottom_right أو bottom_left. |  |
+| `cell(row, col, text, color?, background?, align?, size?, bold?)` | Write one cell of the first dashboard panel (rows 0-29, columns 0-11). The panel shows the values from the newest bar. align: "left" (default), "center", "right"; size: "tiny", "small", "normal", "large", "huge" (default: the panel's size); bold: yes or no. <br>يكتب خلية في لوحة البيانات الأولى (صفوف 0-29، أعمدة 0-11). تعرض اللوحة قيم آخر شمعة. المحاذاة: left (الافتراضي) أو center أو right؛ والحجم: tiny أو small أو normal أو large أو huge (الافتراضي حجم اللوحة)؛ والخط العريض: yes أو no. | `cell(0, 0, "Trend"); cell(0, 1, up ? "Up" : "Down", white, blue, "center")` |
+| `panel(where, size?)` | Where the first panel sits: "top_right" (default), "top_left", "top_center", "bottom_right", "bottom_left", "bottom_center", "middle_left", "middle_center" or "middle_right"; size "small" (default), "medium", "large" or "xlarge" (or 0..3). On phones a panel starts folded into a small button the member taps to open. <br>موضع اللوحة الأولى: top_right (الافتراضي) أو top_left أو top_center أو bottom_right أو bottom_left أو bottom_center أو middle_left أو middle_center أو middle_right؛ والحجم small (الافتراضي) أو medium أو large أو xlarge (أو 0..3). وعلى الهاتف تبدأ اللوحة مطويّة في زر صغير يفتحها العضو بلمسة. | `panel("top_right", "large")` |
+| `new_panel(where, size?)` | One more panel with its own place, size and columns (up to 8 panels per script, the first one included). Returns the panel's number for cell_in() and the functions below; the first panel is 0. Each new_panel() line makes one panel, so it can run on every bar. Panels in the same place stack one under the other. <br>ينشئ لوحة إضافية لها موضعها وحجمها وأعمدتها الخاصة (حتى 8 لوحات في السكربت مع الأولى). يُرجع رقم اللوحة لاستعماله في cell_in() والدوال التالية؛ واللوحة الأولى رقمها 0. كل سطر new_panel() ينشئ لوحة واحدة فقط، فلا بأس أن يعمل على كل شمعة. واللوحات في الموضع نفسه تُرصّ بعضها تحت بعض. | `let trades = new_panel("bottom_right")` |
+| `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)` | Like cell(), in the given panel. <br>مثل cell()، لكن في اللوحة المحددة. | `cell_in(trades, 0, 0, "Entry", gray, none, "center", "small", yes)` |
+| `cell_style(panel, row, col, align?, size?, bold?)` | Change one cell's look without rewriting it; none keeps a part as it was. <br>يغيّر شكل خلية دون إعادة كتابتها؛ وnone تُبقي الجزء كما هو. | `cell_style(0, 0, 0, "center", "large", yes)` |
+| `merge_cells(panel, row1, col1, row2, col2)` | Merge the cells from (row1, col1) to (row2, col2) into one; the top-left cell's text and colours fill it, e.g. a title across all columns. <br>يدمج الخلايا من (row1, col1) إلى (row2, col2) في خلية واحدة؛ ويملؤها نص الخلية العليا اليسرى وألوانها، كعنوان يمتد على كل الأعمدة. | `merge_cells(trades, 0, 0, 0, 7)` |
+| `panel_frame(panel, frame_color?, frame_width?, border_color?, border_width?)` | The panel's outer frame (width 0-6) and the lines between its cells (width 0-4). Width 0 hides a line. Without it: a thin frame and no lines between cells. <br>إطار اللوحة الخارجي (سُمك 0-6) والخطوط بين خلاياها (سُمك 0-4). السُّمك 0 يُخفي الخط. وبدونها: إطار رفيع ولا خطوط بين الخلايا. | `panel_frame(trades, gray, 1, fade(gray, 0.4), 1)` |
+| `panel_clear(panel)` | Empty a panel (its place, size and frame stay), e.g. before writing a trade log that may have fewer rows than before. <br>يُفرغ اللوحة (يبقى موضعها وحجمها وإطارها)، مثلًا قبل كتابة سجل صفقات قد تقل صفوفه عن السابق. | `panel_clear(trades)` |
 
 ## Drawing tools (tool scripts) and bars by number · أدوات الرسم (سكربت tool) والشموع بأرقامها
 
@@ -198,6 +204,12 @@
 - `امسح` = `erase`
 - `خلية` = `cell`
 - `لوحة` = `panel`
+- `لوحة_جديدة` = `new_panel`
+- `خلية_في` = `cell_in`
+- `تنسيق_خلية` = `cell_style`
+- `دمج_خلايا` = `merge_cells`
+- `إطار_لوحة` = `panel_frame`
+- `امسح_لوحة` = `panel_clear`
 - `نص` = `to_text`
 - `ساعة` = `hour`
 - `فريم_أعلى` = `htf`
