@@ -7,6 +7,7 @@ exports.run = run;
 const builtins_1 = require("./builtins");
 const check_1 = require("./check");
 const errors_1 = require("./errors");
+const other_1 = require("./other");
 const objects_1 = require("./objects");
 const LOOP_LIMIT = 5000, MAX_MARKS = 500;
 const DEFAULT_COLORS = ["#7480ff", "#f3efe7", "#ffb547", "#6fa8ff", "#ff6a8c", "#5fc9a8", "#a08cff", "#c9b48a"];
@@ -19,7 +20,7 @@ function inputsOf(p) {
                 { name: `${s.name}_price`, label: s.label, def: s.point.price, type: "price", point: s.name, ...g },
             ];
         return [{
-                name: s.name, label: s.label, def: s.def, min: s.min, max: s.max, type: s.time ? "time" : typeof s.def === "boolean" ? "bool" : typeof s.def === "string" ? "color" : "number",
+                name: s.name, label: s.label, def: s.def, min: s.min, max: s.max, type: s.symbol ? "symbol" : s.time ? "time" : typeof s.def === "boolean" ? "bool" : typeof s.def === "string" ? "color" : "number",
                 ...g, ...(s.options ? { options: s.options } : {}),
             }];
     });
@@ -117,10 +118,14 @@ function run(p, input, opts = {}) {
         if (s.k === "input") {
             const given = opts.inputs?.[s.name];
             let v = given !== undefined && typeof given === typeof s.def ? given : s.def;
-            if (typeof v === "string" && !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))
-                v = s.def;
-            if (typeof v === "string")
-                v = v.toLowerCase();
+            if (s.symbol)
+                v = typeof v === "string" && other_1.SYMBOL_RE.test(v.trim()) ? v.trim().toUpperCase() : s.def;
+            else {
+                if (typeof v === "string" && !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))
+                    v = s.def;
+                if (typeof v === "string")
+                    v = v.toLowerCase();
+            }
             if (typeof v === "number" && !Number.isFinite(v))
                 v = s.def;
             if (typeof v === "number") {
@@ -305,6 +310,38 @@ function run(p, input, opts = {}) {
     }));
     // per-call-site state, keyed by call path
     const state = new Map();
+    // ---------- other symbols (other()) ----------
+    const otherData = new Map();
+    for (const [k, list] of Object.entries(opts.others ?? {}))
+        if (Array.isArray(list) && list.length)
+            otherData.set((0, other_1.normalizeSymbol)(k), list);
+    const otherIdx = new Map();
+    const otherWarned = new Set();
+    const otherValue = (symV, field, backV) => {
+        const key = (0, other_1.normalizeSymbol)(symV);
+        if (field !== "open" && field !== "high" && field !== "low" && field !== "close" && field !== "volume" && field !== "time")
+            fx.fail("bad_other_field", { got: (0, objects_1.toText)(field) });
+        const list = otherData.get(key);
+        if (!list) {
+            if (key && !otherWarned.has(key)) {
+                otherWarned.add(key);
+                warnings.push((0, errors_1.makeError)("other_missing", callPos, { name: key }));
+            }
+            return null;
+        }
+        let idx = otherIdx.get(key);
+        if (!idx) {
+            idx = (0, other_1.alignTimes)(bars.time, list);
+            otherIdx.set(key, idx);
+        }
+        const back = isNum(backV) ? Math.max(0, Math.trunc(backV)) : 0;
+        const j = idx[i] - back;
+        if (idx[i] < 0 || j < 0)
+            return null;
+        const b = list[j];
+        const v = field === "volume" ? b.volume ?? 0 : b[field];
+        return typeof v === "number" && Number.isFinite(v) ? v : null;
+    };
     // ---------- trading ----------
     const bt = p.kind === "expert" ? newBacktest(options, n) : null;
     let i = 0;
@@ -470,7 +507,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym,
+            i, bars, st: s.st, fx, sym, other: otherValue,
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")

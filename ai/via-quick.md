@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.3.0)
+# Via for AI assistants: quick version (Via 0.4.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -39,7 +39,7 @@ When a request matches an example in the file, start from that example. Never in
 
 ## Part 2. Language reference
 
-### Via language reference (v0.3)
+### Via language reference (v0.4)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -124,7 +124,7 @@ Use `either(x, fallback)` to replace it.
 - `let name = expr` defines a series, recomputed every bar.
 - `keep name = expr` defines a value that **persists across bars**. `expr` is evaluated
   only on the first bar. Change it later with `name := expr`.
-- `input name = <number|bool|#colour> ["label"] [min..max] [group "Section"] [options "A|B|C"]` declares a
+- `input name = <number|bool|#colour|symbol "TICKER"> ["label"] [min..max] [group "Section"] [options "A|B|C"]` declares a
   setting the user can edit in the indicator dialog. Inputs are constants.
   `group` (Arabic `قسم`) puts the input in a section of the settings dialog; inputs with the same
   group name are shown together. `options` (Arabic `اختيارات`) turns a number input into a list:
@@ -132,6 +132,9 @@ Use `either(x, fallback)` to replace it.
   Example: `input source = 0 "Color source" options "Structure|EMA 8/21|Momentum" group "Candles"`.
   A colour default (`#rrggbb` or `#rrggbbaa`) makes a colour input: the settings show a colour picker and the
   input can be used anywhere a colour goes. Example: `input upColor = #f3efe7 "Rising colour" group "Colors"`.
+  `symbol "TICKER"` (Arabic `رمز`, Via 0.4) makes a symbol input: the settings show a text box where the user types
+  another symbol, and `other(name, "close")` reads that symbol's candles (section 14). Its value is the ticker as upper-case
+  text. Example: `input pair = symbol "US500" "Compare with"`.
   `time` (Arabic `وقت`) makes a date-and-time input: the settings show a date picker in the chart's time zone, and
   the value is a time in ms like the `time` series, `0` while no date is picked. An optional date in quotes,
   `"YYYY-MM-DD"` or `"YYYY-MM-DD HH:MM"` (UTC), is the default. Example:
@@ -429,6 +432,30 @@ merge_cells(trades, 0, 0, 0, 7)
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
+##### Other symbols (v0.4)
+`other(symbol, field, back = 0)` reads another symbol's candles on the chart's timeframe: `field` is `"open"`, `"high"`,
+`"low"`, `"close"`, `"volume"` or `"time"`. On each bar it gives that symbol's newest candle that opened at or before this
+bar (never a later one), and `back = 1` is that symbol's candle before it. When the other market was closed (a weekend,
+a holiday, a stock outside its session) the last candle it had stands in.
+
+The symbol is written in quotes, `other("US500", "high")`, or comes from a symbol input so the user can change it:
+`input pair = symbol "US500" "Compare with"` then `other(pair, "high")`. Any other value is an error, because the chart
+fetches those candles before the script runs. A script can read up to 4 other symbols. Use Chartavia's tickers
+(`EURUSD`, `XAUUSD`, `US30`, `USTEC`, `US500`, `DXY`, `BTCUSDT`, ...); common names are matched too (`NAS100`, `NQ` →
+`USTEC`; `ES`, `SPX` → `US500`; `YM`, `DJI` → `US30`; `GOLD` → `XAUUSD`; `BTC` → `BTCUSDT`). A symbol Chartavia has
+no candles for gives `none` on every bar, with a warning.
+
+Keep `other()` values in a top-level `let` so functions that read past bars (`highest`, `prev`, `ema`) see every bar:
+
+```via
+indicator "SMT check" overlay
+input pair = symbol "US500" "Compare with"
+let oHigh = other(pair, "high")
+let chartHH = high > highest(prev(high), 20)
+let otherHH = oHigh > highest(prev(oHigh), 20)
+if chartHH and not otherHH then mark above "SMT" color rose
+```
+
 #### 15. Drawing tools (`tool`)
 
 A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
@@ -595,6 +622,7 @@ end
 - `bar_minutes()`: The chart's timeframe in minutes.
 - `symbol()`: The chart's symbol as text, upper case, such as "XAUUSD".
 - `symbol_has(text)`: yes when the chart's symbol contains the text (any case).
+- `other(symbol, field, back = 0)`: Another symbol's "open", "high", "low", "close", "volume" or "time" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol "US30"); up to 4 symbols. none when Chartavia has no candles for it.
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
 - `abs(x)`: Absolute value.
 - `min(a, b, ...)`: Smallest value.

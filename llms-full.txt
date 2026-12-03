@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.3.0)
+# Via for AI assistants: complete kit (Via 0.4.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -39,7 +39,7 @@ When a request matches an example in the file, start from that example. Never in
 
 ## Part 2. Language reference
 
-### Via language reference (v0.3)
+### Via language reference (v0.4)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -124,7 +124,7 @@ Use `either(x, fallback)` to replace it.
 - `let name = expr` defines a series, recomputed every bar.
 - `keep name = expr` defines a value that **persists across bars**. `expr` is evaluated
   only on the first bar. Change it later with `name := expr`.
-- `input name = <number|bool|#colour> ["label"] [min..max] [group "Section"] [options "A|B|C"]` declares a
+- `input name = <number|bool|#colour|symbol "TICKER"> ["label"] [min..max] [group "Section"] [options "A|B|C"]` declares a
   setting the user can edit in the indicator dialog. Inputs are constants.
   `group` (Arabic `قسم`) puts the input in a section of the settings dialog; inputs with the same
   group name are shown together. `options` (Arabic `اختيارات`) turns a number input into a list:
@@ -132,6 +132,9 @@ Use `either(x, fallback)` to replace it.
   Example: `input source = 0 "Color source" options "Structure|EMA 8/21|Momentum" group "Candles"`.
   A colour default (`#rrggbb` or `#rrggbbaa`) makes a colour input: the settings show a colour picker and the
   input can be used anywhere a colour goes. Example: `input upColor = #f3efe7 "Rising colour" group "Colors"`.
+  `symbol "TICKER"` (Arabic `رمز`, Via 0.4) makes a symbol input: the settings show a text box where the user types
+  another symbol, and `other(name, "close")` reads that symbol's candles (section 14). Its value is the ticker as upper-case
+  text. Example: `input pair = symbol "US500" "Compare with"`.
   `time` (Arabic `وقت`) makes a date-and-time input: the settings show a date picker in the chart's time zone, and
   the value is a time in ms like the `time` series, `0` while no date is picked. An optional date in quotes,
   `"YYYY-MM-DD"` or `"YYYY-MM-DD HH:MM"` (UTC), is the default. Example:
@@ -469,6 +472,30 @@ merge_cells(trades, 0, 0, 0, 7)
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
 
+##### Other symbols (v0.4)
+`other(symbol, field, back = 0)` reads another symbol's candles on the chart's timeframe: `field` is `"open"`, `"high"`,
+`"low"`, `"close"`, `"volume"` or `"time"`. On each bar it gives that symbol's newest candle that opened at or before this
+bar (never a later one), and `back = 1` is that symbol's candle before it. When the other market was closed (a weekend,
+a holiday, a stock outside its session) the last candle it had stands in.
+
+The symbol is written in quotes, `other("US500", "high")`, or comes from a symbol input so the user can change it:
+`input pair = symbol "US500" "Compare with"` then `other(pair, "high")`. Any other value is an error, because the chart
+fetches those candles before the script runs. A script can read up to 4 other symbols. Use Chartavia's tickers
+(`EURUSD`, `XAUUSD`, `US30`, `USTEC`, `US500`, `DXY`, `BTCUSDT`, ...); common names are matched too (`NAS100`, `NQ` →
+`USTEC`; `ES`, `SPX` → `US500`; `YM`, `DJI` → `US30`; `GOLD` → `XAUUSD`; `BTC` → `BTCUSDT`). A symbol Chartavia has
+no candles for gives `none` on every bar, with a warning.
+
+Keep `other()` values in a top-level `let` so functions that read past bars (`highest`, `prev`, `ema`) see every bar:
+
+```via
+indicator "SMT check" overlay
+input pair = symbol "US500" "Compare with"
+let oHigh = other(pair, "high")
+let chartHH = high > highest(prev(high), 20)
+let otherHH = oHigh > highest(prev(oHigh), 20)
+if chartHH and not otherHH then mark above "SMT" color rose
+```
+
 #### 15. Drawing tools (`tool`)
 
 A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
@@ -701,6 +728,7 @@ end
 | `bar_minutes()` | The chart's timeframe in minutes. <br>الإطار الزمني للشارت بالدقائق. |  |
 | `symbol()` | The chart's symbol as text, upper case, such as "XAUUSD". <br>رمز الشارت نصًا بحروف كبيرة، مثل "XAUUSD". | `new_label(bar, high, symbol())` |
 | `symbol_has(text)` | yes when the chart's symbol contains the text (any case). <br>نعم إن احتوى رمز الشارت على النص (بأي حالة أحرف). | `symbol_has("XAU") or symbol_has("GOLD")` |
+| `other(symbol, field, back = 0)` | Another symbol's "open", "high", "low", "close", "volume" or "time" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol "US30"); up to 4 symbols. none when Chartavia has no candles for it. <br>قيمة "open" أو "high" أو "low" أو "close" أو "volume" أو "time" لرمز آخر على إطار الشارت الزمني: أحدث شمعة له افتُتحت عند هذه الشمعة أو قبلها (back = 1 الشمعة التي قبلها). يُكتب الرمز بين علامتي تنصيص أو يأتي من مدخل رمز (input pair = symbol "US30")؛ وحتى 4 رموز. وتكون none إن لم تتوفر شموع لهذا الرمز على شارتاڤيا. | `other("US500", "high")` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
 #### Math · الرياضيات
@@ -767,6 +795,7 @@ end
 - `أدنى_بين` = `low_between`
 - `الرمز` = `symbol`
 - `الرمز_يحوي` = `symbol_has`
+- `رمز_آخر` = `other`
 - `شمعة_الوقت` = `time_bar`
 - `طور_القمر` = `moon_phase`
 - `القمر_التالي` = `next_moon`
@@ -1009,6 +1038,8 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `dayofweek` (Sunday = 1) | `weekday(tz)` (**Monday = 1** ... Sunday = 7) |
 | `time(timeframe.period, "0700-0800")` | `in_session(700, 800, tz)` |
 | `request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)` | `htf("high", 1440, 1)` (same symbol, open/high/low/close only) |
+| `request.security("CME_MINI:ES1!", timeframe.period, high)` | `other("US500", "high")` (another symbol on the chart's timeframe; Chartavia's tickers or common names such as `ES`, `NQ`, `YM`) |
+| `input.symbol("OANDA:GBPUSD", "Compare with")` | `input pair = symbol "GBPUSD" "Compare with"` then `other(pair, "close")` |
 
 #### Technical functions
 
@@ -1091,7 +1122,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 
 #### Not available in Via (yet)
 
-Other symbols' data in one script (the chart's own symbol name is `symbol()`), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
+Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
 user-defined types and methods, libraries/imports, `while` loops, and changing a past bar's plot.
 Write around them or keep the idea simpler.
 
@@ -2186,6 +2217,81 @@ elif inNy then
 end
 ```
 
+### smt-divergence
+
+SMT divergence: this chart's swings against another symbol's (Nasdaq vs S&P 500, EURUSD vs GBPUSD, or inverse vs DXY)
+
+دايفرجنس SMT: قمم وقيعان هذا الشارت مقارنة برمز آخر (ناسداك مع إس آند بي 500، أو اليورو مع الإسترليني، أو عكسيًا مع مؤشر الدولار)
+
+```via
+# en: SMT divergence: this chart's swings against another symbol's (Nasdaq vs S&P 500, EURUSD vs GBPUSD, or inverse vs DXY)
+# ar: دايفرجنس SMT: قمم وقيعان هذا الشارت مقارنة برمز آخر (ناسداك مع إس آند بي 500، أو اليورو مع الإسترليني، أو عكسيًا مع مؤشر الدولار)
+# shows: other() and a symbol input to read another symbol's candles, swings with prev() + highest(), new_line(), alert
+indicator "SMT divergence" overlay
+
+input pair = symbol "US500" "Compare with" group "Symbols"
+input inverse = no "Inverse pair (e.g. EURUSD against DXY)" group "Symbols"
+input side = 5 "Bars on each side of a swing" 1..30 group "Swings"
+input maxGap = 60 "Most bars between the two swings" 5..500 group "Swings"
+input showBear = yes "Bearish SMT at highs" group "Show"
+input showBull = yes "Bullish SMT at lows" group "Show"
+input bearColor = #ff6a8c "Bearish colour" group "Colors"
+input bullColor = #5fc9a8 "Bullish colour" group "Colors"
+
+# The other symbol's candle lined up with each bar. On an inverse pair its lows stand for our highs.
+let oHigh = other(pair, "high")
+let oLow = other(pair, "low")
+let refHigh = inverse ? -oLow : oHigh
+let refLow = inverse ? -oHigh : oLow
+
+# A swing is confirmed `side` bars later; the other symbol's extreme is taken over the same window.
+let win = side * 2 + 1
+let isHigh = prev(high, side) == highest(high, win)
+let isLow = prev(low, side) == lowest(low, win)
+let swingHigh = prev(high, side)
+let swingLow = prev(low, side)
+let refAtHigh = highest(refHigh, win)
+let refAtLow = lowest(refLow, win)
+
+keep hBar = -1
+keep hPrice = 0
+keep hRef = none
+keep lBar = -1
+keep lPrice = 0
+keep lRef = none
+
+if isHigh then
+  # One made a higher high and the other did not (a comparison with none is no, so missing data draws nothing).
+  let bear = (swingHigh > hPrice and refAtHigh <= hRef) or (swingHigh < hPrice and refAtHigh > hRef)
+  if showBear and hBar >= 0 and bar - side - hBar <= maxGap and bear then
+    new_line(hBar, hPrice, bar - side, swingHigh, bearColor, 2)
+    new_label(bar - side, swingHigh, "SMT", none, "above", bearColor)
+    alert "Bearish SMT against {pair}"
+  end
+  hBar := bar - side
+  hPrice := swingHigh
+  hRef := refAtHigh
+end
+
+if isLow then
+  let bull = (swingLow < lPrice and refAtLow >= lRef) or (swingLow > lPrice and refAtLow < lRef)
+  if showBull and lBar >= 0 and bar - side - lBar <= maxGap and bull then
+    new_line(lBar, lPrice, bar - side, swingLow, bullColor, 2)
+    new_label(bar - side, swingLow, "SMT", none, "below", bullColor)
+    alert "Bullish SMT against {pair}"
+  end
+  lBar := bar - side
+  lPrice := swingLow
+  lRef := refAtLow
+end
+
+if last then
+  let oc = other(pair, "close")
+  cell(0, 0, "SMT vs " + pair, gray)
+  cell(0, 1, oc > 0 or oc < 0 ? to_text(oc, oc < 50 ? 5 : 2) : "no data", white)
+end
+```
+
 ### structure-breaks
 
 Market structure: break of structure (BOS) and change of character (CHoCH) from swing points
@@ -3141,6 +3247,85 @@ draw mid name "Basis" color gray
 draw mid * (1 - percent / 100) name "Lower" color fade(blue, 0.8)
 ```
 
+### smt-divergence
+
+SMT divergence: Marks swings where this chart and a related symbol disagree: one makes a new high or low and the other does not.
+
+دايفرجنس SMT: يحدد القمم والقيعان التي يختلف فيها هذا الشارت عن رمز مرتبط به: أحدهما يصنع قمة أو قاعًا جديدًا والآخر لا يفعل.
+
+```via
+indicator "SMT divergence" overlay
+info id "library.smt-divergence"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Smart Money Technique (SMT) divergence, a concept taught by Michael J. Huddleston"
+info source "https://www.equiti.com/uae-en/news/trading-ideas/ict-smt-divergence-correlated-markets/"
+info license "MIT"
+info description "Marks swings where this chart and a related symbol disagree: one makes a new high or low and the other does not."
+
+input pair = symbol "US500" "Compare with" group "Symbols"
+input inverse = no "Inverse pair (e.g. EURUSD against DXY)" group "Symbols"
+input side = 5 "Bars on each side of a swing" 1..30 group "Swings"
+input maxGap = 60 "Most bars between the two swings" 5..500 group "Swings"
+input showBear = yes "Bearish SMT at highs" group "Show"
+input showBull = yes "Bullish SMT at lows" group "Show"
+input bearColor = #ff6a8c "Bearish colour" group "Colors"
+input bullColor = #5fc9a8 "Bullish colour" group "Colors"
+
+# The other symbol's candle lined up with each bar. On an inverse pair its lows stand for our highs.
+let oHigh = other(pair, "high")
+let oLow = other(pair, "low")
+let refHigh = inverse ? -oLow : oHigh
+let refLow = inverse ? -oHigh : oLow
+
+# A swing is confirmed side bars later; the other symbol's extreme is taken over the same window.
+let win = side * 2 + 1
+let isHigh = prev(high, side) == highest(high, win)
+let isLow = prev(low, side) == lowest(low, win)
+let swingHigh = prev(high, side)
+let swingLow = prev(low, side)
+let refAtHigh = highest(refHigh, win)
+let refAtLow = lowest(refLow, win)
+
+keep hBar = -1
+keep hPrice = 0
+keep hRef = none
+keep lBar = -1
+keep lPrice = 0
+keep lRef = none
+
+if isHigh then
+  # One made a higher high and the other did not (a comparison with none is no, so missing data draws nothing).
+  let bear = (swingHigh > hPrice and refAtHigh <= hRef) or (swingHigh < hPrice and refAtHigh > hRef)
+  if showBear and hBar >= 0 and bar - side - hBar <= maxGap and bear then
+    new_line(hBar, hPrice, bar - side, swingHigh, bearColor, 2)
+    new_label(bar - side, swingHigh, "SMT", none, "above", bearColor)
+    alert "Bearish SMT against {pair}"
+  end
+  hBar := bar - side
+  hPrice := swingHigh
+  hRef := refAtHigh
+end
+
+if isLow then
+  let bull = (swingLow < lPrice and refAtLow >= lRef) or (swingLow > lPrice and refAtLow < lRef)
+  if showBull and lBar >= 0 and bar - side - lBar <= maxGap and bull then
+    new_line(lBar, lPrice, bar - side, swingLow, bullColor, 2)
+    new_label(bar - side, swingLow, "SMT", none, "below", bullColor)
+    alert "Bullish SMT against {pair}"
+  end
+  lBar := bar - side
+  lPrice := swingLow
+  lRef := refAtLow
+end
+
+if last then
+  let oc = other(pair, "close")
+  cell(0, 0, "SMT vs " + pair, gray)
+  cell(0, 1, oc > 0 or oc < 0 ? to_text(oc, oc < 50 ? 5 : 2) : "no data", white)
+end
+```
+
 ### parabolic-sar
 
 Parabolic SAR: Stop-and-reverse dots that trail price and speed up as the trend extends.
@@ -4015,4 +4200,7 @@ Values in quotes below are examples.
 | `bad_cell_style` | unknown cell style "3" (align: "left", "center", "right"; size: "tiny", "small", "normal", "large", "huge") | تنسيق خلية غير معروف "3" (المحاذاة: "left", "center", "right"؛ الحجم: "tiny", "small", "normal", "large", "huge") |
 | `bad_planet` | unknown body "3" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto") | جرم غير معروف "3" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية) |
 | `bad_field` | unknown field "3" (use "open", "high", "low" or "close") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close") |
+| `other_symbol` | the first value of other() must be a symbol in quotes, other("US30", "close"), or a symbol input (input pair = symbol "US30") | القيمة الأولى في other() يجب أن تكون رمزًا بين علامتي تنصيص، مثل other("US30", "close")، أو مدخل رمز (input pair = symbol "US30") |
+| `bad_other_field` | unknown field "3" (use "open", "high", "low", "close", "volume" or "time") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close", "volume", "time") |
+| `other_missing` | no candles for "clse" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia) | لا توجد شموع للرمز "clse" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا) |
 | `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |

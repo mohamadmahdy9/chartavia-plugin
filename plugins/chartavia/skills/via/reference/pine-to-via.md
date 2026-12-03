@@ -57,6 +57,8 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `dayofweek` (Sunday = 1) | `weekday(tz)` (**Monday = 1** ... Sunday = 7) |
 | `time(timeframe.period, "0700-0800")` | `in_session(700, 800, tz)` |
 | `request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)` | `htf("high", 1440, 1)` (same symbol, open/high/low/close only) |
+| `request.security("CME_MINI:ES1!", timeframe.period, high)` | `other("US500", "high")` (another symbol on the chart's timeframe; Chartavia's tickers or common names such as `ES`, `NQ`, `YM`) |
+| `input.symbol("OANDA:GBPUSD", "Compare with")` | `input pair = symbol "GBPUSD" "Compare with"` then `other(pair, "close")` |
 
 ## Technical functions
 
@@ -139,6 +141,6 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 
 ## Not available in Via (yet)
 
-Other symbols' data in one script (the chart's own symbol name is `symbol()`), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
+Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
 user-defined types and methods, libraries/imports, `while` loops, and changing a past bar's plot.
 Write around them or keep the idea simpler.

@@ -44,6 +44,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [market-dashboard](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/market-dashboard.via): A small dashboard in the chart corner: trend, RSI, ADX, volatility and today's change
 - [previous-day-levels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/previous-day-levels.via): Yesterday's high, low and close, today's open and last week's range on any intraday chart
 - [session-ranges](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/session-ranges.via): Asia, London and New York session ranges as boxes
+- [smt-divergence](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/smt-divergence.via): SMT divergence: this chart's swings against another symbol's (Nasdaq vs S&P 500, EURUSD vs GBPUSD, or inverse vs DXY)
 - [structure-breaks](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/structure-breaks.via): Market structure: break of structure (BOS) and change of character (CHoCH) from swing points
 - [supply-demand-zones](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/supply-demand-zones.via): Supply and demand zones: the candle before a strong move, kept until price closes through it
 - [support-resistance-lines](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/support-resistance-lines.via): Support and resistance lines from recent swings, extended to the right
@@ -62,4 +63,4 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 
 ## Optional
 
-- [Community library](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/docs/cookbook.md#community-library-classic-studies-mit--مكتبة-المجتمع-مؤشرات-كلاسيكية-mit): 41 classic studies
+- [Community library](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/docs/cookbook.md#community-library-classic-studies-mit--مكتبة-المجتمع-مؤشرات-كلاسيكية-mit): 42 classic studies

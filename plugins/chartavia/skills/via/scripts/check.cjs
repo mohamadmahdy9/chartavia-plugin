@@ -4,24 +4,26 @@
 //   node check.cjs script.via              compile only: prints problems or "OK"
 //   node check.cjs script.via --run        also run on 600 sample bars and print a summary
 //   node check.cjs script.via --run --bars data.csv   run on your own bars (time,open,high,low,close,volume)
+//   node check.cjs script.via --run --other US500=us500.csv   candles for a symbol the script reads with other()
+//                                            (repeat for each; without it, sample candles stand in for every other symbol)
 //   node check.cjs - --run < script.via    read the script from stdin
 //   add --json for machine-readable output, --ar for Arabic messages
 "use strict";
 const fs = require("fs");
-const { compile, execute, formatError } = require("./lib/src/index.js");
+const { compile, execute, formatError, otherSymbols, normalizeSymbol } = require("./lib/src/index.js");
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
 const flag = (f) => args.includes(f);
 const opt = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
-if (!file) { console.error("usage: node check.cjs <script.via | -> [--run] [--bars file.csv] [--json] [--ar]"); process.exit(2); }
+if (!file) { console.error("usage: node check.cjs <script.via | -> [--run] [--bars file.csv] [--other NAME=file.csv] [--json] [--ar]"); process.exit(2); }
 
 const source = file === "-" ? fs.readFileSync(0, "utf8") : fs.readFileSync(file, "utf8");
 const lang = flag("--ar") ? "ar" : "en";
 const json = flag("--json");
 
-function sampleBars(n = 600) {
-  const out = []; let seed = 42, price = 30000;
+function sampleBars(n = 600, seed = 42, price = 30000) {
+  const out = [];
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < n; i++) {
     const open = price;
@@ -70,7 +72,14 @@ if (!flag("--run")) {
 
 const bars = opt("--bars") ? readBars(opt("--bars")) : sampleBars();
 const placed = flag("--no-points") ? {} : placePoints(s, bars);
-const r = execute(s, bars, { inputs: placed });
+// Other symbols read with other(): --other NAME=file.csv, else sample candles (another random walk on the same times).
+const given = {};
+args.forEach((a, i) => { if (a === "--other" && args[i + 1]?.includes("=")) { const [k, f] = args[i + 1].split("="); given[normalizeSymbol(k)] = readBars(f); } });
+const others = {};
+otherSymbols(s, placed).forEach((k, n) => {
+  others[k] = given[k] ?? sampleBars(bars.length, 7 + n * 13, 100).map((b, i) => ({ ...b, time: bars[i].time }));
+});
+const r = execute(s, bars, { inputs: placed, others });
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]; return null; };
 const firstIdx = (arr) => arr.findIndex((v) => v !== null);
 const summary = {
@@ -105,6 +114,8 @@ else {
   for (const p of summary.plots) console.log(`  draw "${p.name}" (${p.style}): ${p.empty ? "NO VALUES (check the formula)" : `starts at bar ${p.firstValueAtBar}, last = ${p.last}`}`);
   for (const l of r.levels) console.log(`  level ${l.value}${l.name ? ` "${l.name}"` : ""}`);
   console.log(`  marks: ${summary.marks}, painted bars: ${summary.paints}, alerts: ${summary.alerts}, operations: ${r.ops}`);
+  const sampled = Object.keys(others).filter((k) => !given[k]);
+  if (sampled.length) console.log(`  other() symbols on sample candles: ${sampled.join(", ")} (--other NAME=file.csv for real ones)`);
   if (Object.keys(placed).length) console.log(`  point inputs placed for the test at bars: ${s.inputs.filter((d) => d.type === "point").map((d) => `${d.name}=${bars.findIndex((b) => b.time === placed[d.name])}`).join(", ")} (--no-points to leave them empty)`);
   const o = summary.objects;
   if (o.lines + o.boxes + o.labels + o.vlines + o.hlines + o.circles + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${o.vlines + o.hlines} vertical/horizontal line(s), ${o.circles} circle(s), ${summary.panelCells} panel cell(s)`);

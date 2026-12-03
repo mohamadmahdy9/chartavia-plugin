@@ -1,12 +1,14 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VIA_VERSION = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
 exports.compile = compile;
 exports.execute = execute;
+exports.otherSymbols = otherSymbols;
 exports.runSource = runSource;
 const check_1 = require("./check");
 const errors_1 = require("./errors");
 const parser_1 = require("./parser");
+const other_1 = require("./other");
 const runtime_1 = require("./runtime");
 var errors_2 = require("./errors");
 Object.defineProperty(exports, "formatError", { enumerable: true, get: function () { return errors_2.formatError; } });
@@ -28,7 +30,14 @@ Object.defineProperty(exports, "POSITION_SERIES", { enumerable: true, get: funct
 Object.defineProperty(exports, "themeColor", { enumerable: true, get: function () { return builtins_1.themeColor; } });
 var lexer_1 = require("./lexer");
 Object.defineProperty(exports, "KEYWORDS", { enumerable: true, get: function () { return lexer_1.KEYWORDS; } });
-exports.VIA_VERSION = "0.3.0";
+var other_2 = require("./other");
+Object.defineProperty(exports, "MAX_OTHERS", { enumerable: true, get: function () { return other_2.MAX_OTHERS; } });
+Object.defineProperty(exports, "OTHER_ALIASES", { enumerable: true, get: function () { return other_2.OTHER_ALIASES; } });
+Object.defineProperty(exports, "normalizeSymbol", { enumerable: true, get: function () { return other_2.normalizeSymbol; } });
+Object.defineProperty(exports, "otherNeeds", { enumerable: true, get: function () { return other_2.otherNeeds; } });
+Object.defineProperty(exports, "symbolsFor", { enumerable: true, get: function () { return other_2.symbolsFor; } });
+Object.defineProperty(exports, "symbolsOf", { enumerable: true, get: function () { return other_2.symbolsOf; } });
+exports.VIA_VERSION = "0.4.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;
@@ -55,6 +64,10 @@ function metaOf(p) {
 /** Runs a compiled script over bars (oldest first). */
 function execute(script, bars, opts) {
     return (0, runtime_1.run)(script.program, bars, opts);
+}
+/** The other symbols a script reads with other(), with these input values: the host fetches their candles first. */
+function otherSymbols(script, inputs) {
+    return (0, other_1.symbolsOf)(script.program, inputs);
 }
 /** Compile and run in one step. */
 function runSource(source, bars, opts) {
