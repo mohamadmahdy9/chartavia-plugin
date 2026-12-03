@@ -206,6 +206,25 @@ if london and not prev(london) then mark below "London" color sky
 - تكون `in_session(800, 1700, 0)` بقيمة `yes` من 8 صباحًا حتى 5 مساءً بتوقيت UTC+0. و`hour(2)` و`weekday(2)` يقرآن وقت
   الشمعة بتوقيت UTC+2 (يبدأ الأسبوع بالاثنين = 1).
 
+### رمز آخر على الشارت نفسه
+
+</div>
+
+```via
+indicator "Nasdaq vs S&P 500" overlay
+
+input pair = symbol "US500" "Compare with"
+let oHigh = other(pair, "high")
+
+if high > highest(prev(high), 20) and not (oHigh > highest(prev(oHigh), 20)) then mark above "SMT" color rose
+```
+
+<div dir="rtl">
+
+- `other(pair, "high")` هو أعلى سعر لشمعة رمز آخر في الوقت نفسه، على الإطار الزمني للشارت. يُكتب الرمز بين علامتي تنصيص
+  (`other("US30", "close")`) أو يأتي من مدخل رمز يستطيع المستخدم تغييره من الإعدادات.
+- حتى 4 رموز أخرى في السكربت الواحد. ومؤشر دايفرجنس SMT كامل موجود في كتاب الأمثلة (`smt-divergence.via`).
+
 ## 9. خبيرك الآلي الأول
 
 </div>

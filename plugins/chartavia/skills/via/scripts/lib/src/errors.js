@@ -81,6 +81,15 @@ const M = {
     bad_cell_style: (p) => ({ en: `unknown cell style "${p.got}" (align: "left", "center", "right"; size: "tiny", "small", "normal", "large", "huge")`, ar: `تنسيق خلية غير معروف "${p.got}" (المحاذاة: "left", "center", "right"؛ الحجم: "tiny", "small", "normal", "large", "huge")` }),
     bad_planet: (p) => ({ en: `unknown body "${p.got}" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto")`, ar: `جرم غير معروف "${p.got}" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية)` }),
     bad_field: (p) => ({ en: `unknown field "${p.got}" (use "open", "high", "low" or "close")`, ar: `حقل غير معروف "${p.got}" (المتاح: "open", "high", "low", "close")` }),
+    other_symbol: () => ({
+        en: 'the first value of other() must be a symbol in quotes, other("US30", "close"), or a symbol input (input pair = symbol "US30")',
+        ar: 'القيمة الأولى في other() يجب أن تكون رمزًا بين علامتي تنصيص، مثل other("US30", "close")، أو مدخل رمز (input pair = symbol "US30")',
+    }),
+    bad_other_field: (p) => ({ en: `unknown field "${p.got}" (use "open", "high", "low", "close", "volume" or "time")`, ar: `حقل غير معروف "${p.got}" (المتاح: "open", "high", "low", "close", "volume", "time")` }),
+    other_missing: (p) => ({
+        en: `no candles for "${p.name}" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia)`,
+        ar: `لا توجد شموع للرمز "${p.name}" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا)`,
+    }),
     limit_marks: () => ({ en: "more than 500 marks; extra marks were dropped", ar: "أكثر من 500 علامة؛ تم تجاهل الزائد" }),
 };
 /** Every error and warning code, for the generated error reference. */

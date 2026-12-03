@@ -177,6 +177,21 @@ if london and not prev(london) then mark below "London" color sky
 - `in_session(800, 1700, 0)` is `yes` from 08:00 to 17:00 at UTC+0. `hour(2)`, `weekday(2)` read the bar's
   time at UTC+2 (weekday 1 = Monday).
 
+### Another symbol on the same chart
+
+```via
+indicator "Nasdaq vs S&P 500" overlay
+
+input pair = symbol "US500" "Compare with"
+let oHigh = other(pair, "high")
+
+if high > highest(prev(high), 20) and not (oHigh > highest(prev(oHigh), 20)) then mark above "SMT" color rose
+```
+
+- `other(pair, "high")` is the high of another symbol's candle at the same time, on the chart's timeframe. The symbol is
+  written in quotes (`other("US30", "close")`) or comes from a symbol input that the user can change in the settings.
+- Up to 4 other symbols per script. A full SMT divergence indicator is in the cookbook (`smt-divergence.via`).
+
 ## 9. Your first expert
 
 ```via

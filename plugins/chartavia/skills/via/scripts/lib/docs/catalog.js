@@ -155,6 +155,7 @@ exports.FN_GROUPS = [
             { sig: "bar_minutes()", en: "The chart's timeframe in minutes.", ar: "الإطار الزمني للشارت بالدقائق." },
             { sig: "symbol()", en: "The chart's symbol as text, upper case, such as \"XAUUSD\".", ar: "رمز الشارت نصًا بحروف كبيرة، مثل \"XAUUSD\".", example: "new_label(bar, high, symbol())" },
             { sig: "symbol_has(text)", en: "yes when the chart's symbol contains the text (any case).", ar: "نعم إن احتوى رمز الشارت على النص (بأي حالة أحرف).", example: "symbol_has(\"XAU\") or symbol_has(\"GOLD\")" },
+            { sig: "other(symbol, field, back = 0)", en: "Another symbol's \"open\", \"high\", \"low\", \"close\", \"volume\" or \"time\" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol \"US30\"); up to 4 symbols. none when Chartavia has no candles for it.", ar: "قيمة \"open\" أو \"high\" أو \"low\" أو \"close\" أو \"volume\" أو \"time\" لرمز آخر على إطار الشارت الزمني: أحدث شمعة له افتُتحت عند هذه الشمعة أو قبلها (back = 1 الشمعة التي قبلها). يُكتب الرمز بين علامتي تنصيص أو يأتي من مدخل رمز (input pair = symbol \"US30\")؛ وحتى 4 رموز. وتكون none إن لم تتوفر شموع لهذا الرمز على شارتاڤيا.", example: "other(\"US500\", \"high\")" },
             { sig: "htf(field, minutes, back = 0)", en: "Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.", ar: "افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت.", example: "htf(\"high\", 1440, 1)" },
         ],
     },
@@ -186,5 +187,5 @@ exports.ARABIC_FN_ALIASES = [
     ["لوحة", "panel"], ["لوحة_جديدة", "new_panel"], ["خلية_في", "cell_in"], ["تنسيق_خلية", "cell_style"], ["دمج_خلايا", "merge_cells"],
     ["إطار_لوحة", "panel_frame"], ["امسح_لوحة", "panel_clear"], ["نص", "to_text"], ["ساعة", "hour"], ["فريم_أعلى", "htf"], ["خط_رأسي", "vline"], ["خط_أفقي", "hline"],
     ["دائرة_جديدة", "new_circle"], ["تاريخ_شمعة", "bar_date"], ["أعلى_بين", "high_between"], ["أدنى_بين", "low_between"], ["الرمز", "symbol"], ["الرمز_يحوي", "symbol_has"],
-    ["شمعة_الوقت", "time_bar"], ["طور_القمر", "moon_phase"], ["القمر_التالي", "next_moon"], ["كوكب", "planet"], ["تراجع", "retrograde"],
+    ["رمز_آخر", "other"], ["شمعة_الوقت", "time_bar"], ["طور_القمر", "moon_phase"], ["القمر_التالي", "next_moon"], ["كوكب", "planet"], ["تراجع", "retrograde"],
 ];

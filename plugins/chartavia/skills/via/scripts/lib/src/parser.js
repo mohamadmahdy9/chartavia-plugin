@@ -4,9 +4,11 @@ exports.parseDate = parseDate;
 exports.parse = parse;
 const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
+const other_1 = require("./other");
 const GROUP_WORDS = ["group", "قسم"];
 const TIME_WORDS = ["time", "وقت"];
 const POINT_WORDS = ["point", "نقطة"];
+const SYMBOL_WORDS = ["symbol", "رمز"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2})?$/;
 /** "2026-11-20" or "2026-11-20 14:30", read as UTC; null when the date does not exist. */
 function parseDate(text) {
@@ -138,7 +140,18 @@ class Parser {
                     // price. Its value is the time like a `time` input; `<name>_price` and `<name>_bar` come with it.
                     let def, isTime = false, point;
                     const isPoint = this.cur.type === "name" && POINT_WORDS.includes(this.cur.value);
-                    if (this.cur.type === "name" && (TIME_WORDS.includes(this.cur.value) || isPoint)) {
+                    // `symbol` (Arabic رمز) followed by a ticker in quotes makes a symbol input: the member types another symbol
+                    // for other() to read ("US30", "EURUSD", "BTCUSDT").
+                    let isSymbol = false;
+                    if (this.cur.type === "name" && SYMBOL_WORDS.includes(this.cur.value) && this.peek().type === "str") {
+                        this.next();
+                        isSymbol = true;
+                        const t = this.next();
+                        if (!other_1.SYMBOL_RE.test(t.value.trim()))
+                            (0, errors_1.fail)("bad_input", t);
+                        def = t.value.trim().toUpperCase();
+                    }
+                    else if (this.cur.type === "name" && (TIME_WORDS.includes(this.cur.value) || isPoint)) {
                         this.next();
                         isTime = true;
                         def = 0;
@@ -156,16 +169,18 @@ class Parser {
                     }
                     else
                         def = this.cur.type === "color" ? this.next().value : this.literal();
-                    if (typeof def === "string" && !COLOR_RE.test(def))
+                    if (typeof def === "string" && !isSymbol && !COLOR_RE.test(def))
                         (0, errors_1.fail)("bad_input", tok);
                     const s = { k: "input", name, def, ...pos };
+                    if (isSymbol)
+                        s.symbol = true;
                     if (isTime)
                         s.time = true;
                     if (point)
                         s.point = point;
                     if (this.cur.type === "str")
                         s.label = this.next().value;
-                    if (!isTime && (this.cur.type === "num" || this.isOp("-"))) {
+                    if (!isTime && !isSymbol && (this.cur.type === "num" || this.isOp("-"))) {
                         s.min = this.signedNum();
                         this.op("..");
                         s.max = this.signedNum();

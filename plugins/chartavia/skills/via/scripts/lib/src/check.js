@@ -8,6 +8,7 @@ const builtins_1 = require("./builtins");
 const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
 const objects_1 = require("./objects");
+const other_1 = require("./other");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
 exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
 const MAX_DRAW = 16, MAX_LEVEL = 8;
@@ -32,6 +33,10 @@ function check(p) {
     const keeps = new Set();
     const userFns = new Map();
     let draws = 0, levels = 0;
+    // other(): the symbol must be known before the run (the chart fetches its candles first), so it is written in
+    // quotes or comes from a symbol input.
+    const symbolInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.symbol ? [s.name] : [])));
+    const otherSyms = new Set();
     const define = (name, pos, scope) => {
         if (reservedVar(name) || Object.hasOwn(lexer_1.KEYWORDS, name))
             err("reserved", pos, { name });
@@ -79,6 +84,17 @@ function check(p) {
                         err("not_in_fn", e, { what: e.name });
                     if (e.args.length < f.min || e.args.length > f.max) {
                         err("arity", e, { name: e.name, want: f.min === f.max ? f.min : `${f.min}-${f.max}`, got: e.args.length });
+                    }
+                    if (fname === "other" && e.args.length) {
+                        const a = e.args[0];
+                        if (a.k === "str")
+                            otherSyms.add((0, other_1.normalizeSymbol)(a.v));
+                        else if (a.k === "name" && symbolInputs.has(a.name) && !locals.has(a.name))
+                            otherSyms.add(`input:${a.name}`);
+                        else
+                            err("other_symbol", a);
+                        if (otherSyms.size > other_1.MAX_OTHERS)
+                            err("too_many", e, { what: "other symbols", max: other_1.MAX_OTHERS });
                     }
                     if (f.tuple && wantTuple === 0)
                         err("tuple_needed", e, { name: e.name });

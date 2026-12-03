@@ -185,6 +185,75 @@ draw mid name "Basis" color gray
 draw mid * (1 - percent / 100) name "Lower" color fade(blue, 0.8)
 ` },
     // ---------------------------------------------------------------- trend
+    { id: "smt-divergence", category: "trend", overlay: true, ...v1,
+        titleEn: "SMT divergence", titleAr: "دايفرجنس SMT",
+        summaryEn: "Marks swings where this chart and a related symbol disagree: one makes a new high or low and the other does not.",
+        summaryAr: "يحدد القمم والقيعان التي يختلف فيها هذا الشارت عن رمز مرتبط به: أحدهما يصنع قمة أو قاعًا جديدًا والآخر لا يفعل.",
+        credit: "Smart Money Technique (SMT) divergence, a concept taught by Michael J. Huddleston", source: "https://www.equiti.com/uae-en/news/trading-ideas/ict-smt-divergence-correlated-markets/",
+        body: `
+input pair = symbol "US500" "Compare with" group "Symbols"
+input inverse = no "Inverse pair (e.g. EURUSD against DXY)" group "Symbols"
+input side = 5 "Bars on each side of a swing" 1..30 group "Swings"
+input maxGap = 60 "Most bars between the two swings" 5..500 group "Swings"
+input showBear = yes "Bearish SMT at highs" group "Show"
+input showBull = yes "Bullish SMT at lows" group "Show"
+input bearColor = #ff6a8c "Bearish colour" group "Colors"
+input bullColor = #5fc9a8 "Bullish colour" group "Colors"
+
+# The other symbol's candle lined up with each bar. On an inverse pair its lows stand for our highs.
+let oHigh = other(pair, "high")
+let oLow = other(pair, "low")
+let refHigh = inverse ? -oLow : oHigh
+let refLow = inverse ? -oHigh : oLow
+
+# A swing is confirmed side bars later; the other symbol's extreme is taken over the same window.
+let win = side * 2 + 1
+let isHigh = prev(high, side) == highest(high, win)
+let isLow = prev(low, side) == lowest(low, win)
+let swingHigh = prev(high, side)
+let swingLow = prev(low, side)
+let refAtHigh = highest(refHigh, win)
+let refAtLow = lowest(refLow, win)
+
+keep hBar = -1
+keep hPrice = 0
+keep hRef = none
+keep lBar = -1
+keep lPrice = 0
+keep lRef = none
+
+if isHigh then
+  # One made a higher high and the other did not (a comparison with none is no, so missing data draws nothing).
+  let bear = (swingHigh > hPrice and refAtHigh <= hRef) or (swingHigh < hPrice and refAtHigh > hRef)
+  if showBear and hBar >= 0 and bar - side - hBar <= maxGap and bear then
+    new_line(hBar, hPrice, bar - side, swingHigh, bearColor, 2)
+    new_label(bar - side, swingHigh, "SMT", none, "above", bearColor)
+    alert "Bearish SMT against {pair}"
+  end
+  hBar := bar - side
+  hPrice := swingHigh
+  hRef := refAtHigh
+end
+
+if isLow then
+  let bull = (swingLow < lPrice and refAtLow >= lRef) or (swingLow > lPrice and refAtLow < lRef)
+  if showBull and lBar >= 0 and bar - side - lBar <= maxGap and bull then
+    new_line(lBar, lPrice, bar - side, swingLow, bullColor, 2)
+    new_label(bar - side, swingLow, "SMT", none, "below", bullColor)
+    alert "Bullish SMT against {pair}"
+  end
+  lBar := bar - side
+  lPrice := swingLow
+  lRef := refAtLow
+end
+
+if last then
+  let oc = other(pair, "close")
+  cell(0, 0, "SMT vs " + pair, gray)
+  cell(0, 1, oc > 0 or oc < 0 ? to_text(oc, oc < 50 ? 5 : 2) : "no data", white)
+end
+`,
+    },
     { id: "parabolic-sar", category: "trend", overlay: true, ...v1,
         titleEn: "Parabolic SAR", titleAr: "البارابوليك سار",
         summaryEn: "Stop-and-reverse dots that trail price and speed up as the trend extends.",

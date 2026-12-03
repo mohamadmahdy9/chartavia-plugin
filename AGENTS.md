@@ -10,7 +10,8 @@ backtest for Chartavia, or works on a `.via` file:
    index is `docs/cookbook.md`.
 3. Write the script to a `.via` file and check it with the real compiler before showing it:
    `node tools/check.cjs path/to/script.via --run` (add `--ar` for Arabic messages, `--json` for
-   structured output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` bars).
+   structured output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` bars, and
+   `--other US500=us500.csv` for a symbol the script reads with `other()`).
    Fix every reported problem and run it again until it prints `ran OK`, the `draw` lines have values,
    and experts make trades.
 4. Answer in the user's language (Egyptian Arabic if they write Arabic) with the whole script, what it
