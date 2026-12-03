@@ -80,7 +80,9 @@ function lastBarOnly(p) {
             case "let":
             case "keep":
             case "expr": return expr(s.e);
-            case "fn": return expr(s.body);
+            case "fn": return s.block ? stmts(s.block) : expr(s.body);
+            case "while": return expr(s.c) && stmts(s.body);
+            case "return": return !s.e || expr(s.e);
             case "if": return s.branches.every((b) => expr(b.c) && stmts(b.body)) && (!s.other || stmts(s.other));
             case "repeat": return expr(s.from) && expr(s.to) && stmts(s.body);
             default: return true;
@@ -113,6 +115,32 @@ function run(p, input, opts = {}) {
     const keeps = new Set();
     const lets = [];
     const fns = new Map();
+    /** The value a function of several lines gave with `return` (Via 0.5). */
+    let ret = null;
+    const letCache = new Map();
+    /** The let names of a function of several lines, anywhere in it. */
+    const fnLets = (f) => {
+        let out = letCache.get(f);
+        if (out)
+            return out;
+        out = [];
+        const walk = (list) => {
+            for (const s of list) {
+                if (s.k === "let")
+                    out.push(...s.names);
+                else if (s.k === "if") {
+                    s.branches.forEach((b) => walk(b.body));
+                    if (s.other)
+                        walk(s.other);
+                }
+                else if (s.k === "repeat" || s.k === "while")
+                    walk(s.body);
+            }
+        };
+        walk(f.block ?? []);
+        letCache.set(f, out);
+        return out;
+    };
     const options = { capital: 10000, fee: 0, size: 100, shorts: true };
     for (const s of p.body) {
         if (s.k === "input") {
@@ -167,7 +195,7 @@ function run(p, input, opts = {}) {
                 if (s.other)
                     collect(s.other);
             }
-            if (s.k === "repeat")
+            if (s.k === "repeat" || s.k === "while")
                 collect(s.body);
         }
     };
@@ -212,6 +240,13 @@ function run(p, input, opts = {}) {
             const k = q.indexOf(id);
             if (k >= 0)
                 q.splice(k, 1);
+        },
+        eraseAll(type) {
+            for (const t of type ? [type] : Object.keys(perType)) {
+                for (const id of perType[t])
+                    objects.delete(id);
+                perType[t] = [];
+            }
         },
         cell(p, c, style) {
             const s = ps(p);
@@ -450,7 +485,18 @@ function run(p, input, opts = {}) {
         if (user) {
             const scope = new Map();
             user.params.forEach((pn, k) => scope.set(pn, evalE(e.args[k], locals, path)));
-            return evalE(user.body, scope, key + "/");
+            if (!user.block)
+                return evalE(user.body, scope, key + "/");
+            // Via 0.5: a function of several lines. Its own let names start empty on every call.
+            for (const nm of fnLets(user))
+                if (!scope.has(nm))
+                    scope.set(nm, null);
+            const saved = ret;
+            ret = null;
+            exec(user.block, scope, key + "/", true);
+            const out = ret;
+            ret = saved;
+            return out;
         }
         const f = builtins_1.FUNCS[(0, check_1.resolveFn)(e.name)];
         if (!f)
@@ -536,7 +582,10 @@ function run(p, input, opts = {}) {
         const v = evalE(e, locals, "");
         return typeof v === "string" ? v : fallback;
     };
-    const exec = (list, locals) => {
+    // Via 0.5: what a statement list ended with, so break, continue and return reach their loop or function.
+    const NEXT = 0, BREAK = 1, CONTINUE = 2, RETURN = 3;
+    /** `inFn`: running a function of several lines, whose `let` names live in `locals`. */
+    const exec = (list, locals, path = "", inFn = false) => {
         for (const s of list) {
             tick(s);
             switch (s.k) {
@@ -545,19 +594,23 @@ function run(p, input, opts = {}) {
                 case "info":
                 case "fn": break;
                 case "let": {
-                    const v = evalE(s.e, locals, "");
-                    if (s.names.length === 1)
-                        env.set(s.names[0], v);
+                    const v = evalE(s.e, locals, path);
+                    const put = (nm, x) => { if (inFn && locals)
+                        locals.set(nm, x);
                     else
-                        s.names.forEach((nm, k) => env.set(nm, Array.isArray(v) ? v[k] ?? null : null));
+                        env.set(nm, x); };
+                    if (s.names.length === 1)
+                        put(s.names[0], v);
+                    else
+                        s.names.forEach((nm, k) => put(nm, Array.isArray(v) ? v[k] ?? null : null));
                     break;
                 }
                 case "keep":
                     if (!env.has(s.name))
-                        env.set(s.name, evalE(s.e, locals, ""));
+                        env.set(s.name, evalE(s.e, locals, path));
                     break;
                 case "set": {
-                    const v = evalE(s.e, locals, "");
+                    const v = evalE(s.e, locals, path);
                     if (locals?.has(s.name))
                         locals.set(s.name, v);
                     else
@@ -566,10 +619,10 @@ function run(p, input, opts = {}) {
                 }
                 case "draw": {
                     const pl = plots[draws.indexOf(s)];
-                    const v = evalE(s.e, locals, "");
+                    const v = evalE(s.e, locals, path);
                     pl.values[i] = isNum(v) ? v : typeof v === "boolean" ? (v ? 1 : 0) : null;
                     if (s.color) {
-                        const c = evalE(s.color, locals, "");
+                        const c = evalE(s.color, locals, path);
                         pl.colors[i] = typeof c === "string" ? c : null;
                         if (i === n - 1 && typeof c === "string")
                             pl.color = c;
@@ -583,7 +636,7 @@ function run(p, input, opts = {}) {
                 }
                 case "level":
                     if (i === 0) {
-                        const v = evalE(s.e, locals, "");
+                        const v = evalE(s.e, locals, path);
                         if (isNum(v))
                             levels.push({ value: v, name: s.label, color: color(s.color, locals, "#8c8578"), dashed: s.dashed });
                     }
@@ -595,7 +648,7 @@ function run(p, input, opts = {}) {
                         warnings.push((0, errors_1.makeError)("limit_marks", s));
                     break;
                 case "paint": {
-                    const c = evalE(s.color, locals, "");
+                    const c = evalE(s.color, locals, path);
                     if (typeof c === "string")
                         paints.push({ bar: i, color: c });
                     break;
@@ -604,38 +657,62 @@ function run(p, input, opts = {}) {
                     alerts.push({ bar: i, time: bars.time[i], message: interp(s.msg, locals), src: s.msg });
                     break;
                 case "if": {
-                    let done = false;
+                    let f = NEXT, done = false;
                     for (const b of s.branches)
-                        if (truthy(evalE(b.c, locals, ""))) {
-                            exec(b.body, locals);
+                        if (truthy(evalE(b.c, locals, path))) {
+                            f = exec(b.body, locals, path, inFn);
                             done = true;
                             break;
                         }
                     if (!done && s.other)
-                        exec(s.other, locals);
+                        f = exec(s.other, locals, path, inFn);
+                    if (f !== NEXT)
+                        return f;
                     break;
                 }
                 case "repeat": {
-                    const a = numOp(evalE(s.from, locals, ""), "repeat", s), b = numOp(evalE(s.to, locals, ""), "repeat", s);
+                    const a = numOp(evalE(s.from, locals, path), "repeat", s), b = numOp(evalE(s.to, locals, path), "repeat", s);
                     if (a === null || b === null)
                         break;
                     const scope = new Map(locals ?? []);
                     const step = a <= b ? 1 : -1;
-                    let count = 0;
+                    let count = 0, f = NEXT;
                     for (let v = a; step > 0 ? v <= b : v >= b; v += step) {
                         if (++count > LOOP_LIMIT)
                             (0, errors_1.fail)("loop_limit", s);
                         scope.set(s.v, v);
-                        exec(s.body, scope);
+                        f = exec(s.body, scope, path, inFn);
+                        if (f === BREAK || f === RETURN)
+                            break;
                     }
                     if (locals)
                         for (const [k, v] of scope)
                             if (locals.has(k))
                                 locals.set(k, v);
+                    if (f === RETURN)
+                        return f;
                     break;
                 }
+                case "while": {
+                    let count = 0;
+                    while (truthy(evalE(s.c, locals, path))) {
+                        if (++count > LOOP_LIMIT)
+                            (0, errors_1.fail)("loop_limit", s);
+                        const f = exec(s.body, locals, path, inFn);
+                        if (f === BREAK)
+                            break;
+                        if (f === RETURN)
+                            return f;
+                    }
+                    break;
+                }
+                case "break": return BREAK;
+                case "continue": return CONTINUE;
+                case "return":
+                    ret = s.e ? evalE(s.e, locals, path) : null;
+                    return RETURN;
                 case "order": {
-                    const size = s.size ? numOp(evalE(s.size, locals, ""), s.side, s) : null;
+                    const size = s.size ? numOp(evalE(s.size, locals, path), s.side, s) : null;
                     bt?.order(s.side, size);
                     break;
                 }
@@ -644,16 +721,17 @@ function run(p, input, opts = {}) {
                     break;
                 case "stop":
                 case "target": {
-                    const v = numOp(evalE(s.e, locals, ""), s.k, s);
+                    const v = numOp(evalE(s.e, locals, path), s.k, s);
                     if (v !== null)
                         bt?.protect(s.k, v);
                     break;
                 }
                 case "expr":
-                    evalE(s.e, locals, "");
+                    evalE(s.e, locals, path);
                     break;
             }
         }
+        return NEXT;
     };
     try {
         // A drawing tool keeps only what the newest bar draws; when nothing needs the bars before, only that bar runs.

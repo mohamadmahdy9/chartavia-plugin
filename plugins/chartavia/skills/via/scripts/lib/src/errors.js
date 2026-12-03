@@ -40,8 +40,8 @@ const M = {
     redefined: (p) => ({ en: `"${p.name}" is already defined`, ar: `"${p.name}" معرّف بالفعل` }),
     reserved: (p) => ({ en: `"${p.name}" is a built-in name and cannot be redefined`, ar: `"${p.name}" اسم محجوز ولا يمكن إعادة تعريفه` }),
     not_keep: (p) => ({
-        en: `"${p.name}" can be changed with := only if it was declared with keep`,
-        ar: `لا يمكن تغيير "${p.name}" بـ := إلا إذا عُرّف بـ keep`,
+        en: `"${p.name}" cannot be changed with :=; only names made with let or keep can`,
+        ar: `لا يمكن تغيير "${p.name}" بـ :=؛ يتغيّر بها فقط ما عُرّف بـ let أو keep`,
     }),
     top_only: (p) => ({ en: `"${p.what}" must be at the top level, not inside a block`, ar: `"${p.what}" يُكتب في المستوى الأعلى وليس داخل كتلة` }),
     expert_only: (p) => ({ en: `"${p.what}" can be used only in an expert`, ar: `"${p.what}" يُستخدم في الخبير (expert) فقط` }),
@@ -68,6 +68,19 @@ const M = {
     // runtime
     type_num: (p) => ({ en: `"${p.op}" needs numbers, got ${p.got}`, ar: `"${p.op}" تحتاج إلى أرقام، لكن وُجد ${p.got}` }),
     bad_length: (p) => ({ en: `length for "${p.name}" must be a whole number ≥ 1, got ${p.got}`, ar: `الطول في "${p.name}" يجب أن يكون عددًا صحيحًا ≥ 1، لكن وُجد ${p.got}` }),
+    bad_drawing_type: (p) => ({
+        en: `erase_all() takes "line", "box", "label", "vline", "hline" or "circle", not "${p.got}"`,
+        ar: `erase_all() تأخذ "line" أو "box" أو "label" أو "vline" أو "hline" أو "circle"، وليس "${p.got}"`,
+    }),
+    not_in_loop: (p) => ({ en: `"${p.what}" can only be used inside a repeat or while loop`, ar: `"${p.what}" يُستخدم داخل حلقة repeat أو while فقط` }),
+    return_outside: () => ({
+        en: '"return" can only be used inside a function of several lines (fn name(x) on its own line, closed by "end")',
+        ar: '"return" يُستخدم داخل دالة من عدة أسطر فقط (fn الاسم(x) في سطر وحده، وتُغلق بـ "end")',
+    }),
+    bad_choice: (p) => ({
+        en: `"${p.got}" is not one of the choices of "${p.name}": ${p.choices}`,
+        ar: `"${p.got}" ليس من اختيارات "${p.name}": ${p.choices}`,
+    }),
     loop_limit: () => ({ en: "a loop ran more than 5,000 times on one bar", ar: "تكرار عمل أكثر من 5,000 مرة على شمعة واحدة" }),
     op_limit: () => ({ en: "the script did too much work (operation limit reached)", ar: "أجرى السكربت حسابات كثيرة جدًا (بلغ حد العمليات)" }),
     time_limit: () => ({ en: "the script took too long to run", ar: "استغرق تشغيل السكربت وقتًا طويلًا جدًا" }),

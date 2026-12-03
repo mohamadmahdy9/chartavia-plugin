@@ -19,7 +19,7 @@ Values in quotes below are examples.
 | `arity` | "clse" takes 2 argument(s), got 3 | "clse" تأخذ 2 مُعطى، وتم تمرير 3 |
 | `redefined` | "clse" is already defined | "clse" معرّف بالفعل |
 | `reserved` | "clse" is a built-in name and cannot be redefined | "clse" اسم محجوز ولا يمكن إعادة تعريفه |
-| `not_keep` | "clse" can be changed with := only if it was declared with keep | لا يمكن تغيير "clse" بـ := إلا إذا عُرّف بـ keep |
+| `not_keep` | "clse" cannot be changed with :=; only names made with let or keep can | لا يمكن تغيير "clse" بـ :=؛ يتغيّر بها فقط ما عُرّف بـ let أو keep |
 | `top_only` | "a value" must be at the top level, not inside a block | "a value" يُكتب في المستوى الأعلى وليس داخل كتلة |
 | `expert_only` | "a value" can be used only in an expert | "a value" يُستخدم في الخبير (expert) فقط |
 | `not_in_fn` | "a value" cannot be used inside a function | "a value" لا يُستخدم داخل دالة |
@@ -35,6 +35,10 @@ Values in quotes below are examples.
 | `fn_order` | function "clse" must be defined before it is used | الدالة "clse" يجب تعريفها قبل استخدامها |
 | `type_num` | "+" needs numbers, got 3 | "+" تحتاج إلى أرقام، لكن وُجد 3 |
 | `bad_length` | length for "clse" must be a whole number ≥ 1, got 3 | الطول في "clse" يجب أن يكون عددًا صحيحًا ≥ 1، لكن وُجد 3 |
+| `bad_drawing_type` | erase_all() takes "line", "box", "label", "vline", "hline" or "circle", not "3" | erase_all() تأخذ "line" أو "box" أو "label" أو "vline" أو "hline" أو "circle"، وليس "3" |
+| `not_in_loop` | "a value" can only be used inside a repeat or while loop | "a value" يُستخدم داخل حلقة repeat أو while فقط |
+| `return_outside` | "return" can only be used inside a function of several lines (fn name(x) on its own line, closed by "end") | "return" يُستخدم داخل دالة من عدة أسطر فقط (fn الاسم(x) في سطر وحده، وتُغلق بـ "end") |
+| `bad_choice` | "3" is not one of the choices of "clse": undefined | "3" ليس من اختيارات "clse": undefined |
 | `loop_limit` | a loop ran more than 5,000 times on one bar | تكرار عمل أكثر من 5,000 مرة على شمعة واحدة |
 | `op_limit` | the script did too much work (operation limit reached) | أجرى السكربت حسابات كثيرة جدًا (بلغ حد العمليات) |
 | `time_limit` | the script took too long to run | استغرق تشغيل السكربت وقتًا طويلًا جدًا |

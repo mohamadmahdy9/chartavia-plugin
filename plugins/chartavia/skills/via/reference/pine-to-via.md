@@ -15,7 +15,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `input.float(2.0, "Mult")` | `input mult = 2 "Mult"` |
 | `input.bool(true, "Show")` | `input show = yes "Show"` |
 | `input.color(color.blue, "Colour")` | `input lineColor = #7480ff "Colour"` |
-| `input.string("EMA", "Type", options=["SMA","EMA"])` | `input kind = 1 "Type" options "SMA\|EMA"` (the value is the position: 0, 1...) |
+| `input.string("EMA", "Type", options=["SMA","EMA"])` | `input kind = "EMA" "Type" options "SMA\|EMA"` then `if kind == "EMA" then ...` (Via 0.5: compare with the choice's text; the value itself is its position 0, 1..., so `kind == 1` works too) |
 | `input.time(timestamp("2024-01-01"), "Start")` | `input start = time "2024-01-01" "Start"` (0 when empty) |
 | `input.time(..., "T1", confirm=true)` + `input.price(..., "P1", confirm=true)` (picked on the chart) | `input t1 = point "T1"`: picked with the mouse and draggable; gives `t1` (time), `t1_price` and `t1_bar` (bar number) |
 | `input.source(close, "Source")` | `input src = 3 "Source" options "Open\|High\|Low\|Close"` then pick with `?:` |
@@ -27,7 +27,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 |---|---|
 | `x = ta.sma(close, 20)` | `let x = avg(close, 20)` |
 | `var float count = 0` | `keep count = 0` |
-| `count := count + 1` | `count := count + 1` (only on `keep`) |
+| `count := count + 1` | `count := count + 1` (on `keep` and, since Via 0.5, on `let`; a `let` starts again on every bar) |
 | `close[1]`, `x[3]` | `prev(close)`, `prev(x, 3)` |
 | `na`, `nz(x, 0)` | `none`, `either(x, 0)` |
 | `na(x)` | `not (x == x)` |
@@ -36,10 +36,14 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `math.pow(a, b)` | `a ^ b` or `pow(a, b)` |
 | `cond ? a : b` | same |
 | `f(x) => x * 2` | `fn f(x) = x * 2` (one expression, defined before use) |
+| a function of several lines: `f(x) =>` + indented lines, last line is the result | `fn f(x)` on its own line, the lines, `return result`, then `end` (Via 0.5). It may use `let`, `:=`, `if`, loops, lists and chart objects |
 | `if c` ... (indent) / `else if` / `else` | `if c then` ... `elif c2 then` ... `else` ... `end` |
 | `for i = 0 to 9` | `repeat i from 0 to 9` ... `end` |
 | `switch` | nested `?:` or `if / elif` |
-| `while` | not available; use `repeat` with a fixed range |
+| `while x >= 1` ... | `while x >= 1` ... `end` (Via 0.5; at most 5,000 turns on one bar) |
+| `break` / `continue` | `break` / `continue` (Via 0.5, inside `repeat` or `while`) |
+| `for i = 0 to n by 2` | `repeat k from 0 to n / 2` and use `k * 2` |
+| `for x in arr` | `repeat k from 0 to len(arr) - 1` then `let x = get(arr, k)` |
 | `float`, `int`, `bool`, `string` types | no type names; values just have a kind |
 
 ## Built-in data
@@ -96,8 +100,16 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `line.new(x1, y1, x2, y2)` with `bar_index` | `new_line(bar1, price1, bar2, price2, color, width, style, extend)` |
 | `box.new(left, top, right, bottom)` | `new_box(bar1, top, bar2, bottom, color, fill, text)` |
 | `label.new(bar_index, high, "T")` | `new_label(bar, high, "T", color, "above", textColor)` |
+| `label.new(..., style=label.style_none, size=size.small)` (text only) | `new_label(bar, high, "T", none, "right", textColor, "small")` (`none` colour = no box; sizes `"tiny"`..`"huge"`) |
+| `label.style_label_left` / `_right` / `_up` / `_down` | where `"right"` / `"left"` / `"below"` / `"above"` (the side of the point the text sits on) |
+| `color.new(c, 70)` on a line or label | `fade(c, 0.3)` or a colour with alpha such as `#7480ff4d` |
+| `line.set_width` / `line.set_style` / `line.set_extend` / `label.set_size` | `restyle(id, width, style, extend, text_size)` (Via 0.5; `none` keeps a part) |
 | `line.set_xy2` / `box.set_right` | `move(id, ...)` / `stretch(id, bar)` |
 | `label.set_text` / `*.set_color` / `*.delete` | `retext` / `recolor` / `erase` |
+| `var line[] ls = array.new_line()` + `array.push(ls, line.new(...))` | `keep ls = list()` + `push(ls, new_line(...))` (ids are numbers in a list) |
+| `for l in ls` + `line.delete(l)` + `array.clear(ls)` (rebuild on the last bar) | `erase(ls)` (Via 0.5: erases every object in the list and empties it) |
+| delete everything the script drew: loop over `line.all` / `label.all` | `erase_all()` or `erase_all("label")` (Via 0.5) |
+| `max_lines_count=500`, `max_labels_count=500` | not needed: 500 of each type, the oldest goes first |
 | `line.get_price`-style reads | `x1_of y1_of x2_of y2_of` |
 | `table.new(position.top_right, ...)` + `table.cell(t, column, row, text, text_size=size.large)` | `panel("top_right", "large")` + `cell(row, column, text, color, background)` (**row first**) |
 | a second `table.new(position.bottom_right, ...)` | `let trades = new_panel("bottom_right")` + `cell_in(trades, row, column, text, color, background)` |
@@ -142,5 +154,51 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 ## Not available in Via (yet)
 
 Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
-user-defined types and methods, libraries/imports, `while` loops, and changing a past bar's plot.
+user-defined types and methods, libraries/imports, recursion (a function calling itself), and changing a past bar's plot.
 Write around them or keep the idea simpler.
+
+## Example: a Pine indicator with `while`, functions, drawing arrays and text options (Via 0.5)
+
+Pine (shortened):
+
+```
+shape = input.string("Square", "Shape", options=["Square", "Hexagon"])
+var line[] ls = array.new_line()
+f_space(v) =>
+    x = v
+    while x >= 1
+        x := x / 4
+    x
+if barstate.islast
+    for l in ls
+        line.delete(l)
+    array.clear(ls)
+    a = 0.0
+    while a <= 360
+        ls.push(line.new(bar_index - 30, p(a), bar_index + 10, p(a), style=line.style_dotted))
+        a += shape == "Square" ? 90 : 60
+```
+
+Via:
+
+```
+indicator "Angles" overlay
+input shape = "Square" "Shape" options "Square|Hexagon"
+keep ls = list()
+fn space(v)
+  let x = v
+  while x >= 1
+    x := x / 4
+  end
+  return x
+end
+if last then
+  erase(ls)
+  let a = 0
+  while a <= 360
+    let p = (sqrt(close) + a / 180) ^ 2
+    push(ls, new_line(bar - 30, p, bar + 10, p, gray, 1, "dotted"))
+    a := a + (shape == "Square" ? 90 : 60)
+  end
+end
+```

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.parseDate = parseDate;
 exports.parse = parse;
+exports.choiceIndex = choiceIndex;
 const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
 const other_1 = require("./other");
@@ -29,9 +30,16 @@ const STYLE_AR = { "خط": "line", "أعمدة": "columns", "اعمدة": "colum
 function parse(src) {
     return new Parser((0, lexer_1.lex)(src)).program();
 }
+/** The position of `text` among an options input's choices (any case; a choice "Square · مربع" also matches either part), -1 when none. */
+function choiceIndex(options, text) {
+    const t = text.trim().toLowerCase();
+    return options.findIndex((o) => o.toLowerCase() === t || o.split(" · ").some((p) => p.trim().toLowerCase() === t));
+}
 class Parser {
     t;
     i = 0;
+    /** Options inputs seen so far, so `shape == "Square"` can be read as `shape == 0` (Via 0.5). */
+    choices = new Map();
     callId = 0;
     drawIdx = 0;
     constructor(t) {
@@ -120,7 +128,7 @@ class Parser {
     }
     stmt() {
         const s = this.stmtInner();
-        if (s.k !== "if" && s.k !== "repeat")
+        if (s.k !== "if" && s.k !== "repeat" && s.k !== "while" && !(s.k === "fn" && s.block))
             this.endLine();
         return s;
     }
@@ -143,6 +151,7 @@ class Parser {
                     // `symbol` (Arabic رمز) followed by a ticker in quotes makes a symbol input: the member types another symbol
                     // for other() to read ("US30", "EURUSD", "BTCUSDT").
                     let isSymbol = false;
+                    let textDef;
                     if (this.cur.type === "name" && SYMBOL_WORDS.includes(this.cur.value) && this.peek().type === "str") {
                         this.next();
                         isSymbol = true;
@@ -166,6 +175,11 @@ class Parser {
                         const nx = this.cur;
                         if (isPoint)
                             point = { price: nx.type === "num" || this.isOp("-", nx) ? this.signedNum() : 0 };
+                    }
+                    else if (this.cur.type === "str") {
+                        // Via 0.5: a text default picks a choice by its text: input shape = "Square" "Shape" options "Square|Hexagon"
+                        textDef = this.next();
+                        def = 0;
                     }
                     else
                         def = this.cur.type === "color" ? this.next().value : this.literal();
@@ -206,6 +220,17 @@ class Parser {
                         }
                         break;
                     }
+                    if (s.options) {
+                        this.choices.set(name, s.options);
+                        if (textDef) {
+                            const k = choiceIndex(s.options, textDef.value);
+                            if (k < 0)
+                                (0, errors_1.fail)("bad_choice", textDef, { got: textDef.value, name, choices: s.options.join(" | ") });
+                            s.def = k;
+                        }
+                    }
+                    else if (textDef)
+                        (0, errors_1.fail)("bad_input", textDef);
                     return s;
                 }
                 case "option": {
@@ -255,6 +280,14 @@ class Parser {
                         }
                     }
                     this.op(")");
+                    // Via 0.5: no "=" and a new line start a function of several lines, closed by "end"; "return" gives its value.
+                    if (this.cur.type === "nl") {
+                        this.endLine();
+                        const block = this.block(["end"]);
+                        this.kw("end");
+                        this.endLine();
+                        return { k: "fn", name, params, body: { k: "none", ...pos }, block, ...pos };
+                    }
                     this.op("=");
                     return { k: "fn", name, params, body: this.expr(), ...pos };
                 }
@@ -349,6 +382,27 @@ class Parser {
                     this.next();
                     return { k: tok.value, e: this.expr(), ...pos };
                 case "if": return this.ifStmt(pos);
+                case "while": {
+                    this.next();
+                    const c = this.expr();
+                    if (this.isKw("then"))
+                        this.next(); // "while x > 1 then" reads naturally too
+                    this.endLine();
+                    const body = this.block(["end"]);
+                    this.kw("end");
+                    this.endLine();
+                    return { k: "while", c, body, ...pos };
+                }
+                case "break":
+                case "continue":
+                    this.next();
+                    return { k: tok.value, ...pos };
+                case "return": {
+                    this.next();
+                    if (this.cur.type === "nl" || this.cur.type === "eof" || this.isKw("end") || this.isKw("else") || this.isKw("elif"))
+                        return { k: "return", ...pos };
+                    return { k: "return", e: this.expr(), ...pos };
+                }
                 case "repeat": {
                     this.next();
                     const v = this.expect("name", undefined, "a counter name").value;
@@ -379,7 +433,7 @@ class Parser {
         if (this.cur.type !== "nl") {
             // single-line form
             const s = this.stmtInner();
-            if (s.k === "if" || s.k === "repeat")
+            if (s.k === "if" || s.k === "repeat" || s.k === "while")
                 return { k: "if", branches: [{ c, body: [s] }], ...pos };
             this.endLine();
             return { k: "if", branches: [{ c, body: [s] }], ...pos };
@@ -438,12 +492,27 @@ class Parser {
         }
         return this.cmp();
     }
+    choice(e, other) {
+        if (e.k !== "str" || other.k !== "name")
+            return e;
+        const opts = this.choices.get(other.name);
+        if (!opts)
+            return e;
+        const k = choiceIndex(opts, e.v);
+        if (k < 0)
+            (0, errors_1.fail)("bad_choice", e, { got: e.v, name: other.name, choices: opts.join(" | ") });
+        return { k: "num", v: k, line: e.line, col: e.col };
+    }
     cmp() {
-        const a = this.add();
+        let a = this.add();
         const t = this.cur;
         if (t.type === "op" && ["==", "!=", "<", "<=", ">", ">="].includes(t.value)) {
             this.next();
-            return { k: "bin", op: t.value, a, b: this.add(), line: t.line, col: t.col };
+            let b = this.add();
+            // Via 0.5: an options input compared with a choice's text is compared with that choice's position.
+            if (t.value === "==" || t.value === "!=")
+                [a, b] = [this.choice(a, b), this.choice(b, a)];
+            return { k: "bin", op: t.value, a, b, line: t.line, col: t.col };
         }
         return a;
     }

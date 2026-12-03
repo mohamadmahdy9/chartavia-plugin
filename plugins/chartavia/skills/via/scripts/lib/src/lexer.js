@@ -21,6 +21,11 @@ exports.KEYWORDS = {
     else: "else", "وإلا": "else", "والا": "else",
     end: "end", "نهاية": "end",
     repeat: "repeat", "كرر": "repeat",
+    // Via 0.5: conditional loops, leaving or skipping a loop turn, and functions of several lines
+    while: "while", "طالما": "while",
+    break: "break", "اقطع": "break",
+    continue: "continue", "تخط": "continue",
+    return: "return", "أرجع": "return", "ارجع": "return",
     from: "from", "من": "from",
     to: "to", "إلى": "to", "الى": "to",
     draw: "draw", "ارسم": "draw",

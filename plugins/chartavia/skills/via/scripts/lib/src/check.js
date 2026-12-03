@@ -31,6 +31,8 @@ function check(p) {
     const reservedVar = (n) => reserved.has(n) && !v02.has(n);
     const globals = new Set();
     const keeps = new Set();
+    /** Top-level let names: Via 0.5 lets `:=` change them too (they still start again on every bar). */
+    const letNames = new Set();
     const userFns = new Map();
     let draws = 0, levels = 0;
     // other(): the symbol must be known before the run (the chart fetches its candles first), so it is written in
@@ -122,6 +124,9 @@ function check(p) {
             }
         }
     };
+    // Via 0.5: how many loops the statement sits in (break/continue need one), and whether it is in a function of several
+    // lines (return needs one; its `let`s are its own).
+    let loops = 0, inBlockFn = false;
     const block = (list, top, locals) => {
         for (const s of list)
             stmt(s, top, locals);
@@ -134,6 +139,10 @@ function check(p) {
         // A drawing tool draws only chart objects, from the points the member clicks.
         if (p.kind === "tool" && (s.k === "draw" || s.k === "level" || s.k === "mark" || s.k === "paint" || s.k === "alert")) {
             err("not_in_tool", s, { what: s.k });
+            return;
+        }
+        if (inBlockFn && (s.k === "keep" || s.k === "mark" || s.k === "paint" || s.k === "alert" || s.k === "order" || s.k === "exit" || s.k === "stop" || s.k === "target")) {
+            err("not_in_fn", s, { what: s.k === "order" ? s.side : s.k });
             return;
         }
         switch (s.k) {
@@ -159,10 +168,21 @@ function check(p) {
             case "let":
                 expr(s.e, locals, false, s.names.length > 1 ? s.names.length : 0);
                 for (const n of s.names) {
+                    if (inBlockFn) {
+                        // a function's own name: gone when the function returns
+                        if (reservedVar(n) || Object.hasOwn(lexer_1.KEYWORDS, n))
+                            err("reserved", s, { name: n });
+                        else if (locals.has(n) || globals.has(n) || userFns.has(n))
+                            err("redefined", s, { name: n });
+                        locals.add(n);
+                        continue;
+                    }
                     if (locals.size && locals.has(n))
                         err("redefined", s, { name: n });
-                    else if (!globals.has(n))
+                    else if (!globals.has(n)) {
                         define(n, s, globals);
+                        letNames.add(n);
+                    }
                     else
                         err("redefined", s, { name: n });
                 }
@@ -173,7 +193,7 @@ function check(p) {
                 keeps.add(s.name);
                 return;
             case "set":
-                if (!keeps.has(s.name) && !locals.has(s.name)) {
+                if (!keeps.has(s.name) && !locals.has(s.name) && !letNames.has(s.name)) {
                     if (globals.has(s.name))
                         err("not_keep", s, { name: s.name });
                     else
@@ -186,7 +206,14 @@ function check(p) {
                 const params = new Set();
                 for (const pn of s.params)
                     define(pn, s, params);
-                expr(s.body, params, true);
+                if (s.block) {
+                    // Via 0.5: a function of several lines may use if, loops, its own let names and chart objects; return gives its value.
+                    inBlockFn = true;
+                    block(s.block, false, params);
+                    inBlockFn = false;
+                }
+                else
+                    expr(s.body, params, true);
                 if (reserved.has(s.name))
                     err("reserved", s, { name: s.name });
                 else if (globals.has(s.name) || userFns.has(s.name))
@@ -233,9 +260,28 @@ function check(p) {
                 if (globals.has(s.v) || reservedVar(s.v))
                     err("redefined", s, { name: s.v });
                 inner.add(s.v);
+                loops++;
                 block(s.body, false, inner);
+                loops--;
                 return;
             }
+            case "while":
+                expr(s.c, locals, false);
+                loops++;
+                block(s.body, false, inBlockFn ? locals : new Set(locals));
+                loops--;
+                return;
+            case "break":
+            case "continue":
+                if (!loops)
+                    err("not_in_loop", s, { what: s.k });
+                return;
+            case "return":
+                if (!inBlockFn)
+                    err("return_outside", s);
+                if (s.e)
+                    expr(s.e, locals, false);
+                return;
             case "order":
                 expertOnly(s.side);
                 if (s.size)

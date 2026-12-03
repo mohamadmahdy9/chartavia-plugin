@@ -11,7 +11,7 @@ the line and column of the problem, in English and Arabic.
 | `plot(x)` / `study("T")` | `draw x` / `indicator "T"` | Via has its own keywords. |
 | `ta.sma(close, 20)` | `avg(close, 20)` | No namespaces. See the function list. |
 | `var x = 0` | `keep x = 0` | `keep` is the value that lasts across bars. |
-| `x = x + 1` (on a `let`) | `keep x = 0` then `x := x + 1` | `let` cannot be changed; `:=` works only on `keep`. |
+| `x = x + 1` | `x := x + 1` | `:=` changes a `let` (on this bar, Via 0.5) or a `keep` (lasts across bars). `=` only defines. |
 | `if (a > b) { ... }` | `if a > b then` ... `end` | No braces; blocks end with `end`. |
 | `a > b && c` | `a > b and c` | Logic words are `and`, `or`, `not`. |
 | `x = 1; y = 2` | two lines | No semicolons, one statement per line. |
@@ -19,6 +19,9 @@ the line and column of the problem, in English and Arabic.
 | `true` / `false` | `yes` / `no` (both work) | |
 | `na`, `nz(x, 0)` | `none`, `either(x, 0)` | |
 | `for i = 0 to 9` | `repeat i from 0 to 9` ... `end` | |
+| `while x > 1` + indented lines | `while x > 1` ... `end` | Via 0.5; at most 5,000 turns per bar. |
+| `f(x) =>` + indented lines | `fn f(x)` ... `return value` ... `end` | Via 0.5; `fn f(x) = expr` for one expression. |
+| `input.string("A", options=[...])` then `kind == "A"` | `input kind = "A" "Kind" options "A\|B"` then `kind == "A"` | Via 0.5; the text must be one of the choices. |
 
 ## Missing values (`none`)
 
