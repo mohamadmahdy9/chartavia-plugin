@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.4.0)
+# Via for AI assistants: complete kit (Via 0.5.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -19,15 +19,18 @@ How to work:
 
 Rules that are easy to get wrong:
 - Read history with `prev(x, k)`, never `x[k]`. Missing values are `none`; any math with `none` gives `none` and any comparison with `none` is `no`, so `x == none` is never true. Use `either(x, fallback)`, or start a `keep` at 0 and test `== 0`.
-- `let` defines a series recomputed every bar and cannot be reassigned. `keep name = value` keeps a value across bars (set only on the first bar); change it with `name := value`.
+- `let` defines a series recomputed every bar; `name := value` may change it later on the same bar (Via 0.5), and it starts again on the next bar. `keep name = value` keeps a value across bars (set only on the first bar); change it with `name := value`.
 - `draw` and `level` only at the top level, never inside `if` or `repeat`. To draw on some bars only: `draw cond ? value : none`. The colour may be an expression.
 - Put every stateful call (`prev`, `ema`, `rsi`, `atr`, `highest`, `crossup`, `macd`, `htf`...) in a top-level `let` and use the name inside `if` blocks. Inside an `if` they only see the bars where the `if` ran.
 - Functions that return several values must be unpacked with the exact count: `let (line, signal, hist) = macd(close, 12, 26, 9)`, `let (upper, middle, lower) = bands(close, 20, 2)`, `let (k, d) = stoch(14, 3, 3)`, `let (adxValue, plusDi, minusDi) = adx(14)`.
 - `fn name(a, b) = expression` is one expression, defined before use: no drawing, trading, `keep` changes, lists or chart objects inside. Call it from top-level `let`s.
+- Via 0.5: for longer logic write `fn name(a, b)` alone on its line, then the lines, `return value`, and `end`. Inside: its own `let`s, `:=`, `if`, `repeat`, `while`, lists and chart objects (`new_line`, `push`, `erase`); not `draw`, `level`, `mark`, `paint`, `alert`, `keep` or orders, and no recursion.
+- Via 0.5 loops: `while cond` ... `end` (at most 5,000 turns per bar; change what the condition reads in every turn), and `break` / `continue` inside `repeat` or `while`. Never say Via has no `while`.
+- Redrawing on the last bar (Pine's `line[]` arrays): `keep ls = list()`, then `if last then` `erase(ls)` (erases every object in the list and empties it) and `push(ls, new_line(...))`. `erase_all()` / `erase_all("label")` erase everything the script drew. `restyle(id, width, style, extend, text_size)` changes a line or label later.
 - Do not name variables after built-ins or keywords: `close`, `high`, `bar`, `time`, `avg`, `blue`, `name`, `color`, `width`, `as`, `level`, `mark`, `stop`, `target`, `from`, `to`, `input`, `option`, `info`, `end`...
 - `repeat i from a to b` counts down when a > b, so `repeat k from 0 to len(xs) - 1` runs twice on an empty list. Guard it with `if len(xs) > 0 then`. Walk backwards when removing items.
-- `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 500).
-- Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = 0 "Type" options "A|B|C"` (value = position from 0), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
+- `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 500). Text-only labels: colour `none`; size as the 7th argument `"tiny"`..`"huge"`.
+- Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = "B" "Type" options "A|B|C"` (value = position from 0; since Via 0.5 compare with the text: `if kind == "B" then`, and a misspelt choice is an error), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Avoid `:=` in tools (the tool then reruns on every bar). Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
@@ -39,7 +42,7 @@ When a request matches an example in the file, start from that example. Never in
 
 ## Part 2. Language reference
 
-### Via language reference (v0.4)
+### Via language reference (v0.5)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -124,12 +127,17 @@ Use `either(x, fallback)` to replace it.
 - `let name = expr` defines a series, recomputed every bar.
 - `keep name = expr` defines a value that **persists across bars**. `expr` is evaluated
   only on the first bar. Change it later with `name := expr`.
+- Since Via 0.5 `name := expr` also changes a `let` (handy in loops); a `let` still starts again on every bar.
 - `input name = <number|bool|#colour|symbol "TICKER"> ["label"] [min..max] [group "Section"] [options "A|B|C"]` declares a
   setting the user can edit in the indicator dialog. Inputs are constants.
   `group` (Arabic `قسم`) puts the input in a section of the settings dialog; inputs with the same
   group name are shown together. `options` (Arabic `اختيارات`) turns a number input into a list:
   the value is the chosen item's position, from 0 (`min..max` is filled in for you).
   Example: `input source = 0 "Color source" options "Structure|EMA 8/21|Momentum" group "Candles"`.
+  Since Via 0.5 a choice can also be named by its text: the default may be the text
+  (`input shape = "Hexagon" "Shape" options "Square|Hexagon|Circle"`), and comparing the input with a text
+  (`if shape == "Square" then`) compares with that choice's position. A text that is not one of the choices is an
+  error, so typos are caught. For a two-language choice such as `"Square · مربع"` either part matches.
   A colour default (`#rrggbb` or `#rrggbbaa`) makes a colour input: the settings show a colour picker and the
   input can be used anywhere a colour goes. Example: `input upColor = #f3efe7 "Rising colour" group "Colors"`.
   `symbol "TICKER"` (Arabic `رمز`, Via 0.4) makes a symbol input: the settings show a text box where the user types
@@ -155,8 +163,23 @@ Use `either(x, fallback)` to replace it.
   To pick a candle by its number instead, use a number input and compare it with `bar`
   (`input from = 300 "From bar"` then `if bar >= from then ...`). The chart can show each candle's number in the
   legend (chart settings → "Bar number in the legend"), and drawing coordinates use the same number.
-- `fn name(a, b) = expr` defines a function. Functions are pure: they cannot draw,
+- `fn name(a, b) = expr` defines a function of one expression. It is pure: it cannot draw,
   trade or change `keep` values.
+- Via 0.5: `fn name(a, b)` alone on its line starts a **function of several lines**, closed by `end`. Inside it you can
+  use `let` (its own names, gone when it returns), `:=`, `if`, `repeat`, `while`, lists and chart objects
+  (`new_line`, `push`, `erase`, ...). `return expr` gives the result and leaves the function; without `return`
+  the result is `none`. It cannot use `draw`, `level`, `mark`, `paint`, `alert`, `keep` or trading statements, and
+  it cannot call itself.
+
+```via
+fn reduce(v)
+  let x = v
+  while x >= 1
+    x := x / 4
+  end
+  return x
+end
+```
 
 Names are letters (any script, so Arabic works), digits and `_`, not starting with a digit.
 Names are case-sensitive. A name cannot be defined twice.
@@ -208,9 +231,17 @@ end
 repeat i from 1 to 10       # inclusive; at most 5,000 iterations per bar
   ...
 end
+
+while <cond>                # Via 0.5: runs while the condition is yes; at most 5,000 turns per bar
+  ...
+end
 ```
 
-Single-line form: `if cond then <statement>`.
+Inside `repeat` or `while`, `break` leaves the loop and `continue` goes to the next turn (Via 0.5). A `while`
+whose condition never turns `no` stops the script with a "loop ran more than 5,000 times" error, so change
+something the condition reads in every turn.
+
+Single-line form: `if cond then <statement>`, e.g. `if k > 9 then break`.
 
 #### 7. Functions
 
@@ -358,6 +389,9 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `else`      | `وإلا`    |
 | `end`       | `نهاية`   |
 | `repeat`    | `كرر`     |
+| `while`     | `طالما`   |
+| `break` / `continue` | `اقطع` / `تخط` |
+| `return`    | `أرجع`    |
 | `from` / `to` | `من` / `إلى` |
 | `draw`      | `ارسم`    |
 | `level`     | `مستوى`   |
@@ -411,10 +445,26 @@ if len(highs) > 10 then pop_front(highs)
 ##### Chart objects
 `new_line`, `new_box` and `new_label` draw an object and return its id. Points are a bar number
 (the `bar` series, so `bar - 5` is five bars back and `bar + 10` is in the future) and a price.
-`new_label(bar, price, text, color?, where?, text_color?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone.
-Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`
+`new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
+Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
 to 500 lines, 500 boxes and 500 labels; when it makes more, the oldest one is removed.
+Colours with an alpha part (`#7480ff4d`) or `fade(color, opacity)` make lines and labels see-through.
+
+Via 0.5: `restyle(id, width?, style?, extend?, text_size?)` changes a line's width, style or extend or a label's size
+after it was drawn (`none` keeps a part). To redraw a set of objects (for example on the last bar), push their ids into
+a kept list and erase them all with `erase(list)`, which also empties the list; `erase_all()` erases everything the
+script drew so far, `erase_all("label")` only one type.
+
+```via
+keep ls = list()
+if last then
+  erase(ls)
+  repeat k from 0 to 4
+    push(ls, new_line(bar - 20, close + k * atr(14), bar + 10, close + k * atr(14), gray, 1, "dotted"))
+  end
+end
+```
 
 ```via
 keep zone = none
@@ -426,7 +476,7 @@ if exists(zone) then stretch(zone, bar)
 ```
 
 A statement that only calls a function (`push(xs, 1)`, `erase(id)`) is allowed anywhere. These
-functions change things, so they cannot be used inside `fn`.
+functions change things, so they cannot be used inside a one-expression `fn`; a function of several lines (Via 0.5) may use them.
 
 Tip: functions that read past bars (`prev`, `ema`, `highest`, …) remember only the bars on which
 they ran. Inside an `if`, read a `let` defined at the top level (`let bodyLow = prev(min(open, close), 5)`)
@@ -671,12 +721,14 @@ end
 |---|---|---|
 | `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)` | Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 500 lines; the oldest goes first. <br>يرسم خطًا بين نقطتين ويُرجع رقمه. الشكل: solid أو dashed أو dotted، والامتداد: none أو right أو left أو both. يمكن أن تقع النقطتان بعد آخر شمعة (bar + 10)، ورقم الشمعة نفسه مرتين يعطي خطًا رأسيًا بين سعرين. 500 خط على الأكثر، ويُزال الأقدم. | `new_line(bar - 10, low, bar, high, blue, 2, "dashed")` |
 | `new_box(bar1, top, bar2, bottom, color?, fill?, text?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15))` |
-| `new_label(bar, price, text, color?, where?, text_color?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color shows the text alone. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا يظهر النص وحده. | `new_label(bar, high, "HH", gold, "above")` |
+| `new_label(bar, price, text, color?, where?, text_color?, size?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا (none) يظهر النص وحده. الحجم (ڤيا 0.5): tiny أو small أو normal أو large أو huge أو من 0 إلى 4. | `new_label(bar, high, "HH", none, "above", gold, "large")` |
 | `move(id, bar1, price1, bar2?, price2?)` | Move an object's points. <br>يحرّك نقاط الرسمة. |  |
 | `stretch(id, bar2)` | Move only the right end, e.g. keep a box running to the current bar. <br>يحرّك الطرف الأيمن فقط، كأنك تمدّ صندوقًا حتى الشمعة الحالية. | `stretch(zone, bar)` |
 | `retext(id, text)` | Change a label's or box's text. <br>يغيّر نص اللافتة أو الصندوق. |  |
 | `recolor(id, color, fill?)` | Change an object's colors. <br>يغيّر ألوان الرسمة. |  |
-| `erase(id)` | Delete an object. <br>يحذف الرسمة. |  |
+| `restyle(id, width?, style?, extend?, text_size?)` | Change a line's width (1-4), style or extend, or a label's text size, after it was drawn (Via 0.5). none leaves that part as it was. <br>يغيّر سُمك الخط (1-4) أو شكله أو امتداده، أو حجم نص اللافتة بعد رسمها (ڤيا 0.5). none تترك الجزء كما هو. | `restyle(id, 2, "dashed", "right")` |
+| `erase(id or list)` | Delete an object. Given a list of ids (Via 0.5), deletes every object in it and empties the list: the way to redraw a set of lines on the last bar. <br>يحذف الرسمة. وإذا أُعطي قائمة أرقام (ڤيا 0.5) يحذف كل رسماتها ويفرغ القائمة: هكذا تُعاد رسم مجموعة خطوط على آخر شمعة. | `erase(ids)` |
+| `erase_all(type?)` | Delete every object the script drew so far, or only one type: "line", "box", "label", "vline", "hline", "circle" (Via 0.5). <br>يحذف كل ما رسمه السكربت حتى الآن، أو نوعًا واحدًا فقط: line أو box أو label أو vline أو hline أو circle (ڤيا 0.5). | `if last then erase_all("label")` |
 | `exists(id)` | yes while the object is on the chart. <br>نعم ما دامت الرسمة موجودة. |  |
 | `x1_of(id)` | Bar of an object's first point. <br>شمعة أول نقطة في الرسمة. |  |
 | `y1_of(id)` | Price of an object's first point. <br>سعر أول نقطة في الرسمة. |  |
@@ -776,6 +828,8 @@ end
 - `لافتة_جديدة` = `new_label`
 - `حرّك` = `move`
 - `امسح` = `erase`
+- `امسح_الكل` = `erase_all`
+- `نسق` = `restyle`
 - `خلية` = `cell`
 - `لوحة` = `panel`
 - `لوحة_جديدة` = `new_panel`
@@ -822,6 +876,10 @@ end
 | `else` | `else` `وإلا` `والا` |
 | `end` | `end` `نهاية` |
 | `repeat` | `repeat` `كرر` |
+| `while` | `while` `طالما` |
+| `break` | `break` `اقطع` |
+| `continue` | `continue` `تخط` |
+| `return` | `return` `أرجع` `ارجع` |
 | `from` | `from` `من` |
 | `to` | `to` `إلى` `الى` |
 | `draw` | `draw` `ارسم` |
@@ -863,7 +921,7 @@ the line and column of the problem, in English and Arabic.
 | `plot(x)` / `study("T")` | `draw x` / `indicator "T"` | Via has its own keywords. |
 | `ta.sma(close, 20)` | `avg(close, 20)` | No namespaces. See the function list. |
 | `var x = 0` | `keep x = 0` | `keep` is the value that lasts across bars. |
-| `x = x + 1` (on a `let`) | `keep x = 0` then `x := x + 1` | `let` cannot be changed; `:=` works only on `keep`. |
+| `x = x + 1` | `x := x + 1` | `:=` changes a `let` (on this bar, Via 0.5) or a `keep` (lasts across bars). `=` only defines. |
 | `if (a > b) { ... }` | `if a > b then` ... `end` | No braces; blocks end with `end`. |
 | `a > b && c` | `a > b and c` | Logic words are `and`, `or`, `not`. |
 | `x = 1; y = 2` | two lines | No semicolons, one statement per line. |
@@ -871,6 +929,9 @@ the line and column of the problem, in English and Arabic.
 | `true` / `false` | `yes` / `no` (both work) | |
 | `na`, `nz(x, 0)` | `none`, `either(x, 0)` | |
 | `for i = 0 to 9` | `repeat i from 0 to 9` ... `end` | |
+| `while x > 1` + indented lines | `while x > 1` ... `end` | Via 0.5; at most 5,000 turns per bar. |
+| `f(x) =>` + indented lines | `fn f(x)` ... `return value` ... `end` | Via 0.5; `fn f(x) = expr` for one expression. |
+| `input.string("A", options=[...])` then `kind == "A"` | `input kind = "A" "Kind" options "A\|B"` then `kind == "A"` | Via 0.5; the text must be one of the choices. |
 
 #### Missing values (`none`)
 
@@ -996,7 +1057,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `input.float(2.0, "Mult")` | `input mult = 2 "Mult"` |
 | `input.bool(true, "Show")` | `input show = yes "Show"` |
 | `input.color(color.blue, "Colour")` | `input lineColor = #7480ff "Colour"` |
-| `input.string("EMA", "Type", options=["SMA","EMA"])` | `input kind = 1 "Type" options "SMA\|EMA"` (the value is the position: 0, 1...) |
+| `input.string("EMA", "Type", options=["SMA","EMA"])` | `input kind = "EMA" "Type" options "SMA\|EMA"` then `if kind == "EMA" then ...` (Via 0.5: compare with the choice's text; the value itself is its position 0, 1..., so `kind == 1` works too) |
 | `input.time(timestamp("2024-01-01"), "Start")` | `input start = time "2024-01-01" "Start"` (0 when empty) |
 | `input.time(..., "T1", confirm=true)` + `input.price(..., "P1", confirm=true)` (picked on the chart) | `input t1 = point "T1"`: picked with the mouse and draggable; gives `t1` (time), `t1_price` and `t1_bar` (bar number) |
 | `input.source(close, "Source")` | `input src = 3 "Source" options "Open\|High\|Low\|Close"` then pick with `?:` |
@@ -1008,7 +1069,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 |---|---|
 | `x = ta.sma(close, 20)` | `let x = avg(close, 20)` |
 | `var float count = 0` | `keep count = 0` |
-| `count := count + 1` | `count := count + 1` (only on `keep`) |
+| `count := count + 1` | `count := count + 1` (on `keep` and, since Via 0.5, on `let`; a `let` starts again on every bar) |
 | `close[1]`, `x[3]` | `prev(close)`, `prev(x, 3)` |
 | `na`, `nz(x, 0)` | `none`, `either(x, 0)` |
 | `na(x)` | `not (x == x)` |
@@ -1017,10 +1078,14 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `math.pow(a, b)` | `a ^ b` or `pow(a, b)` |
 | `cond ? a : b` | same |
 | `f(x) => x * 2` | `fn f(x) = x * 2` (one expression, defined before use) |
+| a function of several lines: `f(x) =>` + indented lines, last line is the result | `fn f(x)` on its own line, the lines, `return result`, then `end` (Via 0.5). It may use `let`, `:=`, `if`, loops, lists and chart objects |
 | `if c` ... (indent) / `else if` / `else` | `if c then` ... `elif c2 then` ... `else` ... `end` |
 | `for i = 0 to 9` | `repeat i from 0 to 9` ... `end` |
 | `switch` | nested `?:` or `if / elif` |
-| `while` | not available; use `repeat` with a fixed range |
+| `while x >= 1` ... | `while x >= 1` ... `end` (Via 0.5; at most 5,000 turns on one bar) |
+| `break` / `continue` | `break` / `continue` (Via 0.5, inside `repeat` or `while`) |
+| `for i = 0 to n by 2` | `repeat k from 0 to n / 2` and use `k * 2` |
+| `for x in arr` | `repeat k from 0 to len(arr) - 1` then `let x = get(arr, k)` |
 | `float`, `int`, `bool`, `string` types | no type names; values just have a kind |
 
 #### Built-in data
@@ -1077,8 +1142,16 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `line.new(x1, y1, x2, y2)` with `bar_index` | `new_line(bar1, price1, bar2, price2, color, width, style, extend)` |
 | `box.new(left, top, right, bottom)` | `new_box(bar1, top, bar2, bottom, color, fill, text)` |
 | `label.new(bar_index, high, "T")` | `new_label(bar, high, "T", color, "above", textColor)` |
+| `label.new(..., style=label.style_none, size=size.small)` (text only) | `new_label(bar, high, "T", none, "right", textColor, "small")` (`none` colour = no box; sizes `"tiny"`..`"huge"`) |
+| `label.style_label_left` / `_right` / `_up` / `_down` | where `"right"` / `"left"` / `"below"` / `"above"` (the side of the point the text sits on) |
+| `color.new(c, 70)` on a line or label | `fade(c, 0.3)` or a colour with alpha such as `#7480ff4d` |
+| `line.set_width` / `line.set_style` / `line.set_extend` / `label.set_size` | `restyle(id, width, style, extend, text_size)` (Via 0.5; `none` keeps a part) |
 | `line.set_xy2` / `box.set_right` | `move(id, ...)` / `stretch(id, bar)` |
 | `label.set_text` / `*.set_color` / `*.delete` | `retext` / `recolor` / `erase` |
+| `var line[] ls = array.new_line()` + `array.push(ls, line.new(...))` | `keep ls = list()` + `push(ls, new_line(...))` (ids are numbers in a list) |
+| `for l in ls` + `line.delete(l)` + `array.clear(ls)` (rebuild on the last bar) | `erase(ls)` (Via 0.5: erases every object in the list and empties it) |
+| delete everything the script drew: loop over `line.all` / `label.all` | `erase_all()` or `erase_all("label")` (Via 0.5) |
+| `max_lines_count=500`, `max_labels_count=500` | not needed: 500 of each type, the oldest goes first |
 | `line.get_price`-style reads | `x1_of y1_of x2_of y2_of` |
 | `table.new(position.top_right, ...)` + `table.cell(t, column, row, text, text_size=size.large)` | `panel("top_right", "large")` + `cell(row, column, text, color, background)` (**row first**) |
 | a second `table.new(position.bottom_right, ...)` | `let trades = new_panel("bottom_right")` + `cell_in(trades, row, column, text, color, background)` |
@@ -1123,8 +1196,54 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 #### Not available in Via (yet)
 
 Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
-user-defined types and methods, libraries/imports, `while` loops, and changing a past bar's plot.
+user-defined types and methods, libraries/imports, recursion (a function calling itself), and changing a past bar's plot.
 Write around them or keep the idea simpler.
+
+#### Example: a Pine indicator with `while`, functions, drawing arrays and text options (Via 0.5)
+
+Pine (shortened):
+
+```
+shape = input.string("Square", "Shape", options=["Square", "Hexagon"])
+var line[] ls = array.new_line()
+f_space(v) =>
+    x = v
+    while x >= 1
+        x := x / 4
+    x
+if barstate.islast
+    for l in ls
+        line.delete(l)
+    array.clear(ls)
+    a = 0.0
+    while a <= 360
+        ls.push(line.new(bar_index - 30, p(a), bar_index + 10, p(a), style=line.style_dotted))
+        a += shape == "Square" ? 90 : 60
+```
+
+Via:
+
+```
+indicator "Angles" overlay
+input shape = "Square" "Shape" options "Square|Hexagon"
+keep ls = list()
+fn space(v)
+  let x = v
+  while x >= 1
+    x := x / 4
+  end
+  return x
+end
+if last then
+  erase(ls)
+  let a = 0
+  while a <= 360
+    let p = (sqrt(close) + a / 180) ^ 2
+    push(ls, new_line(bar - 30, p, bar + 10, p, gray, 1, "dotted"))
+    a := a + (shape == "Square" ? 90 : 60)
+  end
+end
+```
 
 ## Part 6. Examples: Basics
 
@@ -1587,6 +1706,81 @@ if a > 0 then
       end
     end
   end
+end
+```
+
+### smt-divergence
+
+SMT divergence against another symbol (other())
+
+دايفرجنس SMT مقارنة برمز آخر (other())
+
+```via
+# en: SMT divergence against another symbol (other())
+# ar: دايفرجنس SMT مقارنة برمز آخر (other())
+
+indicator "SMT divergence" overlay
+
+input pair = symbol "US500" "Compare with" group "Symbols"
+input inverse = no "Inverse pair (e.g. EURUSD against DXY)" group "Symbols"
+input side = 5 "Bars on each side of a swing" 1..30 group "Swings"
+input maxGap = 60 "Most bars between the two swings" 5..500 group "Swings"
+input showBear = yes "Bearish SMT at highs" group "Show"
+input showBull = yes "Bullish SMT at lows" group "Show"
+input bearColor = #ff6a8c "Bearish colour" group "Colors"
+input bullColor = #5fc9a8 "Bullish colour" group "Colors"
+
+# The other symbol's candle lined up with each bar. On an inverse pair its lows stand for our highs.
+let oHigh = other(pair, "high")
+let oLow = other(pair, "low")
+let refHigh = inverse ? -oLow : oHigh
+let refLow = inverse ? -oHigh : oLow
+
+# A swing is confirmed side bars later; the other symbol's extreme is taken over the same window.
+let win = side * 2 + 1
+let isHigh = prev(high, side) == highest(high, win)
+let isLow = prev(low, side) == lowest(low, win)
+let swingHigh = prev(high, side)
+let swingLow = prev(low, side)
+let refAtHigh = highest(refHigh, win)
+let refAtLow = lowest(refLow, win)
+
+keep hBar = -1
+keep hPrice = 0
+keep hRef = none
+keep lBar = -1
+keep lPrice = 0
+keep lRef = none
+
+if isHigh then
+  # One made a higher high and the other did not (a comparison with none is no, so missing data draws nothing).
+  let bear = (swingHigh > hPrice and refAtHigh <= hRef) or (swingHigh < hPrice and refAtHigh > hRef)
+  if showBear and hBar >= 0 and bar - side - hBar <= maxGap and bear then
+    new_line(hBar, hPrice, bar - side, swingHigh, bearColor, 2)
+    new_label(bar - side, swingHigh, "SMT", none, "above", bearColor)
+    alert "Bearish SMT against {pair}"
+  end
+  hBar := bar - side
+  hPrice := swingHigh
+  hRef := refAtHigh
+end
+
+if isLow then
+  let bull = (swingLow < lPrice and refAtLow >= lRef) or (swingLow > lPrice and refAtLow < lRef)
+  if showBull and lBar >= 0 and bar - side - lBar <= maxGap and bull then
+    new_line(lBar, lPrice, bar - side, swingLow, bullColor, 2)
+    new_label(bar - side, swingLow, "SMT", none, "below", bullColor)
+    alert "Bullish SMT against {pair}"
+  end
+  lBar := bar - side
+  lPrice := swingLow
+  lRef := refAtLow
+end
+
+if last then
+  let oc = other(pair, "close")
+  cell(0, 0, "SMT vs " + pair, gray)
+  cell(0, 1, oc > 0 or oc < 0 ? to_text(oc, oc < 50 ? 5 : 2) : "no data", white)
 end
 ```
 
@@ -2289,6 +2483,62 @@ if last then
   let oc = other(pair, "close")
   cell(0, 0, "SMT vs " + pair, gray)
   cell(0, 1, oc > 0 or oc < 0 ? to_text(oc, oc < 50 ? 5 : 2) : "no data", white)
+end
+```
+
+### square-of-nine-levels
+
+Square-root levels from a swing: angles around the cycle redrawn on the last bar (while, functions of several lines, erase(list), options by text)
+
+مستويات الجذر التربيعي من قمة أو قاع: زوايا حول الدورة تُعاد رسمها على آخر شمعة (while ودوال متعددة الأسطر و erase(list) والاختيار بالنص)
+
+```via
+# en: Square-root levels from a swing: angles around the cycle redrawn on the last bar (while, functions of several lines, erase(list), options by text)
+# ar: مستويات الجذر التربيعي من قمة أو قاع: زوايا حول الدورة تُعاد رسمها على آخر شمعة (while ودوال متعددة الأسطر و erase(list) والاختيار بالنص)
+# shows: Via 0.5: while, break, fn ... return ... end, erase(list), options compared by text, label size
+indicator "Square-root levels" overlay
+
+input anchor = "Low" "Start from · نقطة البداية" options "Low · القاع|High · القمة"
+input lookback = 100 "Bars to look back · عدد الشموع" 10..1000
+input step = "45°" "Angle step · خطوة الزاوية" options "30°|45°|90°"
+input turns = 1 "Full turns (360°) · عدد الدورات" 1..4
+input lineColor = #8c8578 "Line colour · لون الخطوط"
+
+keep ids = list()
+
+# The angle step in degrees from the chosen text
+fn stepDegrees()
+  if step == "30°" then
+    return 30
+  elif step == "45°" then
+    return 45
+  end
+  return 90
+end
+
+# Price of an angle on the square-root scale: up from a low, down from a high
+fn levelAt(start, deg, up)
+  let r = sqrt(start)
+  let k = deg / 180
+  return up ? (r + k) ^ 2 : max(0, r - k) ^ 2
+end
+
+if last then
+  erase(ids)
+  let fromLow = anchor == "Low"
+  let start = fromLow ? lowest(low, lookback) : highest(high, lookback)
+  let startBar = bar - (fromLow ? since_low(low, lookback) : since_high(high, lookback))
+  let deg = stepDegrees()
+  let angle = deg
+  while angle <= 360 * turns
+    let price = levelAt(start, angle, fromLow)
+    if price <= 0 then break
+    let major = angle % 90 == 0
+    push(ids, new_line(startBar, price, bar + 15, price, major ? lineColor : fade(lineColor, 0.5), major ? 2 : 1, major ? "solid" : "dotted"))
+    push(ids, new_label(bar + 15, price, to_text(angle) + "°  " + to_text(price, 2), none, "right", lineColor, major ? "normal" : "small"))
+    angle := angle + deg
+  end
+  push(ids, new_label(startBar, start, "0°", none, fromLow ? "below" : "above", lineColor, "large"))
 end
 ```
 
@@ -4171,7 +4421,7 @@ Values in quotes below are examples.
 | `arity` | "clse" takes 2 argument(s), got 3 | "clse" تأخذ 2 مُعطى، وتم تمرير 3 |
 | `redefined` | "clse" is already defined | "clse" معرّف بالفعل |
 | `reserved` | "clse" is a built-in name and cannot be redefined | "clse" اسم محجوز ولا يمكن إعادة تعريفه |
-| `not_keep` | "clse" can be changed with := only if it was declared with keep | لا يمكن تغيير "clse" بـ := إلا إذا عُرّف بـ keep |
+| `not_keep` | "clse" cannot be changed with :=; only names made with let or keep can | لا يمكن تغيير "clse" بـ :=؛ يتغيّر بها فقط ما عُرّف بـ let أو keep |
 | `top_only` | "a value" must be at the top level, not inside a block | "a value" يُكتب في المستوى الأعلى وليس داخل كتلة |
 | `expert_only` | "a value" can be used only in an expert | "a value" يُستخدم في الخبير (expert) فقط |
 | `not_in_fn` | "a value" cannot be used inside a function | "a value" لا يُستخدم داخل دالة |
@@ -4187,6 +4437,10 @@ Values in quotes below are examples.
 | `fn_order` | function "clse" must be defined before it is used | الدالة "clse" يجب تعريفها قبل استخدامها |
 | `type_num` | "+" needs numbers, got 3 | "+" تحتاج إلى أرقام، لكن وُجد 3 |
 | `bad_length` | length for "clse" must be a whole number ≥ 1, got 3 | الطول في "clse" يجب أن يكون عددًا صحيحًا ≥ 1، لكن وُجد 3 |
+| `bad_drawing_type` | erase_all() takes "line", "box", "label", "vline", "hline" or "circle", not "3" | erase_all() تأخذ "line" أو "box" أو "label" أو "vline" أو "hline" أو "circle"، وليس "3" |
+| `not_in_loop` | "a value" can only be used inside a repeat or while loop | "a value" يُستخدم داخل حلقة repeat أو while فقط |
+| `return_outside` | "return" can only be used inside a function of several lines (fn name(x) on its own line, closed by "end") | "return" يُستخدم داخل دالة من عدة أسطر فقط (fn الاسم(x) في سطر وحده، وتُغلق بـ "end") |
+| `bad_choice` | "3" is not one of the choices of "clse": undefined | "3" ليس من اختيارات "clse": undefined |
 | `loop_limit` | a loop ran more than 5,000 times on one bar | تكرار عمل أكثر من 5,000 مرة على شمعة واحدة |
 | `op_limit` | the script did too much work (operation limit reached) | أجرى السكربت حسابات كثيرة جدًا (بلغ حد العمليات) |
 | `time_limit` | the script took too long to run | استغرق تشغيل السكربت وقتًا طويلًا جدًا |

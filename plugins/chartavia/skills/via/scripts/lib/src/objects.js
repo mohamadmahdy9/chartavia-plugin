@@ -6,7 +6,7 @@ exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "erase", "cell", "panel",
+exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 500; // per type; the oldest is removed when a script makes more
 exports.MAX_LIST = 10_000;
@@ -51,6 +51,9 @@ function index(xs, i) {
 }
 function grow(c, xs) { if (xs.length >= exports.MAX_LIST)
     c.fx.fail("list_limit", { max: exports.MAX_LIST }); }
+const DRAWING_TYPES = ["line", "box", "label", "vline", "hline", "circle"];
+/** A text size from "tiny".."huge" or 0..4; undefined when not given or not one of them. */
+const textSize = (v) => v !== undefined && isNum(v) ? CELL_SIZES[Math.max(0, Math.min(4, Math.round(v)))] : CELL_SIZES.find((x) => x === v);
 const lineWidth = (v) => (isNum(v) ? Math.max(1, Math.min(4, Math.round(v))) : 1);
 const lineStyle = (v) => (STYLES.includes(v) ? v : "solid");
 /** The time of any bar number; bars past the last one (or before the first) are counted on at the chart's bar spacing. */
@@ -213,12 +216,14 @@ exports.OBJECT_FUNCS = {
         const color = str(a[4]) ?? "#7480ff";
         return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width: 1, style: "solid", extend: "none", text: str(a[6]) });
     }),
-    // new_label(bar, price, text, color?, where?, text_color?). A see-through color (none, or alpha 00) shows the text alone.
-    new_label: effect(3, 6, (a, c) => {
+    // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
+    // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
+    new_label: effect(3, 7, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_label");
         const where = ["above", "below", "center", "right", "left"].find((w) => w === a[4]) ?? "center";
+        const size = textSize(a[6]);
         return c.fx.add({ type: "label", x1, y1, x2: x1, y2: y1, color: a[3] === null ? "#00000000" : str(a[3]) ?? "#7480ff", width: 1, style: "solid",
-            extend: "none", text: toText(a[2]), where, textColor: str(a[5]) });
+            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}) });
     }),
     // vline(bar, text?, color?, style?, width?): a vertical line with its text at the top; bars past the last one are fine
     vline: effect(1, 5, (a, c) => {
@@ -278,7 +283,50 @@ exports.OBJECT_FUNCS = {
             d.fill = a[2];
         return d.id;
     }),
-    erase: effect(1, 1, (a, c) => { c.fx.erase(a[0]); return null; }),
+    // restyle(id, width?, style?, extend?, text_size?) (Via 0.5): changes a line's width, style or extend, or a label's text size;
+    // none leaves that part as it was.
+    restyle: effect(2, 5, (a, c) => {
+        const d = c.fx.get(a[0]);
+        if (!d)
+            return null;
+        if (isNum(a[1]))
+            d.width = lineWidth(a[1]);
+        if (STYLES.includes(a[2]))
+            d.style = a[2];
+        if (EXTENDS.includes(a[3]))
+            d.extend = a[3];
+        const size = textSize(a[4]);
+        if (size) {
+            if (size === "normal")
+                delete d.size;
+            else
+                d.size = size;
+        }
+        return d.id;
+    }),
+    // erase(id) erases one object; erase(list) (Via 0.5) erases every object whose id is in the list and empties the list.
+    erase: effect(1, 1, (a, c) => {
+        if (isList(a[0])) {
+            for (const id of a[0])
+                c.fx.erase(id);
+            a[0].length = 0;
+            return null;
+        }
+        c.fx.erase(a[0]);
+        return null;
+    }),
+    // erase_all(type?) (Via 0.5): erases every object the script made so far, or only "line", "box", "label", "vline", "hline" or "circle".
+    erase_all: effect(0, 1, (a, c) => {
+        const t = a[0];
+        if (t === undefined || t === null) {
+            c.fx.eraseAll();
+            return null;
+        }
+        if (!DRAWING_TYPES.includes(t))
+            c.fx.fail("bad_drawing_type", { got: toText(t) });
+        c.fx.eraseAll(t);
+        return null;
+    }),
     exists: { min: 1, max: 1, f: (a, c) => !!c.fx.get(a[0]) },
     y1_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.y1 ?? null },
     y2_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.y2 ?? null },
@@ -424,7 +472,7 @@ exports.OBJECT_FUNCS = {
 exports.OBJECT_FUNC_AR = {
     "قائمة": "list", "أضف": "push", "اسحب": "pop", "عنصر": "get", "عدد": "len",
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
-    "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase",
+    "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
     "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",

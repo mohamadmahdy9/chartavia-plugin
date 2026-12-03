@@ -98,12 +98,14 @@
 |---|---|---|
 | `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)` | Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 500 lines; the oldest goes first. <br>يرسم خطًا بين نقطتين ويُرجع رقمه. الشكل: solid أو dashed أو dotted، والامتداد: none أو right أو left أو both. يمكن أن تقع النقطتان بعد آخر شمعة (bar + 10)، ورقم الشمعة نفسه مرتين يعطي خطًا رأسيًا بين سعرين. 500 خط على الأكثر، ويُزال الأقدم. | `new_line(bar - 10, low, bar, high, blue, 2, "dashed")` |
 | `new_box(bar1, top, bar2, bottom, color?, fill?, text?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15))` |
-| `new_label(bar, price, text, color?, where?, text_color?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color shows the text alone. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا يظهر النص وحده. | `new_label(bar, high, "HH", gold, "above")` |
+| `new_label(bar, price, text, color?, where?, text_color?, size?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا (none) يظهر النص وحده. الحجم (ڤيا 0.5): tiny أو small أو normal أو large أو huge أو من 0 إلى 4. | `new_label(bar, high, "HH", none, "above", gold, "large")` |
 | `move(id, bar1, price1, bar2?, price2?)` | Move an object's points. <br>يحرّك نقاط الرسمة. |  |
 | `stretch(id, bar2)` | Move only the right end, e.g. keep a box running to the current bar. <br>يحرّك الطرف الأيمن فقط، كأنك تمدّ صندوقًا حتى الشمعة الحالية. | `stretch(zone, bar)` |
 | `retext(id, text)` | Change a label's or box's text. <br>يغيّر نص اللافتة أو الصندوق. |  |
 | `recolor(id, color, fill?)` | Change an object's colors. <br>يغيّر ألوان الرسمة. |  |
-| `erase(id)` | Delete an object. <br>يحذف الرسمة. |  |
+| `restyle(id, width?, style?, extend?, text_size?)` | Change a line's width (1-4), style or extend, or a label's text size, after it was drawn (Via 0.5). none leaves that part as it was. <br>يغيّر سُمك الخط (1-4) أو شكله أو امتداده، أو حجم نص اللافتة بعد رسمها (ڤيا 0.5). none تترك الجزء كما هو. | `restyle(id, 2, "dashed", "right")` |
+| `erase(id or list)` | Delete an object. Given a list of ids (Via 0.5), deletes every object in it and empties the list: the way to redraw a set of lines on the last bar. <br>يحذف الرسمة. وإذا أُعطي قائمة أرقام (ڤيا 0.5) يحذف كل رسماتها ويفرغ القائمة: هكذا تُعاد رسم مجموعة خطوط على آخر شمعة. | `erase(ids)` |
+| `erase_all(type?)` | Delete every object the script drew so far, or only one type: "line", "box", "label", "vline", "hline", "circle" (Via 0.5). <br>يحذف كل ما رسمه السكربت حتى الآن، أو نوعًا واحدًا فقط: line أو box أو label أو vline أو hline أو circle (ڤيا 0.5). | `if last then erase_all("label")` |
 | `exists(id)` | yes while the object is on the chart. <br>نعم ما دامت الرسمة موجودة. |  |
 | `x1_of(id)` | Bar of an object's first point. <br>شمعة أول نقطة في الرسمة. |  |
 | `y1_of(id)` | Price of an object's first point. <br>سعر أول نقطة في الرسمة. |  |
@@ -203,6 +205,8 @@
 - `لافتة_جديدة` = `new_label`
 - `حرّك` = `move`
 - `امسح` = `erase`
+- `امسح_الكل` = `erase_all`
+- `نسق` = `restyle`
 - `خلية` = `cell`
 - `لوحة` = `panel`
 - `لوحة_جديدة` = `new_panel`
@@ -249,6 +253,10 @@
 | `else` | `else` `وإلا` `والا` |
 | `end` | `end` `نهاية` |
 | `repeat` | `repeat` `كرر` |
+| `while` | `while` `طالما` |
+| `break` | `break` `اقطع` |
+| `continue` | `continue` `تخط` |
+| `return` | `return` `أرجع` `ارجع` |
 | `from` | `from` `من` |
 | `to` | `to` `إلى` `الى` |
 | `draw` | `draw` `ارسم` |

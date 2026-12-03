@@ -28,6 +28,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [tool-swing-levels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/tool-swing-levels.via): Drawing tool: your own retracement levels from a swing
 - [tool-square-of-nine](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/tool-square-of-nine.via): Drawing tool: square-of-nine price levels from one point
 - [tool-moon-cycles](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/tool-moon-cycles.via): Drawing tool: new and full moons and Mercury retrograde from one point
+- [smt-divergence](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/smt-divergence.via): SMT divergence against another symbol (other())
 - [expert-average-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-average-cross.via): Expert: trade the average cross
 - [expert-rsi-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-reversion.via): Expert: RSI mean reversion with stop and target
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
@@ -45,6 +46,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [previous-day-levels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/previous-day-levels.via): Yesterday's high, low and close, today's open and last week's range on any intraday chart
 - [session-ranges](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/session-ranges.via): Asia, London and New York session ranges as boxes
 - [smt-divergence](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/smt-divergence.via): SMT divergence: this chart's swings against another symbol's (Nasdaq vs S&P 500, EURUSD vs GBPUSD, or inverse vs DXY)
+- [square-of-nine-levels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/square-of-nine-levels.via): Square-root levels from a swing: angles around the cycle redrawn on the last bar (while, functions of several lines, erase(list), options by text)
 - [structure-breaks](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/structure-breaks.via): Market structure: break of structure (BOS) and change of character (CHoCH) from swing points
 - [supply-demand-zones](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/supply-demand-zones.via): Supply and demand zones: the candle before a strong move, kept until price closes through it
 - [support-resistance-lines](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/support-resistance-lines.via): Support and resistance lines from recent swings, extended to the right

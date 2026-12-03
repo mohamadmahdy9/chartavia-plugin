@@ -1,0 +1,47 @@
+# en: Square-root levels from a swing: angles around the cycle redrawn on the last bar (while, functions of several lines, erase(list), options by text)
+# ar: مستويات الجذر التربيعي من قمة أو قاع: زوايا حول الدورة تُعاد رسمها على آخر شمعة (while ودوال متعددة الأسطر و erase(list) والاختيار بالنص)
+# shows: Via 0.5: while, break, fn ... return ... end, erase(list), options compared by text, label size
+indicator "Square-root levels" overlay
+
+input anchor = "Low" "Start from · نقطة البداية" options "Low · القاع|High · القمة"
+input lookback = 100 "Bars to look back · عدد الشموع" 10..1000
+input step = "45°" "Angle step · خطوة الزاوية" options "30°|45°|90°"
+input turns = 1 "Full turns (360°) · عدد الدورات" 1..4
+input lineColor = #8c8578 "Line colour · لون الخطوط"
+
+keep ids = list()
+
+# The angle step in degrees from the chosen text
+fn stepDegrees()
+  if step == "30°" then
+    return 30
+  elif step == "45°" then
+    return 45
+  end
+  return 90
+end
+
+# Price of an angle on the square-root scale: up from a low, down from a high
+fn levelAt(start, deg, up)
+  let r = sqrt(start)
+  let k = deg / 180
+  return up ? (r + k) ^ 2 : max(0, r - k) ^ 2
+end
+
+if last then
+  erase(ids)
+  let fromLow = anchor == "Low"
+  let start = fromLow ? lowest(low, lookback) : highest(high, lookback)
+  let startBar = bar - (fromLow ? since_low(low, lookback) : since_high(high, lookback))
+  let deg = stepDegrees()
+  let angle = deg
+  while angle <= 360 * turns
+    let price = levelAt(start, angle, fromLow)
+    if price <= 0 then break
+    let major = angle % 90 == 0
+    push(ids, new_line(startBar, price, bar + 15, price, major ? lineColor : fade(lineColor, 0.5), major ? 2 : 1, major ? "solid" : "dotted"))
+    push(ids, new_label(bar + 15, price, to_text(angle) + "°  " + to_text(price, 2), none, "right", lineColor, major ? "normal" : "small"))
+    angle := angle + deg
+  end
+  push(ids, new_label(startBar, start, "0°", none, fromLow ? "below" : "above", lineColor, "large"))
+end

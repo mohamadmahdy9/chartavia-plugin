@@ -1,4 +1,4 @@
-# Via language reference (v0.4)
+# Via language reference (v0.5)
 
 **Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
 (automated strategies). A script runs once per bar, from the oldest bar to the newest.
@@ -83,12 +83,17 @@ Use `either(x, fallback)` to replace it.
 - `let name = expr` defines a series, recomputed every bar.
 - `keep name = expr` defines a value that **persists across bars**. `expr` is evaluated
   only on the first bar. Change it later with `name := expr`.
+- Since Via 0.5 `name := expr` also changes a `let` (handy in loops); a `let` still starts again on every bar.
 - `input name = <number|bool|#colour|symbol "TICKER"> ["label"] [min..max] [group "Section"] [options "A|B|C"]` declares a
   setting the user can edit in the indicator dialog. Inputs are constants.
   `group` (Arabic `قسم`) puts the input in a section of the settings dialog; inputs with the same
   group name are shown together. `options` (Arabic `اختيارات`) turns a number input into a list:
   the value is the chosen item's position, from 0 (`min..max` is filled in for you).
   Example: `input source = 0 "Color source" options "Structure|EMA 8/21|Momentum" group "Candles"`.
+  Since Via 0.5 a choice can also be named by its text: the default may be the text
+  (`input shape = "Hexagon" "Shape" options "Square|Hexagon|Circle"`), and comparing the input with a text
+  (`if shape == "Square" then`) compares with that choice's position. A text that is not one of the choices is an
+  error, so typos are caught. For a two-language choice such as `"Square · مربع"` either part matches.
   A colour default (`#rrggbb` or `#rrggbbaa`) makes a colour input: the settings show a colour picker and the
   input can be used anywhere a colour goes. Example: `input upColor = #f3efe7 "Rising colour" group "Colors"`.
   `symbol "TICKER"` (Arabic `رمز`, Via 0.4) makes a symbol input: the settings show a text box where the user types
@@ -114,8 +119,23 @@ Use `either(x, fallback)` to replace it.
   To pick a candle by its number instead, use a number input and compare it with `bar`
   (`input from = 300 "From bar"` then `if bar >= from then ...`). The chart can show each candle's number in the
   legend (chart settings → "Bar number in the legend"), and drawing coordinates use the same number.
-- `fn name(a, b) = expr` defines a function. Functions are pure: they cannot draw,
+- `fn name(a, b) = expr` defines a function of one expression. It is pure: it cannot draw,
   trade or change `keep` values.
+- Via 0.5: `fn name(a, b)` alone on its line starts a **function of several lines**, closed by `end`. Inside it you can
+  use `let` (its own names, gone when it returns), `:=`, `if`, `repeat`, `while`, lists and chart objects
+  (`new_line`, `push`, `erase`, ...). `return expr` gives the result and leaves the function; without `return`
+  the result is `none`. It cannot use `draw`, `level`, `mark`, `paint`, `alert`, `keep` or trading statements, and
+  it cannot call itself.
+
+```via
+fn reduce(v)
+  let x = v
+  while x >= 1
+    x := x / 4
+  end
+  return x
+end
+```
 
 Names are letters (any script, so Arabic works), digits and `_`, not starting with a digit.
 Names are case-sensitive. A name cannot be defined twice.
@@ -167,9 +187,17 @@ end
 repeat i from 1 to 10       # inclusive; at most 5,000 iterations per bar
   ...
 end
+
+while <cond>                # Via 0.5: runs while the condition is yes; at most 5,000 turns per bar
+  ...
+end
 ```
 
-Single-line form: `if cond then <statement>`.
+Inside `repeat` or `while`, `break` leaves the loop and `continue` goes to the next turn (Via 0.5). A `while`
+whose condition never turns `no` stops the script with a "loop ran more than 5,000 times" error, so change
+something the condition reads in every turn.
+
+Single-line form: `if cond then <statement>`, e.g. `if k > 9 then break`.
 
 ## 7. Functions
 
@@ -317,6 +345,9 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `else`      | `وإلا`    |
 | `end`       | `نهاية`   |
 | `repeat`    | `كرر`     |
+| `while`     | `طالما`   |
+| `break` / `continue` | `اقطع` / `تخط` |
+| `return`    | `أرجع`    |
 | `from` / `to` | `من` / `إلى` |
 | `draw`      | `ارسم`    |
 | `level`     | `مستوى`   |
@@ -370,10 +401,26 @@ if len(highs) > 10 then pop_front(highs)
 ### Chart objects
 `new_line`, `new_box` and `new_label` draw an object and return its id. Points are a bar number
 (the `bar` series, so `bar - 5` is five bars back and `bar + 10` is in the future) and a price.
-`new_label(bar, price, text, color?, where?, text_color?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone.
-Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`
+`new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
+Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
 to 500 lines, 500 boxes and 500 labels; when it makes more, the oldest one is removed.
+Colours with an alpha part (`#7480ff4d`) or `fade(color, opacity)` make lines and labels see-through.
+
+Via 0.5: `restyle(id, width?, style?, extend?, text_size?)` changes a line's width, style or extend or a label's size
+after it was drawn (`none` keeps a part). To redraw a set of objects (for example on the last bar), push their ids into
+a kept list and erase them all with `erase(list)`, which also empties the list; `erase_all()` erases everything the
+script drew so far, `erase_all("label")` only one type.
+
+```via
+keep ls = list()
+if last then
+  erase(ls)
+  repeat k from 0 to 4
+    push(ls, new_line(bar - 20, close + k * atr(14), bar + 10, close + k * atr(14), gray, 1, "dotted"))
+  end
+end
+```
 
 ```via
 keep zone = none
@@ -385,7 +432,7 @@ if exists(zone) then stretch(zone, bar)
 ```
 
 A statement that only calls a function (`push(xs, 1)`, `erase(id)`) is allowed anywhere. These
-functions change things, so they cannot be used inside `fn`.
+functions change things, so they cannot be used inside a one-expression `fn`; a function of several lines (Via 0.5) may use them.
 
 Tip: functions that read past bars (`prev`, `ema`, `highest`, …) remember only the bars on which
 they ran. Inside an `if`, read a `let` defined at the top level (`let bodyLow = prev(min(open, close), 5)`)
