@@ -43,15 +43,33 @@ Knowledge: add `via-for-ai.md`. Save, then chat with the Gem whenever you need a
 **With a Project:** **Projects → Create project** named "Via". Add `via-for-ai.md` to the project
 knowledge and paste `instructions.md` into the project instructions.
 
-**Claude Code:** install the plugin, which also lets Claude check each script with the real Via compiler
-before showing it:
+**Best: the "Chartavia (Via Script)" plugin.** Once it is installed, just ask for an indicator or an expert: Claude
+writes it in Via, checks it with the real Via compiler and gives you the whole script.
+
+- **Claude app or claude.ai:** download
+  [`chartavia-via-skill.zip`](https://github.com/mohamadmahdy9/chartavia-plugin/raw/main/dist/chartavia-via-skill.zip)
+  (also on https://chartavia.com/docs/via#plugin), open **Plugins** in the sidebar, press **Add → Upload plugin**
+  and choose the file. Code execution must be on (Settings → Capabilities).
+- **Claude Code:**
 
 ```
 /plugin marketplace add mohamadmahdy9/chartavia-plugin
 /plugin install chartavia@chartavia
 ```
 
-### Cursor, Copilot, Codex and other coding agents
+### OpenAI Codex
+
+Install the same plugin in Codex (CLI; the Codex app uses the same plugins):
+
+```
+codex plugin marketplace add mohamadmahdy9/chartavia-plugin
+codex plugin add chartavia@chartavia
+```
+
+Restart Codex, then ask for what you want. In the Codex app you can also open **Plugins**, find
+**Chartavia (Via Script)** and press +.
+
+### Cursor, Copilot and other coding agents
 
 Clone this repository and open it. Agents read [`AGENTS.md`](../../AGENTS.md) automatically. They can
 check every script with `node tools/check.cjs my-script.via --run` (Node 18 or newer).

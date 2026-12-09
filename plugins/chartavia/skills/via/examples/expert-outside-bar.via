@@ -1,0 +1,18 @@
+# Expert: outside bar
+# خبير: الشمعة الخارجية
+
+expert "Outside bar"
+
+option capital = 10000
+option fee = 0.1
+
+let outside = high > prev(high) and low < prev(low)
+
+if outside and close > open then
+  buy
+  mark below "▲" color blue
+end
+if outside and close < open then
+  sell
+  mark above "▼" color rose
+end

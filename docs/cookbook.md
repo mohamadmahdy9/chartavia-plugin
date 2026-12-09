@@ -25,6 +25,19 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [expert-average-cross](../examples/basics/expert-average-cross.via) | Expert: trade the average cross | خبير: تداول تقاطع المتوسطات |  |
 | [expert-rsi-reversion](../examples/basics/expert-rsi-reversion.via) | Expert: RSI mean reversion with stop and target | خبير: الارتداد بمؤشر القوة النسبية مع وقف وهدف |  |
 | [expert-breakout](../examples/basics/expert-breakout.via) | Expert: channel breakout with ATR stop | خبير: اختراق القناة مع وقف بالـ ATR |  |
+| [expert-macd-cross](../examples/basics/expert-macd-cross.via) | Expert: MACD signal-line cross | خبير: تقاطع MACD مع خط الإشارة |  |
+| [expert-bollinger-reversion](../examples/basics/expert-bollinger-reversion.via) | Expert: Bollinger Bands reversion | خبير: الارتداد من نطاقات بولينجر |  |
+| [expert-stoch-cross](../examples/basics/expert-stoch-cross.via) | Expert: Stochastic cross in the zones | خبير: تقاطع الاستوكاستيك في مناطق التشبع |  |
+| [expert-keltner-breakout](../examples/basics/expert-keltner-breakout.via) | Expert: Keltner channel breakout | خبير: اختراق قناة كيلتنر |  |
+| [expert-momentum](../examples/basics/expert-momentum.via) | Expert: momentum turns | خبير: تحول الزخم |  |
+| [expert-inside-bar](../examples/basics/expert-inside-bar.via) | Expert: inside bar breakout | خبير: اختراق الشمعة الداخلية |  |
+| [expert-outside-bar](../examples/basics/expert-outside-bar.via) | Expert: outside bar | خبير: الشمعة الخارجية |  |
+| [expert-consecutive](../examples/basics/expert-consecutive.via) | Expert: consecutive up and down closes | خبير: الإغلاقات المتتالية صعودًا وهبوطًا |  |
+| [expert-price-channel](../examples/basics/expert-price-channel.via) | Expert: price channel | خبير: القناة السعرية |  |
+| [expert-ma-price](../examples/basics/expert-ma-price.via) | Expert: price crosses its average | خبير: تقاطع السعر مع متوسطه |  |
+| [expert-rsi-midline](../examples/basics/expert-rsi-midline.via) | Expert: RSI crosses 50 | خبير: تقاطع مؤشر القوة النسبية مع 50 |  |
+| [expert-pivot-reversal](../examples/basics/expert-pivot-reversal.via) | Expert: pivot reversal | خبير: الارتداد من القمم والقيعان |  |
+| [expert-adx-trend](../examples/basics/expert-adx-trend.via) | Expert: ADX trend filter | خبير: الاتجاه بفلتر ADX |  |
 
 ## Indicators (analysis and drawing only) · مؤشرات (تحليل ورسم فقط)
 

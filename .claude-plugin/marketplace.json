@@ -1,6 +1,6 @@
 {
   "name": "chartavia",
-  "description": "Claude plugins for Chartavia, the charting platform. Write Via indicators and trading experts with Claude.",
+  "description": "Chartavia (Via Script): write indicators and trading experts for Chartavia in its own language, Via.",
   "owner": {
     "name": "Chartavia",
     "url": "https://chartavia.com"
@@ -9,8 +9,8 @@
     {
       "name": "chartavia",
       "source": "./plugins/chartavia",
-      "description": "Helps you write Via indicators and experts for Chartavia, checks them with the real compiler and test-runs them.",
-      "version": "0.3.0"
+      "description": "Chartavia (Via Script): writes Via indicators, experts, alerts and drawing tools for Chartavia, checks them with the real compiler and test-runs them.",
+      "version": "0.6.0"
     }
   ]
 }

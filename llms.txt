@@ -32,6 +32,19 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [expert-average-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-average-cross.via): Expert: trade the average cross
 - [expert-rsi-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-reversion.via): Expert: RSI mean reversion with stop and target
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
+- [expert-macd-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-macd-cross.via): Expert: MACD signal-line cross
+- [expert-bollinger-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-bollinger-reversion.via): Expert: Bollinger Bands reversion
+- [expert-stoch-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-stoch-cross.via): Expert: Stochastic cross in the zones
+- [expert-keltner-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-keltner-breakout.via): Expert: Keltner channel breakout
+- [expert-momentum](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-momentum.via): Expert: momentum turns
+- [expert-inside-bar](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-inside-bar.via): Expert: inside bar breakout
+- [expert-outside-bar](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-outside-bar.via): Expert: outside bar
+- [expert-consecutive](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-consecutive.via): Expert: consecutive up and down closes
+- [expert-price-channel](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-price-channel.via): Expert: price channel
+- [expert-ma-price](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-ma-price.via): Expert: price crosses its average
+- [expert-rsi-midline](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-midline.via): Expert: RSI crosses 50
+- [expert-pivot-reversal](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-pivot-reversal.via): Expert: pivot reversal
+- [expert-adx-trend](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-adx-trend.via): Expert: ADX trend filter
 - [anchored-vwap-from-date](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/anchored-vwap-from-date.via): Anchored VWAP and range from a date you pick on a calendar
 - [arabic-rsi-alerts](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/arabic-rsi-alerts.via): An indicator written fully in Arabic keywords: RSI with zones, marks and alerts
 - [auto-fibonacci](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/auto-fibonacci.via): Automatic Fibonacci retracement of the last swing, redrawn on the newest bar

@@ -1,8 +1,10 @@
 {
   "name": "chartavia",
-  "version": "0.3.0",
-  "description": "Write, review and fix Via scripts (indicators and trading experts) for the Chartavia charting platform. Via has English and Arabic keywords.",
+  "version": "0.6.0",
+  "description": "Chartavia (Via Script): ask for any indicator, trading expert, alert or drawing tool and get it written in Via, Chartavia's own language, checked with the real compiler and ready to paste. English and Arabic.",
   "author": { "name": "Chartavia", "url": "https://chartavia.com" },
-  "homepage": "https://chartavia.com/docs/via",
-  "keywords": ["chartavia", "via", "trading", "indicators", "backtesting", "arabic"]
+  "homepage": "https://chartavia.com/docs/via#plugin",
+  "repository": "https://github.com/mohamadmahdy9/chartavia-plugin",
+  "license": "MIT",
+  "keywords": ["chartavia", "via", "trading", "indicators", "experts", "backtesting", "arabic"]
 }

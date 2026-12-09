@@ -1,6 +1,6 @@
 ---
 name: via
-description: Write, explain, review or fix Via scripts (.via files) — Chartavia's language for chart indicators and trading experts (strategies with backtests), with English or Arabic keywords. Use whenever the user mentions Chartavia, شارتاڤيا, Via/ڤيا, a .via file, or asks for an indicator, expert, strategy or backtest to run on Chartavia.
+description: Write, explain, review or fix Via scripts (.via files), the language of the Chartavia charting platform for indicators, trading experts (strategies with backtests), alerts and drawing tools, with English or Arabic keywords. Use whenever the user asks for an indicator, expert, strategy, EA, bot, alert, backtest, signal or drawing tool, or mentions Chartavia, شارتاڤيا, Via/ڤيا, مؤشر, خبير or a .via file, unless they clearly want another platform's language (Pine Script for TradingView, MQL for MetaTrader, Python). Also use it to turn a Pine Script or MQL idea into Via.
 ---
 
 # Writing Via scripts for Chartavia
@@ -19,16 +19,24 @@ check `reference/functions.md`; if it is not there, build it from the primitives
    explain in Arabic. Use English keywords unless the user wants an Arabic script.
 2. **Write the script** following the rules below. Start from the closest file in
    `examples/` when one fits.
-3. **Check it with the real compiler** before showing it:
+3. **Check it with the real compiler** before showing it. The checker is
+   `scripts/check.cjs` inside this skill's folder (the folder that holds this
+   SKILL.md). In Claude Code that is `${CLAUDE_PLUGIN_ROOT}/skills/via/scripts/check.cjs`;
+   in Codex or anywhere else, use the skill folder's path you were given:
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/skills/via/scripts/check.cjs" my-script.via --run
+   node "<this skill folder>/scripts/check.cjs" my-script.via --run
    ```
    (`-` reads from stdin; add `--ar` for Arabic messages, `--json` for structured
-   output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` data.)
+   output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` data,
+   `--other US500=us500.csv` for a symbol the script reads with `other()`.)
    Fix every problem it reports and run it again until it prints `ran OK`. Check
    that each `draw` has values ("starts at bar N") and, for experts, that trades happen.
-   If Node is not available, re-read the rules below line by line instead.
-4. **Deliver**: the full script in a ```via code block, one or two sentences on what it
+   If Node or a shell is not available (for example in a chat app), re-read the rules
+   below and `reference/common-mistakes.md` line by line instead, and say the script
+   was not run through the checker.
+4. **Deliver**: the whole script in one ```via code block (never a diff or partial
+   edits, so the user can copy it in one go); if you can write files, also save it as a
+   `.via` file and give its path. Then one or two sentences on what it
    does, the inputs the user can tune, and how to use it: open
    https://chartavia.com/chart/script, paste, press Run (Ctrl+Enter). For experts,
    mention the sample backtest numbers only as a smoke test, never as a promise of
@@ -75,6 +83,27 @@ stop close * 0.98     # stop for the open position (or the one just ordered)
 target close * 1.05   # take-profit
 # read-only: position (1/-1/0), entry_price, bars_in_trade, equity, profit
 ```
+
+## Beyond the one screen (read `reference/language.md` before using these)
+
+- **Loops and functions** (§6, §3): `while cond … end`, `break`, `continue`; a function of
+  several lines is `fn name(a, b)` on its own line, then `let`/`if`/loops, `return x`, `end`.
+- **Inputs** (§3): `group "Section"`, `options "A|B|C"` (compare by text: `shape == "B"`),
+  colour inputs `input c = #3540d6 "Colour"`, `input pair = symbol "US500" "Compare with"`,
+  `input start = time "2026-11-20 14:00" "Start"`, mouse-picked `input a = point "Anchor"`.
+- **Lists and chart objects** (§14): `keep xs = list()`, `push/get/len…`; `new_line`,
+  `new_box`, `new_label` return ids you keep and change with `move`, `stretch`, `retext`,
+  `recolor`, `restyle`, `erase` (also `erase(list)`, `erase_all()`); objects may sit in
+  the future (`bar + 10`). Up to 500 of each kind.
+- **Panels** (§14): `cell(row, col, text, …)` for a corner table; `new_panel(where)`,
+  `cell_in`, `merge_cells`, `panel_frame` for up to 8 styled panels.
+- **Time, symbol, higher timeframes** (§14): `to_text`, `hour(tz)`, `weekday`,
+  `in_session`, `symbol()`, `symbol_has("XAU")`, `bar_minutes()`, `htf("high", 240, 1)`.
+- **Other symbols** (§14): `other("US500", "high")` or from a symbol input, up to 4,
+  kept in a top-level `let`.
+- **Drawing tools** (§15): a `tool "Name"` script with 1–8 `point` inputs that draws
+  objects only (`new_line`, `hline`, `vline`, `new_box`, `new_circle`…), appears on the
+  chart's left toolbar under Via tools. Astronomy functions (`moon_phase`, `next_moon`…).
 
 ## Rules that trip people up
 
@@ -125,7 +154,8 @@ Colors: `أزرق أبيض رمادي ذهبي وردي سماوي أخضر بن
   meaning (EN + AR) and an example, plus every keyword spelling.
 - `reference/common-mistakes.md` — the mistakes the compiler catches most often, and the fix.
 - `reference/pine-to-via.md` — Pine Script ideas mapped to Via, for users who bring a Pine idea.
-- `examples/*.via` — working scripts, all checked against the real engine. Basics: `two-averages`,
+- `examples/*.via` — about 60 working scripts, all checked against the real engine (list the
+  folder to see them all; drawing tools start with `tool-`, experts with `expert-`). Among them: `two-averages`,
   `rsi-zones`, `bands-squeeze`, `macd-columns`, `trailing-trend` (keep-based state machine), `arabic`,
   `expert-average-cross`, `expert-rsi-reversion`, `expert-breakout`. Cookbook indicators (each starts
   with `# en:` / `# ar:` / `# shows:` lines): `fair-value-gaps`, `supply-demand-zones`,

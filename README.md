@@ -16,6 +16,14 @@
 
 **الشرح خطوة بخطوة لكل أداة (ChatGPT وGemini وClaude وغيرها):** [docs/ar/use-with-ai.md](docs/ar/use-with-ai.md)
 
+## إضافة «Chartavia (Via Script)» لـ Claude وCodex
+
+ثبّتها مرة واحدة، ثم اطلب أي مؤشر أو خبير آلي: يكتبه المساعد بلغة ڤيا، ويختبره بالمترجم الحقيقي، ويعطيك السكربت كاملًا لتلصقه.
+
+- **Claude Code:** اكتب الأمرين `/plugin marketplace add mohamadmahdy9/chartavia-plugin` ثم `/plugin install chartavia@chartavia`.
+- **تطبيق Claude أو claude.ai:** نزّل [`dist/chartavia-via-skill.zip`](dist/chartavia-via-skill.zip)، وافتح **Plugins** من القائمة الجانبية، واضغط **Add ثم Upload plugin** واختر الملف. ويجب أن يكون تشغيل الكود مفعّلًا من الإعدادات (Capabilities).
+- **OpenAI Codex:** اكتب `codex plugin marketplace add mohamadmahdy9/chartavia-plugin` ثم `codex plugin add chartavia@chartavia`، وأعد تشغيل Codex. أو من تطبيق Codex افتح **Plugins** وابحث عن **Chartavia (Via Script)** واضغط +.
+
 ## تعلّم اللغة بنفسك
 
 - [ڤيا في 10 دروس قصيرة](docs/ar/tutorial.md)
@@ -56,15 +64,33 @@ in mind. It writes it in Via; you paste it into the Chartavia editor and run it.
 | [`docs/`](docs) | [Tutorial](docs/en/tutorial.md) ([عربي](docs/ar/tutorial.md)), [reference](docs/reference/language.md), [functions](docs/reference/functions.md), [errors](docs/reference/errors.md), [cookbook](docs/cookbook.md), [common mistakes](docs/common-mistakes.md), [Pine Script to Via](docs/pine-to-via.md) |
 | [`examples/`](examples) | Working scripts: `basics/`, `indicators/`, `experts/`, and the 41-script community `library/` |
 | [`tools/`](tools) | `check.cjs`: check and test-run any `.via` file with the real compiler (Node 18+) |
-| [`plugins/chartavia`](plugins/chartavia) | The Claude Code plugin |
+| [`plugins/chartavia`](plugins/chartavia) | The "Chartavia (Via Script)" plugin for Claude and Codex ([`dist/`](dist) has the skill as a ZIP for the Claude app) |
 | [`AGENTS.md`](AGENTS.md) | Instructions for coding agents (Cursor, Copilot, Codex, Claude Code...) |
 
-## Claude Code plugin
+## Plugin for Claude and Codex: "Chartavia (Via Script)"
+
+Install it once, then just ask for an indicator or an expert: the assistant writes it in Via, checks it with
+the real compiler and gives you the whole script to paste.
+
+**Claude Code:**
 
 ```
 /plugin marketplace add mohamadmahdy9/chartavia-plugin
 /plugin install chartavia@chartavia
 ```
+
+**Claude app / claude.ai:** download [`dist/chartavia-via-skill.zip`](dist/chartavia-via-skill.zip), open
+**Plugins** in the sidebar (claude.ai/plugins), press **Add → Upload plugin** and choose the file. Code execution
+must be on (Settings → Capabilities).
+
+**OpenAI Codex** (CLI; the Codex app shares the same plugins):
+
+```
+codex plugin marketplace add mohamadmahdy9/chartavia-plugin
+codex plugin add chartavia@chartavia
+```
+
+Restart Codex afterwards. In the Codex app you can also open **Plugins**, find **Chartavia (Via Script)** and press +.
 
 ## Check a script on your computer
 

@@ -1,0 +1,18 @@
+# Expert: inside bar breakout
+# خبير: اختراق الشمعة الداخلية
+
+expert "Inside bar"
+
+option capital = 10000
+option fee = 0.1
+
+let inside = high < prev(high) and low > prev(low)
+
+if prev(inside) and close > prev(high) then
+  buy
+  mark below "▲" color blue
+end
+if prev(inside) and close < prev(low) then
+  sell
+  mark above "▼" color rose
+end

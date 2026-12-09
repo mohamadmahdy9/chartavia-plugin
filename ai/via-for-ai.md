@@ -1880,6 +1880,377 @@ if close < bottom and position >= 0 then
 end
 ```
 
+### expert-macd-cross
+
+Expert: MACD signal-line cross
+
+خبير: تقاطع MACD مع خط الإشارة
+
+```via
+# en: Expert: MACD signal-line cross
+# ar: خبير: تقاطع MACD مع خط الإشارة
+
+expert "MACD cross"
+
+option capital = 10000
+option fee = 0.1
+
+input fast = 12 "Fast" 2..100
+input slow = 26 "Slow" 3..200
+input signal = 9 "Signal" 2..50
+
+let (line, sig, hist) = macd(close, fast, slow, signal)
+
+if crossup(line, sig) then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(line, sig) then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-bollinger-reversion
+
+Expert: Bollinger Bands reversion
+
+خبير: الارتداد من نطاقات بولينجر
+
+```via
+# en: Expert: Bollinger Bands reversion
+# ar: خبير: الارتداد من نطاقات بولينجر
+
+expert "Bollinger reversion"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 20 "Length" 5..200
+input dev = 2 "Std dev" 0.5..5
+
+let (upper, middle, lower) = bands(close, length, dev)
+draw upper name "Upper" color fade(blue, 0.6)
+draw lower name "Lower" color fade(blue, 0.6)
+
+if crossup(close, lower) then buy
+if crossdown(close, upper) then sell
+```
+
+### expert-stoch-cross
+
+Expert: Stochastic cross in the zones
+
+خبير: تقاطع الاستوكاستيك في مناطق التشبع
+
+```via
+# en: Expert: Stochastic cross in the zones
+# ar: خبير: تقاطع الاستوكاستيك في مناطق التشبع
+
+expert "Stochastic cross"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 14 "Length" 2..100
+input low_zone = 20 "Oversold" 5..50
+input high_zone = 80 "Overbought" 50..95
+
+let (k, d) = stoch(length, 3, 3)
+
+if crossup(k, d) and k < low_zone then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(k, d) and k > high_zone then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-keltner-breakout
+
+Expert: Keltner channel breakout
+
+خبير: اختراق قناة كيلتنر
+
+```via
+# en: Expert: Keltner channel breakout
+# ar: خبير: اختراق قناة كيلتنر
+
+expert "Keltner breakout"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 20 "Length" 5..200
+input mult = 1.5 "ATR multiple" 0.5..5
+
+let mid = ema(close, length)
+let top = mid + atr(10) * mult
+let bottom = mid - atr(10) * mult
+draw top name "Top" color fade(blue, 0.6)
+draw bottom name "Bottom" color fade(blue, 0.6)
+
+if crossup(close, top) then buy
+if crossdown(close, bottom) then sell
+```
+
+### expert-momentum
+
+Expert: momentum turns
+
+خبير: تحول الزخم
+
+```via
+# en: Expert: momentum turns
+# ar: خبير: تحول الزخم
+
+expert "Momentum"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 12 "Length" 2..200
+
+let m = momentum(close, length)
+
+if crossup(m, 0) then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(m, 0) then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-inside-bar
+
+Expert: inside bar breakout
+
+خبير: اختراق الشمعة الداخلية
+
+```via
+# en: Expert: inside bar breakout
+# ar: خبير: اختراق الشمعة الداخلية
+
+expert "Inside bar"
+
+option capital = 10000
+option fee = 0.1
+
+let inside = high < prev(high) and low > prev(low)
+
+if prev(inside) and close > prev(high) then
+  buy
+  mark below "▲" color blue
+end
+if prev(inside) and close < prev(low) then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-outside-bar
+
+Expert: outside bar
+
+خبير: الشمعة الخارجية
+
+```via
+# en: Expert: outside bar
+# ar: خبير: الشمعة الخارجية
+
+expert "Outside bar"
+
+option capital = 10000
+option fee = 0.1
+
+let outside = high > prev(high) and low < prev(low)
+
+if outside and close > open then
+  buy
+  mark below "▲" color blue
+end
+if outside and close < open then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-consecutive
+
+Expert: consecutive up and down closes
+
+خبير: الإغلاقات المتتالية صعودًا وهبوطًا
+
+```via
+# en: Expert: consecutive up and down closes
+# ar: خبير: الإغلاقات المتتالية صعودًا وهبوطًا
+
+expert "Consecutive closes"
+
+option capital = 10000
+option fee = 0.1
+
+input count = 3 "Closes in a row" 1..10
+
+let ups = bars_since(close <= prev(close))
+let downs = bars_since(close >= prev(close))
+
+if ups >= count then
+  buy
+  mark below "▲" color blue
+end
+if downs >= count then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-price-channel
+
+Expert: price channel
+
+خبير: القناة السعرية
+
+```via
+# en: Expert: price channel
+# ar: خبير: القناة السعرية
+
+expert "Price channel"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 20 "Length" 5..200
+
+let top = prev(highest(high, length))
+let bottom = prev(lowest(low, length))
+draw top name "Top" color fade(blue, 0.7) as steps
+draw bottom name "Bottom" color fade(rose, 0.7) as steps
+
+if close > top then buy
+if close < bottom then sell
+```
+
+### expert-ma-price
+
+Expert: price crosses its average
+
+خبير: تقاطع السعر مع متوسطه
+
+```via
+# en: Expert: price crosses its average
+# ar: خبير: تقاطع السعر مع متوسطه
+
+expert "Price and average"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 50 "Average length" 2..400
+
+let a = avg(close, length)
+draw a name "Average" color blue
+
+if crossup(close, a) then buy
+if crossdown(close, a) then sell
+```
+
+### expert-rsi-midline
+
+Expert: RSI crosses 50
+
+خبير: تقاطع مؤشر القوة النسبية مع 50
+
+```via
+# en: Expert: RSI crosses 50
+# ar: خبير: تقاطع مؤشر القوة النسبية مع 50
+
+expert "RSI midline"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 14 "Length" 2..100
+
+let r = rsi(close, length)
+
+if crossup(r, 50) then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(r, 50) then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-pivot-reversal
+
+Expert: pivot reversal
+
+خبير: الارتداد من القمم والقيعان
+
+```via
+# en: Expert: pivot reversal
+# ar: خبير: الارتداد من القمم والقيعان
+
+expert "Pivot reversal"
+
+option capital = 10000
+option fee = 0.1
+
+input side = 4 "Bars each side" 1..20
+
+let swing_high = prev(highest(high, side * 2 + 1), side)
+let swing_low = prev(lowest(low, side * 2 + 1), side)
+let hi_level = prev(high, side) == swing_high ? prev(high, side) : prev(high, side + 1)
+let lo_level = prev(low, side) == swing_low ? prev(low, side) : prev(low, side + 1)
+
+if close > hi_level and position <= 0 then
+  buy
+  mark below "▲" color blue
+end
+if close < lo_level and position >= 0 then
+  sell
+  mark above "▼" color rose
+end
+```
+
+### expert-adx-trend
+
+Expert: ADX trend filter
+
+خبير: الاتجاه بفلتر ADX
+
+```via
+# en: Expert: ADX trend filter
+# ar: خبير: الاتجاه بفلتر ADX
+
+expert "ADX trend"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 14 "Length" 2..100
+input strength = 25 "Min ADX" 10..60
+
+let (plus, minus, strength_now) = adx(length)
+draw ema(close, 50) name "Trend average" color fade(blue, 0.6)
+
+if strength_now > strength and crossup(plus, minus) then
+  buy
+  mark below "▲" color blue
+end
+if strength_now > strength and crossdown(plus, minus) then
+  sell
+  mark above "▼" color rose
+end
+```
+
 ## Part 6. Examples: Indicators (analysis and drawing only)
 
 ### anchored-vwap-from-date

@@ -1,0 +1,20 @@
+# Expert: RSI crosses 50
+# خبير: تقاطع مؤشر القوة النسبية مع 50
+
+expert "RSI midline"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 14 "Length" 2..100
+
+let r = rsi(close, length)
+
+if crossup(r, 50) then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(r, 50) then
+  sell
+  mark above "▼" color rose
+end

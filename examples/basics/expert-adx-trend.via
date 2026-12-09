@@ -1,0 +1,22 @@
+# en: Expert: ADX trend filter
+# ar: خبير: الاتجاه بفلتر ADX
+
+expert "ADX trend"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 14 "Length" 2..100
+input strength = 25 "Min ADX" 10..60
+
+let (plus, minus, strength_now) = adx(length)
+draw ema(close, 50) name "Trend average" color fade(blue, 0.6)
+
+if strength_now > strength and crossup(plus, minus) then
+  buy
+  mark below "▲" color blue
+end
+if strength_now > strength and crossdown(plus, minus) then
+  sell
+  mark above "▼" color rose
+end

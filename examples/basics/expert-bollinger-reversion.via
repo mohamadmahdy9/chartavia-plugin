@@ -1,0 +1,17 @@
+# en: Expert: Bollinger Bands reversion
+# ar: خبير: الارتداد من نطاقات بولينجر
+
+expert "Bollinger reversion"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 20 "Length" 5..200
+input dev = 2 "Std dev" 0.5..5
+
+let (upper, middle, lower) = bands(close, length, dev)
+draw upper name "Upper" color fade(blue, 0.6)
+draw lower name "Lower" color fade(blue, 0.6)
+
+if crossup(close, lower) then buy
+if crossdown(close, upper) then sell

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Chartavia (Via Script)"
+  short_description: "Write Chartavia indicators and experts in Via"
+  brand_color: "#3540D6"
+  default_prompt: "Write a Chartavia indicator that marks RSI crossing above 30 and below 70."
+policy:
+  allow_implicit_invocation: true

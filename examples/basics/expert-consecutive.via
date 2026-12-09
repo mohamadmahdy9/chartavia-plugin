@@ -1,0 +1,21 @@
+# en: Expert: consecutive up and down closes
+# ar: خبير: الإغلاقات المتتالية صعودًا وهبوطًا
+
+expert "Consecutive closes"
+
+option capital = 10000
+option fee = 0.1
+
+input count = 3 "Closes in a row" 1..10
+
+let ups = bars_since(close <= prev(close))
+let downs = bars_since(close >= prev(close))
+
+if ups >= count then
+  buy
+  mark below "▲" color blue
+end
+if downs >= count then
+  sell
+  mark above "▼" color rose
+end
