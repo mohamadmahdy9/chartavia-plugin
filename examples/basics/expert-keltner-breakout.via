@@ -1,0 +1,19 @@
+# en: Expert: Keltner channel breakout
+# ar: خبير: اختراق قناة كيلتنر
+
+expert "Keltner breakout"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 20 "Length" 5..200
+input mult = 1.5 "ATR multiple" 0.5..5
+
+let mid = ema(close, length)
+let top = mid + atr(10) * mult
+let bottom = mid - atr(10) * mult
+draw top name "Top" color fade(blue, 0.6)
+draw bottom name "Bottom" color fade(blue, 0.6)
+
+if crossup(close, top) then buy
+if crossdown(close, bottom) then sell

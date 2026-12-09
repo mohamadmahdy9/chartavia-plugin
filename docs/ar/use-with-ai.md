@@ -43,7 +43,14 @@
 **بمشروع:** **Projects ← Create project** باسم "Via". أضف `via-for-ai.md` إلى معرفة المشروع (Project knowledge)، والصق
 `instructions.md` في تعليمات المشروع.
 
-**Claude Code:** ثبّت الإضافة، فهي تجعل Claude يجرّب كل سكربت بمترجم ڤيا الحقيقي قبل أن يعرضه عليك:
+**الأفضل: إضافة «Chartavia (Via Script)».** بعد تثبيتها اطلب أي مؤشر أو خبير آلي مباشرة: يكتبه Claude بلغة ڤيا، ويجرّبه
+بمترجم ڤيا الحقيقي، ويعطيك السكربت كاملًا.
+
+- **تطبيق Claude أو claude.ai:** نزّل
+  [`chartavia-via-skill.zip`](https://github.com/mohamadmahdy9/chartavia-plugin/raw/main/dist/chartavia-via-skill.zip)
+  (وهو أيضًا في https://chartavia.com/docs/via#plugin)، وافتح **Plugins** من القائمة الجانبية، واضغط **Add ثم Upload plugin**
+  واختر الملف. ويجب أن يكون تشغيل الكود مفعّلًا من الإعدادات (Capabilities).
+- **Claude Code:** اكتب الأمرين:
 
 </div>
 
@@ -54,7 +61,22 @@
 
 <div dir="rtl">
 
-### Cursor وCopilot وCodex وأي وكيل برمجة
+### OpenAI Codex
+
+ثبّت الإضافة نفسها في Codex (من سطر الأوامر، ويستخدم تطبيق Codex الإضافات نفسها):
+
+</div>
+
+```
+codex plugin marketplace add mohamadmahdy9/chartavia-plugin
+codex plugin add chartavia@chartavia
+```
+
+<div dir="rtl">
+
+ثم أعد تشغيل Codex واطلب ما تريد. ويمكنك أيضًا من تطبيق Codex فتح **Plugins** والبحث عن **Chartavia (Via Script)** والضغط على +.
+
+### Cursor وCopilot وأي وكيل برمجة آخر
 
 انسخ هذا المستودع (clone) وافتحه. يقرأ الوكلاء [`AGENTS.md`](../../AGENTS.md) تلقائيًا، ويستطيعون تجربة أي سكربت بالأمر
 `node tools/check.cjs my-script.via --run` (يتطلب Node 18 أو أحدث).

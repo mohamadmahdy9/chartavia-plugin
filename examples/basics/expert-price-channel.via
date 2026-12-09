@@ -1,0 +1,17 @@
+# en: Expert: price channel
+# ar: خبير: القناة السعرية
+
+expert "Price channel"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 20 "Length" 5..200
+
+let top = prev(highest(high, length))
+let bottom = prev(lowest(low, length))
+draw top name "Top" color fade(blue, 0.7) as steps
+draw bottom name "Bottom" color fade(rose, 0.7) as steps
+
+if close > top then buy
+if close < bottom then sell

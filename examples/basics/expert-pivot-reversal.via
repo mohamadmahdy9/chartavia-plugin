@@ -1,0 +1,23 @@
+# en: Expert: pivot reversal
+# ar: خبير: الارتداد من القمم والقيعان
+
+expert "Pivot reversal"
+
+option capital = 10000
+option fee = 0.1
+
+input side = 4 "Bars each side" 1..20
+
+let swing_high = prev(highest(high, side * 2 + 1), side)
+let swing_low = prev(lowest(low, side * 2 + 1), side)
+let hi_level = prev(high, side) == swing_high ? prev(high, side) : prev(high, side + 1)
+let lo_level = prev(low, side) == swing_low ? prev(low, side) : prev(low, side + 1)
+
+if close > hi_level and position <= 0 then
+  buy
+  mark below "▲" color blue
+end
+if close < lo_level and position >= 0 then
+  sell
+  mark above "▼" color rose
+end

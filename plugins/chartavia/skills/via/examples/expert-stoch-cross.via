@@ -1,0 +1,22 @@
+# Expert: Stochastic cross in the zones
+# خبير: تقاطع الاستوكاستيك في مناطق التشبع
+
+expert "Stochastic cross"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 14 "Length" 2..100
+input low_zone = 20 "Oversold" 5..50
+input high_zone = 80 "Overbought" 50..95
+
+let (k, d) = stoch(length, 3, 3)
+
+if crossup(k, d) and k < low_zone then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(k, d) and k > high_zone then
+  sell
+  mark above "▼" color rose
+end

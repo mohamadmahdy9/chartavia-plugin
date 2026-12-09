@@ -1,0 +1,15 @@
+# Expert: price crosses its average
+# خبير: تقاطع السعر مع متوسطه
+
+expert "Price and average"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 50 "Average length" 2..400
+
+let a = avg(close, length)
+draw a name "Average" color blue
+
+if crossup(close, a) then buy
+if crossdown(close, a) then sell

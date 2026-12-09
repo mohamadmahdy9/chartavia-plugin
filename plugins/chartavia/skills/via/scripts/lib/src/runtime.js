@@ -378,7 +378,7 @@ function run(p, input, opts = {}) {
         return typeof v === "number" && Number.isFinite(v) ? v : null;
     };
     // ---------- trading ----------
-    const bt = p.kind === "expert" ? newBacktest(options, n) : null;
+    const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
     let i = 0;
     const tick = (pos) => {
         if (++ops > maxOps)
@@ -754,7 +754,7 @@ function run(p, input, opts = {}) {
     return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars) };
 }
 // ---------- backtester ----------
-function newBacktest(o, n) {
+function newBacktest(o, n, magnify) {
     const capital = typeof o.capital === "number" && o.capital > 0 ? o.capital : 10000;
     const feePct = typeof o.fee === "number" && o.fee >= 0 ? o.fee : 0;
     const defSize = typeof o.size === "number" && o.size > 0 ? o.size : 100;
@@ -845,7 +845,18 @@ function newBacktest(o, n) {
                 const long = qty > 0;
                 const hitStop = stop !== null && (long ? b.low[i] <= stop : b.high[i] >= stop);
                 const hitTarget = target !== null && (long ? b.high[i] >= target : b.low[i] <= target);
-                if (hitStop)
+                let stopFirst = true;
+                if (hitStop && hitTarget && magnify) {
+                    // Both inside one bar: the smaller candles tell which came first.
+                    for (const sb of magnify(i) ?? []) {
+                        const s1 = long ? sb.low <= stop : sb.high >= stop, t1 = long ? sb.high >= target : sb.low <= target;
+                        if (s1 || t1) {
+                            stopFirst = s1;
+                            break;
+                        }
+                    }
+                }
+                if (hitStop && stopFirst)
                     close(long ? Math.min(px, stop) : Math.max(px, stop), i, t, "stop");
                 else if (hitTarget)
                     close(long ? Math.max(px, target) : Math.min(px, target), i, t, "target");

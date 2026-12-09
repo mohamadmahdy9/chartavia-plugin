@@ -1,0 +1,22 @@
+# Expert: MACD signal-line cross
+# خبير: تقاطع MACD مع خط الإشارة
+
+expert "MACD cross"
+
+option capital = 10000
+option fee = 0.1
+
+input fast = 12 "Fast" 2..100
+input slow = 26 "Slow" 3..200
+input signal = 9 "Signal" 2..50
+
+let (line, sig, hist) = macd(close, fast, slow, signal)
+
+if crossup(line, sig) then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(line, sig) then
+  sell
+  mark above "▼" color rose
+end

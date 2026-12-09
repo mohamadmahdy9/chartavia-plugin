@@ -1,0 +1,20 @@
+# en: Expert: momentum turns
+# ar: خبير: تحول الزخم
+
+expert "Momentum"
+
+option capital = 10000
+option fee = 0.1
+
+input length = 12 "Length" 2..200
+
+let m = momentum(close, length)
+
+if crossup(m, 0) then
+  buy
+  mark below "▲" color blue
+end
+if crossdown(m, 0) then
+  sell
+  mark above "▼" color rose
+end
