@@ -107,7 +107,8 @@ const M = {
         en: 'the first value of feed() must be the feed\'s name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall")',
         ar: 'القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall")',
     }),
-    bad_feed_field: (p) => ({ en: `feed "${p.name}" has no field "${p.got}" (it has: ${p.list})`, ar: `مصدر البيانات "${p.name}" ليس فيه الحقل "${p.got}" (المتاح: ${p.list})` }),
+    bad_feed_field: (p) => ({ en: `feed "${p.name}" has no field "${p.got}" (it has: ${p.list}; a levels feed is read with feed_levels())`, ar: `مصدر البيانات "${p.name}" ليس فيه الحقل "${p.got}" (المتاح: ${p.list})` }),
+    feed_not_levels: (p) => ({ en: `feed "${p.name}" is a series feed: read it with feed("${p.name}", "field"); feed_levels() reads levels feeds`, ar: `المصدر "${p.name}" مصدر قيم: اقرأه بالدالة feed("${p.name}", "الحقل")؛ أما feed_levels() فتقرأ مصادر المستويات` }),
     feed_missing: (p) => ({
         en: `no data from feed "${p.name}" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol`,
         ar: `لا توجد بيانات من المصدر "${p.name}" لهذا الرمز، لذا تعيد feed() القيمة none؛ لا يقرأ المصدر إلا المطوّر صاحبه، ويجب أن يكون قد أرسل نقاطًا لهذا الرمز`,

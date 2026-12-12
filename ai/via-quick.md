@@ -29,15 +29,15 @@ Rules that are easy to get wrong:
 - Redrawing on the last bar (Pine's `line[]` arrays): `keep ls = list()`, then `if last then` `erase(ls)` (erases every object in the list and empties it) and `push(ls, new_line(...))`. `erase_all()` / `erase_all("label")` erase everything the script drew. `restyle(id, width, style, extend, text_size)` changes a line or label later.
 - Do not name variables after built-ins or keywords: `close`, `high`, `bar`, `time`, `avg`, `blue`, `name`, `color`, `width`, `as`, `level`, `mark`, `stop`, `target`, `from`, `to`, `input`, `option`, `info`, `end`...
 - `repeat i from a to b` counts down when a > b, so `repeat k from 0 to len(xs) - 1` runs twice on an empty list. Guard it with `if len(xs) > 0 then`. Walk backwards when removing items.
-- `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 500). Text-only labels: colour `none`; size as the 7th argument `"tiny"`..`"huge"`.
+- `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 1,500). Text-only labels: colour `none`; size as the 7th argument `"tiny"`..`"huge"`.
 - Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = "B" "Type" options "A|B|C"` (value = position from 0; since Via 0.5 compare with the text: `if kind == "B" then`, and a misspelt choice is an error), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Avoid `:=` in tools (the tool then reruns on every bar). Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
-- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 4 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`).
+- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 4 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
-- Limits: 16 `draw`, 8 `level`, 500 marks, 500 lines, 500 boxes, 500 labels, 5,000 loop steps per bar, 5 million operations.
+- Limits: 16 `draw`, 8 `level`, 500 marks, 1,500 lines, 1,500 boxes, 1,500 labels, 20,000 `heat` cells, 1,000 `hbar` bars, 5,000 loop steps per bar, 5 million operations.
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
 
@@ -406,7 +406,8 @@ if len(highs) > 10 then pop_front(highs)
 `new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
 Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
-to 500 lines, 500 boxes and 500 labels; when it makes more, the oldest one is removed.
+to 1,500 lines, 1,500 boxes and 1,500 labels (500 before v0.6), 20,000 heatmap cells (`heat`) and 1,000 histogram
+bars (`hbar`); when it makes more, the oldest one is removed.
 Colours with an alpha part (`#7480ff4d`) or `fade(color, opacity)` make lines and labels see-through.
 
 Via 0.5: `restyle(id, width?, style?, extend?, text_size?)` changes a line's width, style or extend or a label's size
@@ -536,6 +537,36 @@ draw pw name "Put wall" color mint
 if crossup(close, cw) then mark above "Above call wall" color gold
 ```
 
+##### Heatmaps, horizontal histograms and price levels (v0.6)
+`heat(bar, price_low, price_high, value, max, color?)` paints one heatmap cell: a block one bar wide between two prices,
+stronger the closer `value` is to `max` (nothing at 0). Cells have no border and sit behind the candles. Up to 20,000.
+
+`hbar(price_low, price_high, size, color?, side?, text?)` draws one bar of a horizontal histogram on price levels (a
+volume or liquidity profile, open interest by strike): it starts at the chart's right edge (`"right"`, the default) or
+left edge (`"left"`) and `size` (0 to 1) is its share of the histogram's width, a quarter of the chart. Draw the bars once,
+on the last bar (`if last then`). Up to 1,000.
+
+A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 500
+levels). Choose "Price levels" when you make the feed. `feed_levels(name, back = 0)` gives this bar's list of
+`[price, value]` pairs (an empty list when there is none):
+
+```via
+indicator "Liquidity heatmap" overlay
+input step = 1.0 "Level height" 0.01..1000
+let lv = feed_levels("liq")
+let biggest = 0.0
+repeat k from 0 to len(lv) - 1
+  if len(lv) > 0 then biggest := max(biggest, get(get(lv, k), 1))
+end
+repeat k from 0 to len(lv) - 1
+  if len(lv) > 0 then
+    let p = get(get(lv, k), 0)
+    heat(bar, p, p + step, get(get(lv, k), 1), biggest, gold)
+    if last then hbar(p, p + step, get(get(lv, k), 1) / biggest, fade(blue, 0.6))
+  end
+end
+```
+
 #### 15. Drawing tools (`tool`)
 
 A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
@@ -658,8 +689,10 @@ end
 - `list_max(xs)`: Largest number in the list.
 - `list_min(xs)`: Smallest number in the list.
 - `list_sum(xs)`: Sum of the numbers in the list.
-- `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)`: Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 500 lines; the oldest goes first.
+- `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)`: Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 1,500 lines; the oldest goes first.
 - `new_box(bar1, top, bar2, bottom, color?, fill?, text?)`: Draw a filled rectangle and return its id (zones, order blocks, gaps).
+- `heat(bar, price_low, price_high, value, max, color?)`: One cell of a heatmap (v0.6): a block one bar wide from price_low to price_high, stronger the closer value is to max (none at 0). No border; it sits behind the candles and other objects. Up to 20,000 cells; the oldest go first.
+- `hbar(price_low, price_high, size, color?, side?, text?)`: One bar of a horizontal histogram on price levels (v0.6), such as a volume or liquidity profile: from the chart's right edge (side "right") or left edge ("left"), size 0 to 1 of the histogram's width (a quarter of the chart). Up to 1,000 bars; draw them on the last bar.
 - `new_label(bar, price, text, color?, where?, text_color?, size?)`: Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
 - `move(id, bar1, price1, bar2?, price2?)`: Move an object's points.
 - `stretch(id, bar2)`: Move only the right end, e.g. keep a box running to the current bar.
@@ -706,6 +739,7 @@ end
 - `symbol_has(text)`: yes when the chart's symbol contains the text (any case).
 - `other(symbol, field, back = 0)`: Another symbol's "open", "high", "low", "close", "volume" or "time" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol "US30"); up to 4 symbols. none when Chartavia has no candles for it.
 - `feed(name, field, back = 0)`: A value from your own data feed (v0.6): data you push to Chartavia from your server (options walls, real CVD, large trades...) for the chart's symbol. It gives the newest point you sent before the next bar opened (back 1 is the bar before). The name is written in quotes; up to 4 feeds. Only scripts you publish read your feeds. none when there is no data for this symbol.
+- `feed_levels(name, back = 0)`: Price levels from your own levels feed (v0.6): at this bar, a list of [price, value] pairs (up to 500) your server sent, such as liquidity by price or open interest by strike. An empty list when there is no data. Read a pair with get(get(levels, k), 0) for the price and 1 for the value.
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
 - `abs(x)`: Absolute value.
 - `min(a, b, ...)`: Smallest value.

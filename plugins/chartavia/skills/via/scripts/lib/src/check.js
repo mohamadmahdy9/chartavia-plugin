@@ -101,7 +101,7 @@ function check(p) {
                         if (otherSyms.size > other_1.MAX_OTHERS)
                             err("too_many", e, { what: "other symbols", max: other_1.MAX_OTHERS });
                     }
-                    if (fname === "feed" && e.args.length) {
+                    if ((fname === "feed" || fname === "feed_levels") && e.args.length) {
                         const a = e.args[0];
                         if (a.k === "str" && feed_1.FEED_NAME_RE.test(a.v))
                             feedSet.add(a.v);

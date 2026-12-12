@@ -1,14 +1,16 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
+exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
-exports.MAX_OBJECTS = 500; // per type; the oldest is removed when a script makes more
+exports.MAX_OBJECTS = 1500; // per type; the oldest is removed when a script makes more (was 500 before Via 0.6)
+/** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
+exports.MAX_OF = { heat: 20_000, hbar: 1000 };
 exports.MAX_LIST = 10_000;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
 /** Panels per script, counting the one cell() writes to. */
@@ -51,7 +53,14 @@ function index(xs, i) {
 }
 function grow(c, xs) { if (xs.length >= exports.MAX_LIST)
     c.fx.fail("list_limit", { max: exports.MAX_LIST }); }
-const DRAWING_TYPES = ["line", "box", "label", "vline", "hline", "circle"];
+const DRAWING_TYPES = ["line", "box", "label", "vline", "hline", "circle", "heat", "hbar"];
+/** "#rrggbb" (or a named colour already turned into one) with an alpha byte for 0..1; other forms are kept as they are. */
+function withAlpha(color, a) {
+    const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
+    if (!m)
+        return color;
+    return `#${m[1]}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, "0")}`;
+}
 /** A text size from "tiny".."huge" or 0..4; undefined when not given or not one of them. */
 const textSize = (v) => v !== undefined && isNum(v) ? CELL_SIZES[Math.max(0, Math.min(4, Math.round(v)))] : CELL_SIZES.find((x) => x === v);
 const lineWidth = (v) => (isNum(v) ? Math.max(1, Math.min(4, Math.round(v))) : 1);
@@ -215,6 +224,30 @@ exports.OBJECT_FUNCS = {
         const [x1, y1] = point(c, a, 0, "new_box"), [x2, y2] = point(c, a, 2, "new_box");
         const color = str(a[4]) ?? "#7480ff";
         return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width: 1, style: "solid", extend: "none", text: str(a[6]) });
+    }),
+    // heat(bar, price_low, price_high, value, max, color?) (Via 0.6): one cell of a heatmap, one bar wide from price_low to
+    // price_high, its colour stronger the closer value is to max. No border; drawn behind candles and other objects.
+    heat: effect(5, 6, (a, c) => {
+        const [x1, y1] = point(c, a, 0, "heat");
+        const y2 = a[2];
+        if (!isNum(y2))
+            return c.fx.fail("bad_point", { what: "heat" });
+        const v = isNum(a[3]) ? a[3] : 0, max = isNum(a[4]) && a[4] > 0 ? a[4] : 1;
+        const k = Math.max(0, Math.min(1, v / max));
+        if (k <= 0)
+            return null;
+        return c.fx.add({ type: "heat", x1, y1, x2: x1, y2, color: withAlpha(str(a[5]) ?? "#ffb547", 0.08 + 0.77 * k), width: 0, style: "solid", extend: "none" });
+    }),
+    // hbar(price_low, price_high, size, color?, side?, text?) (Via 0.6): one bar of a horizontal histogram on price levels
+    // (volume profile, liquidity, open interest...), size 0..1 of the histogram's width (a quarter of the chart), drawn
+    // from the chart's right edge ("right", default) or left edge ("left").
+    hbar: effect(3, 6, (a, c) => {
+        if (!isNum(a[0]) || !isNum(a[1]))
+            return c.fx.fail("bad_point", { what: "hbar" });
+        const len = isNum(a[2]) ? Math.max(0, Math.min(1, a[2])) : 0;
+        const where = a[4] === "left" ? "left" : "right";
+        return c.fx.add({ type: "hbar", x1: c.i, y1: a[0], x2: c.i, y2: a[1], color: str(a[3]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
+            len, where, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]) });
     }),
     // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
     // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
@@ -471,6 +504,9 @@ exports.OBJECT_FUNCS = {
     // feed(name, field, back = 0): a value the script's developer pushed to Chartavia for the chart's symbol, the newest
     // one stamped before the next bar opened; back = 1 is the bar before. The name is written in quotes.
     feed: { min: 2, max: 3, f: (a, c) => c.feed(a[0], a[1], a[2] ?? 0) },
+    // feed_levels(name, back = 0): a levels feed's price levels at this bar, a list of [price, value] pairs (heatmaps,
+    // liquidity, options walls by strike). An empty list when there is no data.
+    feed_levels: { min: 1, max: 2, f: (a, c) => c.feedLevels(a[0], a[1] ?? 0) },
     ...astro_1.ASTRO_FUNCS,
 };
 exports.OBJECT_FUNC_AR = {
@@ -478,6 +514,6 @@ exports.OBJECT_FUNC_AR = {
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
-    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed",
+    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };
