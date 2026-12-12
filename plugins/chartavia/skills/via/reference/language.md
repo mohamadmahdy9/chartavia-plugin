@@ -404,7 +404,8 @@ if len(highs) > 10 then pop_front(highs)
 `new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
 Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
-to 500 lines, 500 boxes and 500 labels; when it makes more, the oldest one is removed.
+to 1,500 lines, 1,500 boxes and 1,500 labels (500 before v0.6), 20,000 heatmap cells (`heat`) and 1,000 histogram
+bars (`hbar`); when it makes more, the oldest one is removed.
 Colours with an alpha part (`#7480ff4d`) or `fade(color, opacity)` make lines and labels see-through.
 
 Via 0.5: `restyle(id, width?, style?, extend?, text_size?)` changes a line's width, style or extend or a label's size
@@ -532,6 +533,36 @@ let pw = feed("gex", "put_wall")
 draw cw name "Call wall" color rose
 draw pw name "Put wall" color mint
 if crossup(close, cw) then mark above "Above call wall" color gold
+```
+
+### Heatmaps, horizontal histograms and price levels (v0.6)
+`heat(bar, price_low, price_high, value, max, color?)` paints one heatmap cell: a block one bar wide between two prices,
+stronger the closer `value` is to `max` (nothing at 0). Cells have no border and sit behind the candles. Up to 20,000.
+
+`hbar(price_low, price_high, size, color?, side?, text?)` draws one bar of a horizontal histogram on price levels (a
+volume or liquidity profile, open interest by strike): it starts at the chart's right edge (`"right"`, the default) or
+left edge (`"left"`) and `size` (0 to 1) is its share of the histogram's width, a quarter of the chart. Draw the bars once,
+on the last bar (`if last then`). Up to 1,000.
+
+A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 500
+levels). Choose "Price levels" when you make the feed. `feed_levels(name, back = 0)` gives this bar's list of
+`[price, value]` pairs (an empty list when there is none):
+
+```via
+indicator "Liquidity heatmap" overlay
+input step = 1.0 "Level height" 0.01..1000
+let lv = feed_levels("liq")
+let biggest = 0.0
+repeat k from 0 to len(lv) - 1
+  if len(lv) > 0 then biggest := max(biggest, get(get(lv, k), 1))
+end
+repeat k from 0 to len(lv) - 1
+  if len(lv) > 0 then
+    let p = get(get(lv, k), 0)
+    heat(bar, p, p + step, get(get(lv, k), 1), biggest, gold)
+    if last then hbar(p, p + step, get(get(lv, k), 1) / biggest, fade(blue, 0.6))
+  end
+end
 ```
 
 ## 15. Drawing tools (`tool`)

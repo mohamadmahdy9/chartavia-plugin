@@ -207,7 +207,7 @@ function run(p, input, opts = {}) {
     const paints = [];
     const alerts = [];
     const objects = new Map(); // insertion order = creation order
-    const perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [] };
+    const perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [], heat: [], hbar: [] };
     // A drawing tool keeps only what it draws on the last bar (the bars before it only build up series values).
     const tool = p.kind === "tool";
     let nextId = 1;
@@ -225,8 +225,12 @@ function run(p, input, opts = {}) {
             objects.set(id, { id, ...d });
             const q = perType[d.type];
             q.push(id);
-            if (q.length > objects_1.MAX_OBJECTS)
-                objects.delete(q.shift());
+            const lim = objects_1.MAX_OF[d.type] ?? objects_1.MAX_OBJECTS;
+            // Big lists (heatmap cells) drop their oldest in chunks, so a script making thousands of cells stays fast; the
+            // list is cut back to exactly its limit when the run ends.
+            if (q.length > lim + (lim > 2000 ? 1024 : 0))
+                for (const old of q.splice(0, q.length - lim))
+                    objects.delete(old);
             return id;
         },
         get(id) { return typeof id === "number" ? objects.get(id) : undefined; },
@@ -337,6 +341,12 @@ function run(p, input, opts = {}) {
     };
     const finish = () => {
         const more = panelStates.slice(1).map((s, k) => panelOut(s, k + 1)).filter((x) => !!x);
+        for (const t of Object.keys(perType)) {
+            const q = perType[t], lim = objects_1.MAX_OF[t] ?? objects_1.MAX_OBJECTS;
+            if (q.length > lim)
+                for (const old of q.splice(0, q.length - lim))
+                    objects.delete(old);
+        }
         return { drawings: [...objects.values()], panel: panelOut(panelStates[0], 0), ...(more.length ? { panels: more } : {}) };
     };
     const draws = p.body.filter((s) => s.k === "draw");
@@ -395,7 +405,7 @@ function run(p, input, opts = {}) {
             }
             return null;
         }
-        const k = typeof field === "string" ? d.fields.indexOf(field) : -1;
+        const k = typeof field === "string" && d.kind !== "levels" ? d.fields.indexOf(field) : -1;
         if (k < 0)
             fx.fail("bad_feed_field", { name, got: (0, objects_1.toText)(field), list: d.fields.join(", ") });
         let idx = feedIdx.get(name);
@@ -411,6 +421,36 @@ function run(p, input, opts = {}) {
             return null;
         const v = d.points[j].v[k];
         return typeof v === "number" && Number.isFinite(v) ? v : null;
+    };
+    const feedLevels = (nameV, backV) => {
+        const name = typeof nameV === "string" ? nameV : "";
+        const d = feedData.get(name);
+        if (!d || !d.points.length) {
+            if (name && !feedWarned.has(name)) {
+                feedWarned.add(name);
+                warnings.push((0, errors_1.makeError)("feed_missing", callPos, { name }));
+            }
+            return [];
+        }
+        if (d.kind !== "levels")
+            fx.fail("feed_not_levels", { name });
+        let idx = feedIdx.get(name);
+        if (!idx) {
+            idx = (0, feed_1.alignFeed)(bars.time, d.points);
+            feedIdx.set(name, idx);
+        }
+        const back = isNum(backV) ? Math.max(0, Math.trunc(backV)) : 0;
+        // An empty list (not none) when there is nothing, so len() and repeat work without a check.
+        if (i - back < 0)
+            return [];
+        const j = idx[i - back];
+        if (j < 0)
+            return [];
+        const v = d.points[j].v, out = [];
+        for (let q = 0; q + 1 < v.length; q += 2)
+            if (v[q] !== null && v[q + 1] !== null)
+                out.push([v[q], v[q + 1]]);
+        return out;
     };
     // ---------- trading ----------
     const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
@@ -588,7 +628,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue,
+            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels,
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")

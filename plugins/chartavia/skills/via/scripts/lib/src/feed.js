@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
+exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
 exports.feedNames = feedNames;
 exports.alignFeed = alignFeed;
 exports.cleanFeeds = cleanFeeds;
@@ -12,7 +12,9 @@ exports.MAX_FEED_FIELDS = 8;
 exports.FEED_NAME_RE = /^[a-z][a-z0-9_]{1,23}$/;
 /** A field's name: same rule as a feed's name. */
 exports.FEED_FIELD_RE = /^[a-z][a-z0-9_]{0,23}$/;
-const FEED_FNS = new Set(["feed", "بيانات_خاصة"]);
+/** Most price levels one point of a levels feed carries. */
+exports.MAX_FEED_LEVELS = 500;
+const FEED_FNS = new Set(["feed", "بيانات_خاصة", "feed_levels", "مستويات_خاصة"]);
 /** The feeds a script reads (their names as written in quotes), so the host loads them before the run. */
 function feedNames(program) {
     const out = new Set();
@@ -59,9 +61,22 @@ function cleanFeeds(raw) {
     for (const [name, d] of Object.entries(raw).slice(0, exports.MAX_FEEDS)) {
         if (!exports.FEED_NAME_RE.test(name) || !d || typeof d !== "object")
             continue;
-        const { fields, points } = d;
+        const { fields, points, kind } = d;
         if (!Array.isArray(fields) || !Array.isArray(points))
             continue;
+        if (kind === "levels") {
+            const list = [];
+            let last = -Infinity;
+            for (const p of points) {
+                const q = p;
+                if (!q || typeof q.time !== "number" || !Number.isFinite(q.time) || q.time <= last || !Array.isArray(q.v))
+                    continue;
+                list.push({ time: q.time, v: q.v.slice(0, 2 * exports.MAX_FEED_LEVELS).map((x) => (typeof x === "number" && Number.isFinite(x) ? x : null)) });
+                last = q.time;
+            }
+            out[name] = { fields: ["levels"], points: list, kind: "levels" };
+            continue;
+        }
         const f = fields.filter((x) => typeof x === "string" && exports.FEED_FIELD_RE.test(x)).slice(0, exports.MAX_FEED_FIELDS);
         const list = [];
         let last = -Infinity;

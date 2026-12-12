@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.shiftResult = shiftResult;
@@ -37,6 +37,7 @@ Object.defineProperty(exports, "KEYWORDS", { enumerable: true, get: function () 
 var feed_2 = require("./feed");
 Object.defineProperty(exports, "MAX_FEEDS", { enumerable: true, get: function () { return feed_2.MAX_FEEDS; } });
 Object.defineProperty(exports, "MAX_FEED_FIELDS", { enumerable: true, get: function () { return feed_2.MAX_FEED_FIELDS; } });
+Object.defineProperty(exports, "MAX_FEED_LEVELS", { enumerable: true, get: function () { return feed_2.MAX_FEED_LEVELS; } });
 Object.defineProperty(exports, "FEED_NAME_RE", { enumerable: true, get: function () { return feed_2.FEED_NAME_RE; } });
 Object.defineProperty(exports, "FEED_FIELD_RE", { enumerable: true, get: function () { return feed_2.FEED_FIELD_RE; } });
 Object.defineProperty(exports, "feedNames", { enumerable: true, get: function () { return feed_2.feedNames; } });
