@@ -467,6 +467,10 @@ exports.OBJECT_FUNCS = {
     // the newest one that opened at or before this bar; back = 1 is that symbol's candle before it. The symbol is written
     // in quotes or comes from a symbol input, so the chart can fetch its candles before the run.
     other: { min: 2, max: 3, f: (a, c) => c.other(a[0], a[1], a[2] ?? 0) },
+    // ---------- the developer's own data (Via 0.6) ----------
+    // feed(name, field, back = 0): a value the script's developer pushed to Chartavia for the chart's symbol, the newest
+    // one stamped before the next bar opened; back = 1 is the bar before. The name is written in quotes.
+    feed: { min: 2, max: 3, f: (a, c) => c.feed(a[0], a[1], a[2] ?? 0) },
     ...astro_1.ASTRO_FUNCS,
 };
 exports.OBJECT_FUNC_AR = {
@@ -474,6 +478,6 @@ exports.OBJECT_FUNC_AR = {
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
-    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other",
+    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };

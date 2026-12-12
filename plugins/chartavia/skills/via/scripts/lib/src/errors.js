@@ -103,6 +103,19 @@ const M = {
         en: `no candles for "${p.name}" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia)`,
         ar: `لا توجد شموع للرمز "${p.name}" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا)`,
     }),
+    feed_name: () => ({
+        en: 'the first value of feed() must be the feed\'s name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall")',
+        ar: 'القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall")',
+    }),
+    bad_feed_field: (p) => ({ en: `feed "${p.name}" has no field "${p.got}" (it has: ${p.list})`, ar: `مصدر البيانات "${p.name}" ليس فيه الحقل "${p.got}" (المتاح: ${p.list})` }),
+    feed_missing: (p) => ({
+        en: `no data from feed "${p.name}" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol`,
+        ar: `لا توجد بيانات من المصدر "${p.name}" لهذا الرمز، لذا تعيد feed() القيمة none؛ لا يقرأ المصدر إلا المطوّر صاحبه، ويجب أن يكون قد أرسل نقاطًا لهذا الرمز`,
+    }),
+    limit_newest: (p) => ({
+        en: `too heavy to run on all ${p.total} bars, so it ran on the newest ${p.bars} (the older bars stay empty)`,
+        ar: `السكربت أثقل من أن يُحسب على كل الشموع (${p.total})، فحُسب على أحدث ${p.bars} شمعة وبقيت الأقدم فارغة`,
+    }),
     limit_marks: () => ({ en: "more than 500 marks; extra marks were dropped", ar: "أكثر من 500 علامة؛ تم تجاهل الزائد" }),
 };
 /** Every error and warning code, for the generated error reference. */

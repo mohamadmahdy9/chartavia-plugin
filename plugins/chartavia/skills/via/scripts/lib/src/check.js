@@ -9,6 +9,7 @@ const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
 const objects_1 = require("./objects");
 const other_1 = require("./other");
+const feed_1 = require("./feed");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
 exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
 const MAX_DRAW = 16, MAX_LEVEL = 8;
@@ -39,6 +40,8 @@ function check(p) {
     // quotes or comes from a symbol input.
     const symbolInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.symbol ? [s.name] : [])));
     const otherSyms = new Set();
+    // feed(): the feed's name is written in quotes, so the host knows which feeds to load before the run.
+    const feedSet = new Set();
     const define = (name, pos, scope) => {
         if (reservedVar(name) || Object.hasOwn(lexer_1.KEYWORDS, name))
             err("reserved", pos, { name });
@@ -97,6 +100,15 @@ function check(p) {
                             err("other_symbol", a);
                         if (otherSyms.size > other_1.MAX_OTHERS)
                             err("too_many", e, { what: "other symbols", max: other_1.MAX_OTHERS });
+                    }
+                    if (fname === "feed" && e.args.length) {
+                        const a = e.args[0];
+                        if (a.k === "str" && feed_1.FEED_NAME_RE.test(a.v))
+                            feedSet.add(a.v);
+                        else
+                            err("feed_name", a);
+                        if (feedSet.size > feed_1.MAX_FEEDS)
+                            err("too_many", e, { what: "feeds", max: feed_1.MAX_FEEDS });
                     }
                     if (f.tuple && wantTuple === 0)
                         err("tuple_needed", e, { name: e.name });

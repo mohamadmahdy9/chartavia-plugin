@@ -502,6 +502,38 @@ let otherHH = oHigh > highest(prev(oHigh), 20)
 if chartHH and not otherHH then mark above "SMT" color rose
 ```
 
+### Your own data feeds (v0.6)
+`feed(name, field, back = 0)` reads data **you** send to Chartavia from your own server: options levels (GEX, call and
+put walls, max pain, implied volatility), real CVD by aggressor side, large trades, or any other numbers. Scripts never
+reach the internet; instead your server pushes the numbers to Chartavia, and Chartavia keeps them and hands them to
+your scripts like candles.
+
+1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 8 field names
+   such as `call_wall`, `put_wall`, `max_pain`), and confirm you have the right to show this data to your buyers.
+   You get a secret key once; keep it on your server only.
+2. Your server sends points to `POST https://chartavia.com/api/feeds/ingest` with the header
+   `Authorization: Bearer <key>` and a JSON body
+   `{"series": [{"s": "XAUUSD", "rows": [[time_ms, call_wall, put_wall, max_pain], ...]}]}`: one row per point, the
+   time in milliseconds (UTC) followed by the values in the order of the feed's fields (`null` for a missing value).
+   Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
+3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
+   (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
+   written in quotes, and a script reads up to 4 feeds.
+
+A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
+your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps
+the last points it has; nothing else on Chartavia is affected. A symbol you sent no points for gives `none`, with a
+warning.
+
+```via
+indicator "Options walls" overlay
+let cw = feed("gex", "call_wall")
+let pw = feed("gex", "put_wall")
+draw cw name "Call wall" color rose
+draw pw name "Put wall" color mint
+if crossup(close, cw) then mark above "Above call wall" color gold
+```
+
 ## 15. Drawing tools (`tool`)
 
 A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on

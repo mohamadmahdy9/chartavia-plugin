@@ -8,6 +8,7 @@ const builtins_1 = require("./builtins");
 const check_1 = require("./check");
 const errors_1 = require("./errors");
 const other_1 = require("./other");
+const feed_1 = require("./feed");
 const objects_1 = require("./objects");
 const LOOP_LIMIT = 5000, MAX_MARKS = 500;
 const DEFAULT_COLORS = ["#7480ff", "#f3efe7", "#ffb547", "#6fa8ff", "#ff6a8c", "#5fc9a8", "#a08cff", "#c9b48a"];
@@ -377,6 +378,40 @@ function run(p, input, opts = {}) {
         const v = field === "volume" ? b.volume ?? 0 : b[field];
         return typeof v === "number" && Number.isFinite(v) ? v : null;
     };
+    // ---------- the developer's own feeds (feed()) ----------
+    const feedData = new Map();
+    for (const [k, d] of Object.entries(opts.feeds ?? {}))
+        if (d && Array.isArray(d.points) && Array.isArray(d.fields))
+            feedData.set(k, d);
+    const feedIdx = new Map();
+    const feedWarned = new Set();
+    const feedValue = (nameV, field, backV) => {
+        const name = typeof nameV === "string" ? nameV : "";
+        const d = feedData.get(name);
+        if (!d || !d.points.length) {
+            if (name && !feedWarned.has(name)) {
+                feedWarned.add(name);
+                warnings.push((0, errors_1.makeError)("feed_missing", callPos, { name }));
+            }
+            return null;
+        }
+        const k = typeof field === "string" ? d.fields.indexOf(field) : -1;
+        if (k < 0)
+            fx.fail("bad_feed_field", { name, got: (0, objects_1.toText)(field), list: d.fields.join(", ") });
+        let idx = feedIdx.get(name);
+        if (!idx) {
+            idx = (0, feed_1.alignFeed)(bars.time, d.points);
+            feedIdx.set(name, idx);
+        }
+        const back = isNum(backV) ? Math.max(0, Math.trunc(backV)) : 0;
+        if (i - back < 0)
+            return null;
+        const j = idx[i - back];
+        if (j < 0)
+            return null;
+        const v = d.points[j].v[k];
+        return typeof v === "number" && Number.isFinite(v) ? v : null;
+    };
     // ---------- trading ----------
     const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
     let i = 0;
@@ -553,7 +588,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue,
+            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue,
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")
@@ -747,7 +782,7 @@ function run(p, input, opts = {}) {
     }
     catch (x) {
         if (x instanceof errors_1.ViaFail) {
-            return { ok: false, error: x.err, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars) };
+            return { ok: false, error: x.err, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, done: i, report: bt?.report(bars) };
         }
         throw x;
     }
