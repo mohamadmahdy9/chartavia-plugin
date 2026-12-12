@@ -367,6 +367,49 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `yes` / `no` | `نعم` / `لا` |
 | `none`      | `لاشيء`   |
 
+### Events, several values per level, session profiles (v0.6.1)
+**Several values per level.** When you make a levels feed you may name up to 8 values (for example `buy, sell` or
+`calls, puts`). Each level is then sent as `[price, buy, sell]`, and `feed_levels()` gives `[price, buy, sell]` lists.
+A levels feed made without names keeps `[price, value]`.
+
+**Events feeds** carry things that happen at a moment, such as large trades or unusual options activity. Choose
+"Events" when you make the feed, optionally with up to 8 extra number names (such as `strike`). Each row is
+`[time_ms, [[price, size, side, extra1, ...], ...]]`, every event of that millisecond in one row (up to 500), side `1`
+for buy, `-1` for sell, `0` unknown. Events are numbers only. `feed_events(name, back = 0)` gives the events inside
+this bar, oldest first, each `[time, price, size, side, extra1, ...]` (an empty list when there are none).
+
+`marker(bar, price, shape?, size?, color?, tip?)` draws a small marker: `"circle"` (default), `"up"`, `"down"`,
+`"diamond"` or `"square"`, 3 to 14 pixels. Its `tip` (your script's text, up to 80 characters) shows in the script's
+line at the top of the chart while the cursor is on that bar. Up to 3,000 markers.
+
+`hbar_at(bar, price_low, price_high, bars, color?, text?)` draws a histogram bar that starts at any bar and is `bars`
+bars long, so every session can have its own profile.
+
+```via
+indicator "Large trades" overlay
+input min_size = 20 "Smallest trade" 1..100000
+let ev = feed_events("big")
+if len(ev) > 0 then
+  repeat k from 0 to len(ev) - 1
+    let e = get(ev, k)
+    if get(e, 2) >= min_size then
+      marker(bar, get(e, 1), get(e, 3) > 0 ? "up" : "down", 10, get(e, 3) > 0 ? blue : rose, "Size " + to_text(get(e, 2)))
+    end
+  end
+end
+```
+
+**Old data.** You may send points with past times (from the year 2000 on) in batches, within the same limits per
+request; a point sent again with the same time replaces the old one. Chartavia keeps the newest 100,000 points per
+symbol of a named-values feed, 20,000 of a levels feed and 50,000 of an events feed, and up to 2,000,000 points across
+all your feeds.
+
+**Status and errors.** The **Data feeds** tab shows, for each feed, the rows accepted and refused, the last refusal and,
+on request, each symbol's newest point. The server answers `401 bad_key` (wrong key), `403 feed_off_by_admin` or
+`developer_frozen`, `409 feed_paused`, `413 too_many_rows`, `too_many_values`, `body_too_large` (8 MB) or
+`storage_full`, `400 too_many_symbols` or `no_series`, and `429 too_many_requests` with a `Retry-After` header in
+seconds. A row with a time before 2000 or more than a minute ahead is skipped and counted.
+
 ## 12. Limits and safety
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
@@ -509,7 +552,7 @@ put walls, max pain, implied volatility), real CVD by aggressor side, large trad
 reach the internet; instead your server pushes the numbers to Chartavia, and Chartavia keeps them and hands them to
 your scripts like candles.
 
-1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 8 field names
+1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 16 field names
    such as `call_wall`, `put_wall`, `max_pain`), and confirm you have the right to show this data to your buyers.
    You get a secret key once; keep it on your server only.
 2. Your server sends points to `POST https://chartavia.com/api/feeds/ingest` with the header
@@ -519,7 +562,7 @@ your scripts like candles.
    Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
 3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
    (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
-   written in quotes, and a script reads up to 4 feeds.
+   written in quotes, and a script reads up to 8 feeds.
 
 A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
 your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps
@@ -542,9 +585,9 @@ stronger the closer `value` is to `max` (nothing at 0). Cells have no border and
 `hbar(price_low, price_high, size, color?, side?, text?)` draws one bar of a horizontal histogram on price levels (a
 volume or liquidity profile, open interest by strike): it starts at the chart's right edge (`"right"`, the default) or
 left edge (`"left"`) and `size` (0 to 1) is its share of the histogram's width, a quarter of the chart. Draw the bars once,
-on the last bar (`if last then`). Up to 1,000.
+on the last bar (`if last then`). Up to 2,000.
 
-A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 500
+A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 1,000
 levels). Choose "Price levels" when you make the feed. `feed_levels(name, back = 0)` gives this bar's list of
 `[price, value]` pairs (an empty list when there is none):
 

@@ -207,7 +207,7 @@ function run(p, input, opts = {}) {
     const paints = [];
     const alerts = [];
     const objects = new Map(); // insertion order = creation order
-    const perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [], heat: [], hbar: [] };
+    const perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [], heat: [], hbar: [], mark: [] };
     // A drawing tool keeps only what it draws on the last bar (the bars before it only build up series values).
     const tool = p.kind === "tool";
     let nextId = 1;
@@ -405,7 +405,7 @@ function run(p, input, opts = {}) {
             }
             return null;
         }
-        const k = typeof field === "string" && d.kind !== "levels" ? d.fields.indexOf(field) : -1;
+        const k = typeof field === "string" && d.kind !== "levels" && d.kind !== "events" ? d.fields.indexOf(field) : -1;
         if (k < 0)
             fx.fail("bad_feed_field", { name, got: (0, objects_1.toText)(field), list: d.fields.join(", ") });
         let idx = feedIdx.get(name);
@@ -446,10 +446,52 @@ function run(p, input, opts = {}) {
         const j = idx[i - back];
         if (j < 0)
             return [];
-        const v = d.points[j].v, out = [];
-        for (let q = 0; q + 1 < v.length; q += 2)
-            if (v[q] !== null && v[q + 1] !== null)
-                out.push([v[q], v[q + 1]]);
+        // Each level is [price, value] (one field) or [price, v1, v2, ...] (Via 0.6.1, one value per field).
+        const v = d.points[j].v, w = (0, feed_1.feedStride)("levels", d.fields), out = [];
+        for (let q = 0; q + w <= v.length; q += w) {
+            if (v[q] === null)
+                continue;
+            const vals = v.slice(q + 1, q + w);
+            if (vals.every((x) => x === null))
+                continue;
+            out.push([v[q], ...vals.map((x) => (x === null ? null : x))]);
+        }
+        return out;
+    };
+    // feed_events(name, back = 0) (Via 0.6.1): the events an events feed holds inside one bar, oldest first, each a list
+    // [time, price, size, side, extra1, ...]. An empty list when there are none.
+    const feedEvents = (nameV, backV) => {
+        const name = typeof nameV === "string" ? nameV : "";
+        const d = feedData.get(name);
+        if (!d || !d.points.length) {
+            if (name && !feedWarned.has(name)) {
+                feedWarned.add(name);
+                warnings.push((0, errors_1.makeError)("feed_missing", callPos, { name }));
+            }
+            return [];
+        }
+        if (d.kind !== "events")
+            fx.fail("feed_not_events", { name });
+        let idx = feedIdx.get(name);
+        if (!idx) {
+            idx = (0, feed_1.alignFeed)(bars.time, d.points);
+            feedIdx.set(name, idx);
+        }
+        const back = isNum(backV) ? Math.max(0, Math.trunc(backV)) : 0;
+        const b = i - back;
+        if (b < 0 || idx[b] < 0)
+            return [];
+        const open = bars.time[b], w = (0, feed_1.feedStride)("events", d.fields), out = [];
+        for (let j = b > 0 ? Math.max(0, idx[b - 1] + 1) : 0; j <= idx[b] && out.length < feed_1.MAX_EVENTS; j++) {
+            const p = d.points[j];
+            if (p.time < open)
+                continue;
+            for (let q = 0; q + w <= p.v.length && out.length < feed_1.MAX_EVENTS; q += w) {
+                if (p.v[q] === null)
+                    continue;
+                out.push([p.time, ...p.v.slice(q, q + w)]);
+            }
+        }
         return out;
     };
     // ---------- trading ----------
@@ -628,7 +670,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels,
+            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels, feedEvents,
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")

@@ -9,7 +9,8 @@
 //   node check.cjs script.via --run --feed gex=gex.csv   your own data feed read with feed() (Via 0.6): a CSV with a
 //                                            header "time,field1,field2,..." (time in ms or a date); without it,
 //                                            sample values near the close stand in for each field the script reads;
-//                                            a levels feed (feed_levels) uses "time,price,value", one row per level
+//                                            a levels feed (feed_levels) uses "time,price,value" (or time,price,buy,sell...),
+//                                            one row per level; an events feed (feed_events) "time,price,size,side[,extra...]"
 //   node check.cjs - --run < script.via    read the script from stdin
 //   add --json for machine-readable output, --ar for Arabic messages
 "use strict";
@@ -92,16 +93,20 @@ args.forEach((a, i) => {
   const rows = fs.readFileSync(f, "utf8").trim().split(/\r?\n/).filter(Boolean);
   const head = rows[0].split(",").map((x) => x.trim().toLowerCase());
   const fields = head.slice(1);
-  if (fields.join(",") === "price,value") {
+  if (fields[0] === "price" && fields.length >= 2) {
+    // levels: time,price,value (or time,price,buy,sell,...), one row per level; events: time,price,size,side[,extra...],
+    // one row per event. Rows with the same time make one point.
+    const events = fields[1] === "size" && fields[2] === "side";
     const by = new Map();
     for (const r of rows.slice(1)) {
       const c = r.split(",");
       const time = /^\d+$/.test(c[0]) ? Number(c[0]) : Date.parse(c[0]);
       if (!Number.isFinite(time)) continue;
       if (!by.has(time)) by.set(time, []);
-      by.get(time).push(+c[1], +c[2]);
+      by.get(time).push(...fields.map((_, j) => (c[j + 1] === undefined || c[j + 1].trim() === "" ? null : +c[j + 1])));
     }
-    givenFeeds[k] = { fields: ["levels"], kind: "levels", points: [...by.entries()].sort((a, b) => a[0] - b[0]).map(([time, v]) => ({ time, v })) };
+    const names = events ? fields.slice(3) : fields.slice(1).join(",") === "value" ? ["levels"] : fields.slice(1);
+    givenFeeds[k] = { fields: names, kind: events ? "events" : "levels", points: [...by.entries()].sort((a, b) => a[0] - b[0]).map(([time, v]) => ({ time, v })) };
     return;
   }
   const points = rows.slice(1).map((r) => {
@@ -118,6 +123,11 @@ for (const name of scriptFeeds(s)) {
   if (new RegExp(`feed_levels\\s*\\(\\s*"${esc}"`).test(source)) {
     // Sample levels: 15 prices around the close, sizes that rise and fall.
     feeds[name] = { fields: ["levels"], kind: "levels", points: bars.map((b, i) => ({ time: b.time, v: Array.from({ length: 15 }, (_, j) => [+(b.close * (1 + (j - 7) * 0.002)).toFixed(5), Math.round(50 + 40 * Math.sin(i / 7 + j))]).flat() })) };
+    continue;
+  }
+  if (new RegExp(`feed_events\\s*\\(\\s*"${esc}"`).test(source)) {
+    // Sample events: a few trades every third bar, buys and sells, sizes 5..60.
+    feeds[name] = { fields: [], kind: "events", points: bars.filter((_, i) => i % 3 === 0).map((b, i) => ({ time: b.time + 1, v: [b.close, 5 + (i * 7) % 56, i % 2 ? -1 : 1, b.high, 30 + (i * 11) % 31, 1] })) };
     continue;
   }
   const fields = [...new Set([...source.matchAll(new RegExp(`feed\\s*\\(\\s*"${esc}"\\s*,\\s*"([a-z][a-z0-9_]*)"`, "g"))].map((m) => m[1]))];
@@ -138,7 +148,7 @@ const summary = {
   marks: r.marks.length,
   paints: r.paints.length,
   alerts: r.alerts.length,
-  objects: { vlines: r.drawings.filter((d) => d.type === "vline").length, hlines: r.drawings.filter((d) => d.type === "hline").length, circles: r.drawings.filter((d) => d.type === "circle").length, lines: r.drawings.filter((d) => d.type === "line").length, boxes: r.drawings.filter((d) => d.type === "box").length, labels: r.drawings.filter((d) => d.type === "label").length, heat: r.drawings.filter((d) => d.type === "heat").length, hbars: r.drawings.filter((d) => d.type === "hbar").length },
+  objects: { vlines: r.drawings.filter((d) => d.type === "vline").length, hlines: r.drawings.filter((d) => d.type === "hline").length, circles: r.drawings.filter((d) => d.type === "circle").length, lines: r.drawings.filter((d) => d.type === "line").length, boxes: r.drawings.filter((d) => d.type === "box").length, labels: r.drawings.filter((d) => d.type === "label").length, heat: r.drawings.filter((d) => d.type === "heat").length, hbars: r.drawings.filter((d) => d.type === "hbar").length, markers: r.drawings.filter((d) => d.type === "mark").length },
   panelCells: r.panel ? r.panel.cells.length : 0,
   lastAlerts: r.alerts.slice(-3).map((a) => a.message),
   ops: r.ops,
@@ -165,7 +175,7 @@ else {
   if (sampledFeeds.length) console.log(`  feed() data on sample values: ${sampledFeeds.join(", ")} (--feed NAME=file.csv for your real data)`);
   if (Object.keys(placed).length) console.log(`  point inputs placed for the test at bars: ${s.inputs.filter((d) => d.type === "point").map((d) => `${d.name}=${bars.findIndex((b) => b.time === placed[d.name])}`).join(", ")} (--no-points to leave them empty)`);
   const o = summary.objects;
-  if (o.lines + o.boxes + o.labels + o.vlines + o.hlines + o.circles + o.heat + o.hbars + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${o.vlines + o.hlines} vertical/horizontal line(s), ${o.circles} circle(s), ${o.heat} heatmap cell(s), ${o.hbars} histogram bar(s), ${summary.panelCells} panel cell(s)`);
+  if (o.lines + o.boxes + o.labels + o.vlines + o.hlines + o.circles + o.heat + o.hbars + o.markers + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${o.vlines + o.hlines} vertical/horizontal line(s), ${o.circles} circle(s), ${o.heat} heatmap cell(s), ${o.hbars} histogram bar(s), ${o.markers} marker(s), ${summary.panelCells} panel cell(s)`);
   if (summary.report) {
     const p = summary.report;
     console.log(`  backtest: net ${p.netProfit} (${p.netPct}%), ${p.trades} trades, win ${p.winRate}%, PF ${p.profitFactor}, max DD ${p.maxDrawdownPct}%, open: ${p.openPosition}`);

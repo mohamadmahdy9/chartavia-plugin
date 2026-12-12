@@ -41,6 +41,11 @@ function sampleFeeds(script, source) {
       out[name] = { fields: ["levels"], kind: "levels", points: data.map((b, i) => ({ time: b.time, v: Array.from({ length: 15 }, (_, j) => [b.close * (1 + (j - 7) * 0.002), 50 + 40 * Math.sin(i / 7 + j)]).flat() })) };
       continue;
     }
+    if (new RegExp(`feed_events\\s*\\(\\s*"${name}"`).test(source)) {
+      // Sample events: a few trades every third bar, buys and sells, sizes 5..60.
+      out[name] = { fields: [], kind: "events", points: data.filter((_, i) => i % 3 === 0).map((b, i) => ({ time: b.time + 1, v: [b.close, 5 + (i * 7) % 56, i % 2 ? -1 : 1, b.high, 30 + (i * 11) % 31, 1] })) };
+      continue;
+    }
     const fields = [...new Set([...source.matchAll(new RegExp(`feed\\s*\\(\\s*"${name}"\\s*,\\s*"([a-z][a-z0-9_]*)"`, "g"))].map((m) => m[1]))];
     if (fields.length) out[name] = { fields, points: data.map((b, i) => ({ time: b.time, v: fields.map((_, j) => b.close * (1 + (j % 2 ? -1 : 1) * (0.01 + 0.004 * j) + 0.002 * Math.sin(i / 9))) })) };
   }
