@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.5.0)
+# Via for AI assistants: quick version (Via 0.6.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -34,6 +34,7 @@ Rules that are easy to get wrong:
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Avoid `:=` in tools (the tool then reruns on every bar). Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
+- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 4 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`).
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
 - Limits: 16 `draw`, 8 `level`, 500 marks, 500 lines, 500 boxes, 500 labels, 5,000 loop steps per bar, 5 million operations.
@@ -503,6 +504,38 @@ let otherHH = oHigh > highest(prev(oHigh), 20)
 if chartHH and not otherHH then mark above "SMT" color rose
 ```
 
+##### Your own data feeds (v0.6)
+`feed(name, field, back = 0)` reads data **you** send to Chartavia from your own server: options levels (GEX, call and
+put walls, max pain, implied volatility), real CVD by aggressor side, large trades, or any other numbers. Scripts never
+reach the internet; instead your server pushes the numbers to Chartavia, and Chartavia keeps them and hands them to
+your scripts like candles.
+
+1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 8 field names
+   such as `call_wall`, `put_wall`, `max_pain`), and confirm you have the right to show this data to your buyers.
+   You get a secret key once; keep it on your server only.
+2. Your server sends points to `POST https://chartavia.com/api/feeds/ingest` with the header
+   `Authorization: Bearer <key>` and a JSON body
+   `{"series": [{"s": "XAUUSD", "rows": [[time_ms, call_wall, put_wall, max_pain], ...]}]}`: one row per point, the
+   time in milliseconds (UTC) followed by the values in the order of the feed's fields (`null` for a missing value).
+   Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
+3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
+   (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
+   written in quotes, and a script reads up to 4 feeds.
+
+A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
+your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps
+the last points it has; nothing else on Chartavia is affected. A symbol you sent no points for gives `none`, with a
+warning.
+
+```via
+indicator "Options walls" overlay
+let cw = feed("gex", "call_wall")
+let pw = feed("gex", "put_wall")
+draw cw name "Call wall" color rose
+draw pw name "Put wall" color mint
+if crossup(close, cw) then mark above "Above call wall" color gold
+```
+
 #### 15. Drawing tools (`tool`)
 
 A `tool` script is a drawing tool, like a Fibonacci or a Gann box, made from your own rules. It appears on
@@ -672,6 +705,7 @@ end
 - `symbol()`: The chart's symbol as text, upper case, such as "XAUUSD".
 - `symbol_has(text)`: yes when the chart's symbol contains the text (any case).
 - `other(symbol, field, back = 0)`: Another symbol's "open", "high", "low", "close", "volume" or "time" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol "US30"); up to 4 symbols. none when Chartavia has no candles for it.
+- `feed(name, field, back = 0)`: A value from your own data feed (v0.6): data you push to Chartavia from your server (options walls, real CVD, large trades...) for the chart's symbol. It gives the newest point you sent before the next bar opened (back 1 is the bar before). The name is written in quotes; up to 4 feeds. Only scripts you publish read your feeds. none when there is no data for this symbol.
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
 - `abs(x)`: Absolute value.
 - `min(a, b, ...)`: Smallest value.

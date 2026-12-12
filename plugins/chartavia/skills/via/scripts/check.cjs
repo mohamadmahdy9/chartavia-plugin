@@ -6,17 +6,20 @@
 //   node check.cjs script.via --run --bars data.csv   run on your own bars (time,open,high,low,close,volume)
 //   node check.cjs script.via --run --other US500=us500.csv   candles for a symbol the script reads with other()
 //                                            (repeat for each; without it, sample candles stand in for every other symbol)
+//   node check.cjs script.via --run --feed gex=gex.csv   your own data feed read with feed() (Via 0.6): a CSV with a
+//                                            header "time,field1,field2,..." (time in ms or a date); without it,
+//                                            sample values near the close stand in for each field the script reads
 //   node check.cjs - --run < script.via    read the script from stdin
 //   add --json for machine-readable output, --ar for Arabic messages
 "use strict";
 const fs = require("fs");
-const { compile, execute, formatError, otherSymbols, normalizeSymbol } = require("./lib/src/index.js");
+const { compile, execute, formatError, otherSymbols, normalizeSymbol, scriptFeeds } = require("./lib/src/index.js");
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
 const flag = (f) => args.includes(f);
 const opt = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
-if (!file) { console.error("usage: node check.cjs <script.via | -> [--run] [--bars file.csv] [--other NAME=file.csv] [--json] [--ar]"); process.exit(2); }
+if (!file) { console.error("usage: node check.cjs <script.via | -> [--run] [--bars file.csv] [--other NAME=file.csv] [--feed NAME=file.csv] [--json] [--ar]"); process.exit(2); }
 
 const source = file === "-" ? fs.readFileSync(0, "utf8") : fs.readFileSync(file, "utf8");
 const lang = flag("--ar") ? "ar" : "en";
@@ -79,7 +82,31 @@ const others = {};
 otherSymbols(s, placed).forEach((k, n) => {
   others[k] = given[k] ?? sampleBars(bars.length, 7 + n * 13, 100).map((b, i) => ({ ...b, time: bars[i].time }));
 });
-const r = execute(s, bars, { inputs: placed, others });
+// The developer's own feeds read with feed(): --feed NAME=file.csv, else sample values near the close for each field the
+// script names (the real data comes from the developer's server through Chartavia).
+const givenFeeds = {};
+args.forEach((a, i) => {
+  if (a !== "--feed" || !args[i + 1]?.includes("=")) return;
+  const [k, f] = args[i + 1].split("=");
+  const rows = fs.readFileSync(f, "utf8").trim().split(/\r?\n/).filter(Boolean);
+  const head = rows[0].split(",").map((x) => x.trim().toLowerCase());
+  const fields = head.slice(1);
+  const points = rows.slice(1).map((r) => {
+    const c = r.split(",");
+    const time = /^\d+$/.test(c[0]) ? Number(c[0]) : Date.parse(c[0]);
+    return { time, v: fields.map((_, j) => (c[j + 1] === undefined || c[j + 1].trim() === "" ? null : +c[j + 1])) };
+  }).filter((p) => Number.isFinite(p.time)).sort((a, b) => a.time - b.time);
+  givenFeeds[k] = { fields, points };
+});
+const feeds = {};
+for (const name of scriptFeeds(s)) {
+  if (givenFeeds[name]) { feeds[name] = givenFeeds[name]; continue; }
+  const esc = name.replace(/[^a-z0-9_]/g, "");
+  const fields = [...new Set([...source.matchAll(new RegExp(`feed\\s*\\(\\s*"${esc}"\\s*,\\s*"([a-z][a-z0-9_]*)"`, "g"))].map((m) => m[1]))];
+  if (!fields.length) continue;
+  feeds[name] = { fields, points: bars.map((b, i) => ({ time: b.time, v: fields.map((_, j) => +(b.close * (1 + (j % 2 ? -1 : 1) * (0.01 + 0.004 * j) + 0.002 * Math.sin(i / 9))).toFixed(5)) })) };
+}
+const r = execute(s, bars, { inputs: placed, others, feeds });
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]; return null; };
 const firstIdx = (arr) => arr.findIndex((v) => v !== null);
 const summary = {
@@ -116,6 +143,8 @@ else {
   console.log(`  marks: ${summary.marks}, painted bars: ${summary.paints}, alerts: ${summary.alerts}, operations: ${r.ops}`);
   const sampled = Object.keys(others).filter((k) => !given[k]);
   if (sampled.length) console.log(`  other() symbols on sample candles: ${sampled.join(", ")} (--other NAME=file.csv for real ones)`);
+  const sampledFeeds = Object.keys(feeds).filter((k) => !givenFeeds[k]);
+  if (sampledFeeds.length) console.log(`  feed() data on sample values: ${sampledFeeds.join(", ")} (--feed NAME=file.csv for your real data)`);
   if (Object.keys(placed).length) console.log(`  point inputs placed for the test at bars: ${s.inputs.filter((d) => d.type === "point").map((d) => `${d.name}=${bars.findIndex((b) => b.time === placed[d.name])}`).join(", ")} (--no-points to leave them empty)`);
   const o = summary.objects;
   if (o.lines + o.boxes + o.labels + o.vlines + o.hlines + o.circles + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${o.vlines + o.hlines} vertical/horizontal line(s), ${o.circles} circle(s), ${summary.panelCells} panel cell(s)`);

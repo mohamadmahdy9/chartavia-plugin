@@ -5,7 +5,8 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { compile, execute, formatError } = require("../plugins/chartavia/skills/via/scripts/lib/src/index.js");
+const lib = require("../plugins/chartavia/skills/via/scripts/lib/src/index.js");
+const { compile, execute, formatError } = lib;
 
 const root = path.join(__dirname, "..");
 function bars(n = 3000) {
@@ -31,12 +32,26 @@ function placePoints(script, bars) {
   pts.forEach((d, k) => { const at = pts.length > 1 ? 0.4 + 0.3 * k / (pts.length - 1) : 0.4; const b = bars[Math.floor(bars.length * at)]; if (b) { out[d.name] = b.time; out[d.name + "_price"] = b.close; } });
   return out;
 }
+// A developer's own data feeds (feed(), feed_levels()) come from his server: sample values near the close stand in.
+function sampleFeeds(script, source) {
+  if (!lib.scriptFeeds) return undefined;
+  const out = {};
+  for (const name of lib.scriptFeeds(script)) {
+    if (new RegExp(`feed_levels\\s*\\(\\s*"${name}"`).test(source)) {
+      out[name] = { fields: ["levels"], kind: "levels", points: data.map((b, i) => ({ time: b.time, v: Array.from({ length: 15 }, (_, j) => [b.close * (1 + (j - 7) * 0.002), 50 + 40 * Math.sin(i / 7 + j)]).flat() })) };
+      continue;
+    }
+    const fields = [...new Set([...source.matchAll(new RegExp(`feed\\s*\\(\\s*"${name}"\\s*,\\s*"([a-z][a-z0-9_]*)"`, "g"))].map((m) => m[1]))];
+    if (fields.length) out[name] = { fields, points: data.map((b, i) => ({ time: b.time, v: fields.map((_, j) => b.close * (1 + (j % 2 ? -1 : 1) * (0.01 + 0.004 * j) + 0.002 * Math.sin(i / 9))) })) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 let failed = 0, count = 0;
 function check(label, source) {
   count++;
   const c = compile(source);
   if (!c.ok) { failed++; console.log(`FAIL ${label}\n  ` + c.errors.map((e) => formatError(e)).join("\n  ")); return; }
-  const r = execute(c.script, data, { inputs: placePoints(c.script, data) });
+  const r = execute(c.script, data, { inputs: placePoints(c.script, data), feeds: sampleFeeds(c.script, source) });
   const visible = r.plots.some((p) => p.values.some((v) => v !== null)) || r.drawings.length || r.marks.length || r.paints.length || (r.panel && r.panel.cells.length);
   const problem = !r.ok ? formatError(r.error) : !visible ? "shows nothing on the chart" : c.script.kind === "expert" && !(r.report && r.report.trades) ? "made no trades" : "";
   if (problem) { failed++; console.log(`FAIL ${label}: ${problem}`); }

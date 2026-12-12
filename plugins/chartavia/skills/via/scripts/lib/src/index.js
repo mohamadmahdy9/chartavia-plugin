@@ -1,14 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
 exports.compile = compile;
 exports.execute = execute;
+exports.shiftResult = shiftResult;
+exports.executeNewest = executeNewest;
 exports.otherSymbols = otherSymbols;
+exports.scriptFeeds = scriptFeeds;
 exports.runSource = runSource;
 const check_1 = require("./check");
 const errors_1 = require("./errors");
 const parser_1 = require("./parser");
 const other_1 = require("./other");
+const feed_1 = require("./feed");
 const runtime_1 = require("./runtime");
 var errors_2 = require("./errors");
 Object.defineProperty(exports, "formatError", { enumerable: true, get: function () { return errors_2.formatError; } });
@@ -30,6 +34,14 @@ Object.defineProperty(exports, "POSITION_SERIES", { enumerable: true, get: funct
 Object.defineProperty(exports, "themeColor", { enumerable: true, get: function () { return builtins_1.themeColor; } });
 var lexer_1 = require("./lexer");
 Object.defineProperty(exports, "KEYWORDS", { enumerable: true, get: function () { return lexer_1.KEYWORDS; } });
+var feed_2 = require("./feed");
+Object.defineProperty(exports, "MAX_FEEDS", { enumerable: true, get: function () { return feed_2.MAX_FEEDS; } });
+Object.defineProperty(exports, "MAX_FEED_FIELDS", { enumerable: true, get: function () { return feed_2.MAX_FEED_FIELDS; } });
+Object.defineProperty(exports, "FEED_NAME_RE", { enumerable: true, get: function () { return feed_2.FEED_NAME_RE; } });
+Object.defineProperty(exports, "FEED_FIELD_RE", { enumerable: true, get: function () { return feed_2.FEED_FIELD_RE; } });
+Object.defineProperty(exports, "feedNames", { enumerable: true, get: function () { return feed_2.feedNames; } });
+Object.defineProperty(exports, "cleanFeeds", { enumerable: true, get: function () { return feed_2.cleanFeeds; } });
+Object.defineProperty(exports, "alignFeed", { enumerable: true, get: function () { return feed_2.alignFeed; } });
 var other_2 = require("./other");
 Object.defineProperty(exports, "MAX_OTHERS", { enumerable: true, get: function () { return other_2.MAX_OTHERS; } });
 Object.defineProperty(exports, "OTHER_ALIASES", { enumerable: true, get: function () { return other_2.OTHER_ALIASES; } });
@@ -37,7 +49,7 @@ Object.defineProperty(exports, "normalizeSymbol", { enumerable: true, get: funct
 Object.defineProperty(exports, "otherNeeds", { enumerable: true, get: function () { return other_2.otherNeeds; } });
 Object.defineProperty(exports, "symbolsFor", { enumerable: true, get: function () { return other_2.symbolsFor; } });
 Object.defineProperty(exports, "symbolsOf", { enumerable: true, get: function () { return other_2.symbolsOf; } });
-exports.VIA_VERSION = "0.5.0";
+exports.VIA_VERSION = "0.6.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;
@@ -65,9 +77,59 @@ function metaOf(p) {
 function execute(script, bars, opts) {
     return (0, runtime_1.run)(script.program, bars, opts);
 }
+/** The same answer for a candle list with `by` more candles in front: every bar number moves up by that many. */
+function shiftResult(r, by) {
+    if (!by)
+        return r;
+    const pad = (v) => [...Array(by).fill(null), ...v];
+    return {
+        ...r,
+        plots: r.plots.map((p) => ({ ...p, values: pad(p.values), colors: pad(p.colors) })),
+        marks: r.marks.map((m) => ({ ...m, bar: m.bar + by })),
+        paints: r.paints.map((m) => ({ ...m, bar: m.bar + by })),
+        alerts: r.alerts.map((m) => ({ ...m, bar: m.bar + by })),
+        drawings: r.drawings.map((d) => ({ ...d, x1: d.x1 + by, x2: d.x2 + by })),
+    };
+}
+/**
+ * Runs an indicator so the newest bars always get an answer. A run goes oldest to newest, so a script too heavy for
+ * every bar used to stop part way and leave the newest bars (the ones on screen) empty. When an indicator stops on the
+ * operation or time limit, it runs again on only the newest bars that fit in the same limits, and the answer is moved
+ * back onto the full bar list with a `limit_newest` warning. Experts (their backtest needs every bar) and tools keep the
+ * plain run. `others` candles are matched by time, so they need no cutting.
+ */
+function executeNewest(script, bars, opts = {}) {
+    const n = bars.length;
+    const limits = { maxOps: opts.maxOps ?? (0, runtime_1.defaultMaxOps)(n), maxMs: opts.maxMs ?? (0, runtime_1.defaultMaxMs)(n) };
+    const first = (0, runtime_1.run)(script.program, bars, { ...opts, ...limits });
+    if (first.ok || script.kind !== "indicator" || !first.error || !["op_limit", "time_limit"].includes(first.error.code))
+        return first;
+    let done = first.done ?? 0;
+    let r = first;
+    // Each try keeps 85% of the bars the last one finished, so the newest bars fit with some room; at most three tries.
+    for (let t = 0; t < 3 && done > 1; t++) {
+        const keep = Math.floor(done * 0.85);
+        if (keep < 1)
+            break;
+        const from = n - keep;
+        r = (0, runtime_1.run)(script.program, bars.slice(from), { ...opts, ...limits });
+        if (r.ok) {
+            const w = (0, errors_1.makeError)("limit_newest", first.error, { total: n.toLocaleString("en-US"), bars: keep.toLocaleString("en-US") });
+            return { ...shiftResult(r, from), warnings: [w, ...r.warnings] };
+        }
+        if (!r.error || !["op_limit", "time_limit"].includes(r.error.code))
+            break;
+        done = Math.min(r.done ?? 0, keep - 1);
+    }
+    return first;
+}
 /** The other symbols a script reads with other(), with these input values: the host fetches their candles first. */
 function otherSymbols(script, inputs) {
     return (0, other_1.symbolsOf)(script.program, inputs);
+}
+/** The developer feeds a script reads with feed(): the host loads their data for the chart's symbol first. */
+function scriptFeeds(script) {
+    return (0, feed_1.feedNames)(script.program);
 }
 /** Compile and run in one step. */
 function runSource(source, bars, opts) {
