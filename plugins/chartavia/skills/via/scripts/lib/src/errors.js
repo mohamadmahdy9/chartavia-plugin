@@ -108,7 +108,8 @@ const M = {
         ar: 'القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall")',
     }),
     bad_feed_field: (p) => ({ en: `feed "${p.name}" has no field "${p.got}" (it has: ${p.list}; a levels feed is read with feed_levels())`, ar: `مصدر البيانات "${p.name}" ليس فيه الحقل "${p.got}" (المتاح: ${p.list})` }),
-    feed_not_levels: (p) => ({ en: `feed "${p.name}" is a series feed: read it with feed("${p.name}", "field"); feed_levels() reads levels feeds`, ar: `المصدر "${p.name}" مصدر قيم: اقرأه بالدالة feed("${p.name}", "الحقل")؛ أما feed_levels() فتقرأ مصادر المستويات` }),
+    feed_not_levels: (p) => ({ en: `feed "${p.name}" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events)`, ar: `المصدر "${p.name}" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث)` }),
+    feed_not_events: (p) => ({ en: `feed "${p.name}" is not an events feed: feed_events() reads events feeds only (feed() reads series, feed_levels() reads levels)`, ar: `المصدر "${p.name}" ليس مصدر أحداث: الدالة feed_events() تقرأ مصادر الأحداث فقط (feed() للقيم، وfeed_levels() للمستويات)` }),
     feed_missing: (p) => ({
         en: `no data from feed "${p.name}" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol`,
         ar: `لا توجد بيانات من المصدر "${p.name}" لهذا الرمز، لذا تعيد feed() القيمة none؛ لا يقرأ المصدر إلا المطوّر صاحبه، ويجب أن يكون قد أرسل نقاطًا لهذا الرمز`,

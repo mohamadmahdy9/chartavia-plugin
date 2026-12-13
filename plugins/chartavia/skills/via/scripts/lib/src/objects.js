@@ -6,11 +6,11 @@ exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
+exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 1500; // per type; the oldest is removed when a script makes more (was 500 before Via 0.6)
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
-exports.MAX_OF = { heat: 20_000, hbar: 1000 };
+exports.MAX_OF = { heat: 20_000, hbar: 2000, mark: 3000 };
 exports.MAX_LIST = 10_000;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
 /** Panels per script, counting the one cell() writes to. */
@@ -53,7 +53,7 @@ function index(xs, i) {
 }
 function grow(c, xs) { if (xs.length >= exports.MAX_LIST)
     c.fx.fail("list_limit", { max: exports.MAX_LIST }); }
-const DRAWING_TYPES = ["line", "box", "label", "vline", "hline", "circle", "heat", "hbar"];
+const DRAWING_TYPES = ["line", "box", "label", "vline", "hline", "circle", "heat", "hbar", "mark"];
 /** "#rrggbb" (or a named colour already turned into one) with an alpha byte for 0..1; other forms are kept as they are. */
 function withAlpha(color, a) {
     const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
@@ -248,6 +248,25 @@ exports.OBJECT_FUNCS = {
         const where = a[4] === "left" ? "left" : "right";
         return c.fx.add({ type: "hbar", x1: c.i, y1: a[0], x2: c.i, y2: a[1], color: str(a[3]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
             len, where, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]) });
+    }),
+    // hbar_at(bar, price_low, price_high, bars, color?, text?) (Via 0.6.1): a histogram bar that starts at any bar and is
+    // `bars` bars long (fractions allowed), e.g. a volume profile for each session.
+    hbar_at: effect(4, 6, (a, c) => {
+        const [x1, y1] = point(c, a, 0, "hbar_at");
+        if (!isNum(a[2]))
+            return c.fx.fail("bad_point", { what: "hbar_at" });
+        const len = isNum(a[3]) ? Math.max(0, Math.min(5000, a[3])) : 0;
+        return c.fx.add({ type: "hbar", x1, y1, x2: x1, y2: a[2], color: str(a[4]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
+            len, at: true, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 40) });
+    }),
+    // marker(bar, price, shape?, size?, color?, tip?) (Via 0.6.1): a small marker ("circle", "up", "down", "diamond",
+    // "square"; size 3..14 pixels) whose tip text shows in the script's legend when the cursor is on its bar.
+    marker: effect(2, 6, (a, c) => {
+        const [x1, y1] = point(c, a, 0, "marker");
+        const shape = ["circle", "up", "down", "diamond", "square"].find((w) => w === a[2]) ?? "circle";
+        const size = isNum(a[3]) ? Math.max(3, Math.min(14, Math.round(a[3]))) : 6;
+        const tip = a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 80);
+        return c.fx.add({ type: "mark", x1, y1, x2: x1, y2: y1, color: str(a[4]) ?? "#ffb547", width: size, style: "solid", extend: "none", shape, text: tip });
     }),
     // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
     // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
@@ -507,6 +526,9 @@ exports.OBJECT_FUNCS = {
     // feed_levels(name, back = 0): a levels feed's price levels at this bar, a list of [price, value] pairs (heatmaps,
     // liquidity, options walls by strike). An empty list when there is no data.
     feed_levels: { min: 1, max: 2, f: (a, c) => c.feedLevels(a[0], a[1] ?? 0) },
+    // feed_events(name, back = 0) (Via 0.6.1): an events feed's events inside this bar, each [time, price, size, side,
+    // extra1, ...] (side 1 buy, -1 sell, 0 unknown). At most 500; an empty list when there are none.
+    feed_events: { min: 1, max: 2, f: (a, c) => c.feedEvents(a[0], a[1] ?? 0) },
     ...astro_1.ASTRO_FUNCS,
 };
 exports.OBJECT_FUNC_AR = {
@@ -514,6 +536,6 @@ exports.OBJECT_FUNC_AR = {
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
-    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar",
+    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };

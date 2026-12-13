@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.6.0)
+# Via for AI assistants: quick version (Via 0.6.1)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -34,7 +34,7 @@ Rules that are easy to get wrong:
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Avoid `:=` in tools (the tool then reruns on every bar). Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
-- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 4 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar.
+- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 8 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar. Via 0.6.1: a levels feed with value names gives `[price, v1, v2, ...]` lists; events feeds: `feed_events("big")` gives this bar's events `[time, price, size, side, extra...]` (empty list when none; wrap `repeat` in `if len(ev) > 0`); `marker(bar, price, "up"|"down"|"circle"|"diamond"|"square", size, color, tip)` draws a marker whose tip shows on hover; `hbar_at(bar, lo, hi, bars, color, text)` draws a histogram bar from any bar. Test with `--feed big=big.csv` (`time,price,size,side`).
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
 - Limits: 16 `draw`, 8 `level`, 500 marks, 1,500 lines, 1,500 boxes, 1,500 labels, 20,000 `heat` cells, 1,000 `hbar` bars, 5,000 loop steps per bar, 5 million operations.
@@ -511,7 +511,7 @@ put walls, max pain, implied volatility), real CVD by aggressor side, large trad
 reach the internet; instead your server pushes the numbers to Chartavia, and Chartavia keeps them and hands them to
 your scripts like candles.
 
-1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 8 field names
+1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 16 field names
    such as `call_wall`, `put_wall`, `max_pain`), and confirm you have the right to show this data to your buyers.
    You get a secret key once; keep it on your server only.
 2. Your server sends points to `POST https://chartavia.com/api/feeds/ingest` with the header
@@ -521,7 +521,7 @@ your scripts like candles.
    Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
 3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
    (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
-   written in quotes, and a script reads up to 4 feeds.
+   written in quotes, and a script reads up to 8 feeds.
 
 A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
 your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps
@@ -544,9 +544,9 @@ stronger the closer `value` is to `max` (nothing at 0). Cells have no border and
 `hbar(price_low, price_high, size, color?, side?, text?)` draws one bar of a horizontal histogram on price levels (a
 volume or liquidity profile, open interest by strike): it starts at the chart's right edge (`"right"`, the default) or
 left edge (`"left"`) and `size` (0 to 1) is its share of the histogram's width, a quarter of the chart. Draw the bars once,
-on the last bar (`if last then`). Up to 1,000.
+on the last bar (`if last then`). Up to 2,000.
 
-A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 500
+A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 1,000
 levels). Choose "Price levels" when you make the feed. `feed_levels(name, back = 0)` gives this bar's list of
 `[price, value]` pairs (an empty list when there is none):
 
@@ -693,6 +693,8 @@ end
 - `new_box(bar1, top, bar2, bottom, color?, fill?, text?)`: Draw a filled rectangle and return its id (zones, order blocks, gaps).
 - `heat(bar, price_low, price_high, value, max, color?)`: One cell of a heatmap (v0.6): a block one bar wide from price_low to price_high, stronger the closer value is to max (none at 0). No border; it sits behind the candles and other objects. Up to 20,000 cells; the oldest go first.
 - `hbar(price_low, price_high, size, color?, side?, text?)`: One bar of a horizontal histogram on price levels (v0.6), such as a volume or liquidity profile: from the chart's right edge (side "right") or left edge ("left"), size 0 to 1 of the histogram's width (a quarter of the chart). Up to 1,000 bars; draw them on the last bar.
+- `hbar_at(bar, price_low, price_high, bars, color?, text?)`: A horizontal histogram bar that starts at any bar (v0.6.1) and is `bars` bars long (fractions allowed), so each session can have its own profile. A bar here counts toward the 2,000 histogram bars a script may keep.
+- `marker(bar, price, shape?, size?, color?, tip?)`: A small marker at a bar and price (v0.6.1): shape "circle", "up", "down", "diamond" or "square", size 3 to 14 pixels. Its tip (up to 80 characters) shows in the script's legend when the cursor is on its bar. Up to 3,000 markers.
 - `new_label(bar, price, text, color?, where?, text_color?, size?)`: Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
 - `move(id, bar1, price1, bar2?, price2?)`: Move an object's points.
 - `stretch(id, bar2)`: Move only the right end, e.g. keep a box running to the current bar.
@@ -739,7 +741,8 @@ end
 - `symbol_has(text)`: yes when the chart's symbol contains the text (any case).
 - `other(symbol, field, back = 0)`: Another symbol's "open", "high", "low", "close", "volume" or "time" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol "US30"); up to 4 symbols. none when Chartavia has no candles for it.
 - `feed(name, field, back = 0)`: A value from your own data feed (v0.6): data you push to Chartavia from your server (options walls, real CVD, large trades...) for the chart's symbol. It gives the newest point you sent before the next bar opened (back 1 is the bar before). The name is written in quotes; up to 4 feeds. Only scripts you publish read your feeds. none when there is no data for this symbol.
-- `feed_levels(name, back = 0)`: Price levels from your own levels feed (v0.6): at this bar, a list of [price, value] pairs (up to 500) your server sent, such as liquidity by price or open interest by strike. An empty list when there is no data. Read a pair with get(get(levels, k), 0) for the price and 1 for the value.
+- `feed_levels(name, back = 0)`: Price levels from your own levels feed (v0.6): at this bar, a list of levels (up to 1,000) your server sent, each [price, value] or, when the feed has several value names (v0.6.1), [price, v1, v2, ...] up to 8 values, such as liquidity by price or open interest by strike. An empty list when there is no data. Read a pair with get(get(levels, k), 0) for the price and 1 for the value.
+- `feed_events(name, back = 0)`: Events from your own events feed (v0.6.1): the events your server sent inside this bar, oldest first, each [time, price, size, side, extra1, ...] (side 1 buy, -1 sell, 0 unknown), at most 500. An empty list when there are none. Numbers only, such as large trades or unusual options activity.
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
 - `abs(x)`: Absolute value.
 - `min(a, b, ...)`: Smallest value.

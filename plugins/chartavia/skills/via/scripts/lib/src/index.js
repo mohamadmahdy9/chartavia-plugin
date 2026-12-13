@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.MAX_TOOL_POINTS = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.shiftResult = shiftResult;
@@ -38,6 +38,11 @@ var feed_2 = require("./feed");
 Object.defineProperty(exports, "MAX_FEEDS", { enumerable: true, get: function () { return feed_2.MAX_FEEDS; } });
 Object.defineProperty(exports, "MAX_FEED_FIELDS", { enumerable: true, get: function () { return feed_2.MAX_FEED_FIELDS; } });
 Object.defineProperty(exports, "MAX_FEED_LEVELS", { enumerable: true, get: function () { return feed_2.MAX_FEED_LEVELS; } });
+Object.defineProperty(exports, "MAX_LEVEL_VALUES", { enumerable: true, get: function () { return feed_2.MAX_LEVEL_VALUES; } });
+Object.defineProperty(exports, "MAX_EVENT_FIELDS", { enumerable: true, get: function () { return feed_2.MAX_EVENT_FIELDS; } });
+Object.defineProperty(exports, "MAX_EVENTS", { enumerable: true, get: function () { return feed_2.MAX_EVENTS; } });
+Object.defineProperty(exports, "feedStride", { enumerable: true, get: function () { return feed_2.feedStride; } });
+Object.defineProperty(exports, "maxPointValues", { enumerable: true, get: function () { return feed_2.maxPointValues; } });
 Object.defineProperty(exports, "FEED_NAME_RE", { enumerable: true, get: function () { return feed_2.FEED_NAME_RE; } });
 Object.defineProperty(exports, "FEED_FIELD_RE", { enumerable: true, get: function () { return feed_2.FEED_FIELD_RE; } });
 Object.defineProperty(exports, "feedNames", { enumerable: true, get: function () { return feed_2.feedNames; } });
@@ -50,7 +55,7 @@ Object.defineProperty(exports, "normalizeSymbol", { enumerable: true, get: funct
 Object.defineProperty(exports, "otherNeeds", { enumerable: true, get: function () { return other_2.otherNeeds; } });
 Object.defineProperty(exports, "symbolsFor", { enumerable: true, get: function () { return other_2.symbolsFor; } });
 Object.defineProperty(exports, "symbolsOf", { enumerable: true, get: function () { return other_2.symbolsOf; } });
-exports.VIA_VERSION = "0.6.0";
+exports.VIA_VERSION = "0.6.1";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;

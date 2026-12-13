@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.6.0)
+# Via for AI assistants: complete kit (Via 0.6.1)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -34,7 +34,7 @@ Rules that are easy to get wrong:
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Avoid `:=` in tools (the tool then reruns on every bar). Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
-- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 4 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar.
+- Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 8 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar. Via 0.6.1: a levels feed with value names gives `[price, v1, v2, ...]` lists; events feeds: `feed_events("big")` gives this bar's events `[time, price, size, side, extra...]` (empty list when none; wrap `repeat` in `if len(ev) > 0`); `marker(bar, price, "up"|"down"|"circle"|"diamond"|"square", size, color, tip)` draws a marker whose tip shows on hover; `hbar_at(bar, lo, hi, bars, color, text)` draws a histogram bar from any bar. Test with `--feed big=big.csv` (`time,price,size,side`).
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
 - Limits: 16 `draw`, 8 `level`, 500 marks, 1,500 lines, 1,500 boxes, 1,500 labels, 20,000 `heat` cells, 1,000 `hbar` bars, 5,000 loop steps per bar, 5 million operations.
@@ -412,6 +412,49 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `yes` / `no` | `نعم` / `لا` |
 | `none`      | `لاشيء`   |
 
+##### Events, several values per level, session profiles (v0.6.1)
+**Several values per level.** When you make a levels feed you may name up to 8 values (for example `buy, sell` or
+`calls, puts`). Each level is then sent as `[price, buy, sell]`, and `feed_levels()` gives `[price, buy, sell]` lists.
+A levels feed made without names keeps `[price, value]`.
+
+**Events feeds** carry things that happen at a moment, such as large trades or unusual options activity. Choose
+"Events" when you make the feed, optionally with up to 8 extra number names (such as `strike`). Each row is
+`[time_ms, [[price, size, side, extra1, ...], ...]]`, every event of that millisecond in one row (up to 500), side `1`
+for buy, `-1` for sell, `0` unknown. Events are numbers only. `feed_events(name, back = 0)` gives the events inside
+this bar, oldest first, each `[time, price, size, side, extra1, ...]` (an empty list when there are none).
+
+`marker(bar, price, shape?, size?, color?, tip?)` draws a small marker: `"circle"` (default), `"up"`, `"down"`,
+`"diamond"` or `"square"`, 3 to 14 pixels. Its `tip` (your script's text, up to 80 characters) shows in the script's
+line at the top of the chart while the cursor is on that bar. Up to 3,000 markers.
+
+`hbar_at(bar, price_low, price_high, bars, color?, text?)` draws a histogram bar that starts at any bar and is `bars`
+bars long, so every session can have its own profile.
+
+```via
+indicator "Large trades" overlay
+input min_size = 20 "Smallest trade" 1..100000
+let ev = feed_events("big")
+if len(ev) > 0 then
+  repeat k from 0 to len(ev) - 1
+    let e = get(ev, k)
+    if get(e, 2) >= min_size then
+      marker(bar, get(e, 1), get(e, 3) > 0 ? "up" : "down", 10, get(e, 3) > 0 ? blue : rose, "Size " + to_text(get(e, 2)))
+    end
+  end
+end
+```
+
+**Old data.** You may send points with past times (from the year 2000 on) in batches, within the same limits per
+request; a point sent again with the same time replaces the old one. Chartavia keeps the newest 100,000 points per
+symbol of a named-values feed, 20,000 of a levels feed and 50,000 of an events feed, and up to 2,000,000 points across
+all your feeds.
+
+**Status and errors.** The **Data feeds** tab shows, for each feed, the rows accepted and refused, the last refusal and,
+on request, each symbol's newest point. The server answers `401 bad_key` (wrong key), `403 feed_off_by_admin` or
+`developer_frozen`, `409 feed_paused`, `413 too_many_rows`, `too_many_values`, `body_too_large` (8 MB) or
+`storage_full`, `400 too_many_symbols` or `no_series`, and `429 too_many_requests` with a `Retry-After` header in
+seconds. A row with a time before 2000 or more than a minute ahead is skipped and counted.
+
 #### 12. Limits and safety
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
@@ -554,7 +597,7 @@ put walls, max pain, implied volatility), real CVD by aggressor side, large trad
 reach the internet; instead your server pushes the numbers to Chartavia, and Chartavia keeps them and hands them to
 your scripts like candles.
 
-1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 8 field names
+1. In the Store's developer page, open **Data feeds**, create a feed (a name such as `gex` and up to 16 field names
    such as `call_wall`, `put_wall`, `max_pain`), and confirm you have the right to show this data to your buyers.
    You get a secret key once; keep it on your server only.
 2. Your server sends points to `POST https://chartavia.com/api/feeds/ingest` with the header
@@ -564,7 +607,7 @@ your scripts like candles.
    Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
 3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
    (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
-   written in quotes, and a script reads up to 4 feeds.
+   written in quotes, and a script reads up to 8 feeds.
 
 A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
 your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps
@@ -587,9 +630,9 @@ stronger the closer `value` is to `max` (nothing at 0). Cells have no border and
 `hbar(price_low, price_high, size, color?, side?, text?)` draws one bar of a horizontal histogram on price levels (a
 volume or liquidity profile, open interest by strike): it starts at the chart's right edge (`"right"`, the default) or
 left edge (`"left"`) and `size` (0 to 1) is its share of the histogram's width, a quarter of the chart. Draw the bars once,
-on the last bar (`if last then`). Up to 1,000.
+on the last bar (`if last then`). Up to 2,000.
 
-A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 500
+A **levels feed** sends price levels instead of named values: each row is `[time_ms, [[price, value], ...]]` (up to 1,000
 levels). Choose "Price levels" when you make the feed. `feed_levels(name, back = 0)` gives this bar's list of
 `[price, value]` pairs (an empty list when there is none):
 
@@ -787,6 +830,8 @@ end
 | `new_box(bar1, top, bar2, bottom, color?, fill?, text?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15))` |
 | `heat(bar, price_low, price_high, value, max, color?)` | One cell of a heatmap (v0.6): a block one bar wide from price_low to price_high, stronger the closer value is to max (none at 0). No border; it sits behind the candles and other objects. Up to 20,000 cells; the oldest go first. <br>خلية واحدة من خريطة حرارية (الإصدار 0.6): مستطيل بعرض شمعة واحدة من price_low إلى price_high، يقوى لونه كلما اقتربت value من max (ولا يُرسم عند الصفر). بلا إطار، ويظهر خلف الشموع والعناصر الأخرى. حتى 20,000 خلية، ويُزال الأقدم. | `heat(bar, p, p + step, size, biggest, gold)` |
 | `hbar(price_low, price_high, size, color?, side?, text?)` | One bar of a horizontal histogram on price levels (v0.6), such as a volume or liquidity profile: from the chart's right edge (side "right") or left edge ("left"), size 0 to 1 of the histogram's width (a quarter of the chart). Up to 1,000 bars; draw them on the last bar. <br>عمود واحد من هيستوجرام أفقي على مستويات السعر (الإصدار 0.6)، مثل بروفايل الحجم أو السيولة: من الحافة اليمنى للشارت (side = "right") أو اليسرى ("left")، وsize من 0 إلى 1 من عرض الهيستوجرام (ربع الشارت). حتى 1,000 عمود، وارسمها عند آخر شمعة. | `if last then hbar(p, p + step, size / biggest, blue)` |
+| `hbar_at(bar, price_low, price_high, bars, color?, text?)` | A horizontal histogram bar that starts at any bar (v0.6.1) and is `bars` bars long (fractions allowed), so each session can have its own profile. A bar here counts toward the 2,000 histogram bars a script may keep. <br>عمود هيستوجرام أفقي يبدأ من أي شمعة (الإصدار 0.6.1) وطوله bars شمعة (يقبل الكسور)، فيكون لكل جلسة بروفايل خاص بها. ويُحسب ضمن 2000 عمود يحتفظ بها السكربت. | `hbar_at(bar - 20, 2650, 2651, 6.5, blue, "1.2K")` |
+| `marker(bar, price, shape?, size?, color?, tip?)` | A small marker at a bar and price (v0.6.1): shape "circle", "up", "down", "diamond" or "square", size 3 to 14 pixels. Its tip (up to 80 characters) shows in the script's legend when the cursor is on its bar. Up to 3,000 markers. <br>علامة صغيرة عند شمعة وسعر (الإصدار 0.6.1): الشكل "circle" أو "up" أو "down" أو "diamond" أو "square"، والحجم من 3 إلى 14 بكسل. ويظهر نصها (حتى 80 حرفًا) في سطر السكربت عند وقوف المؤشر على شمعتها. حتى 3000 علامة. | `marker(bar, 2651.5, "up", 8, blue, "Large buy 40")` |
 | `new_label(bar, price, text, color?, where?, text_color?, size?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا (none) يظهر النص وحده. الحجم (ڤيا 0.5): tiny أو small أو normal أو large أو huge أو من 0 إلى 4. | `new_label(bar, high, "HH", none, "above", gold, "large")` |
 | `move(id, bar1, price1, bar2?, price2?)` | Move an object's points. <br>يحرّك نقاط الرسمة. |  |
 | `stretch(id, bar2)` | Move only the right end, e.g. keep a box running to the current bar. <br>يحرّك الطرف الأيمن فقط، كأنك تمدّ صندوقًا حتى الشمعة الحالية. | `stretch(zone, bar)` |
@@ -848,7 +893,8 @@ end
 | `symbol_has(text)` | yes when the chart's symbol contains the text (any case). <br>نعم إن احتوى رمز الشارت على النص (بأي حالة أحرف). | `symbol_has("XAU") or symbol_has("GOLD")` |
 | `other(symbol, field, back = 0)` | Another symbol's "open", "high", "low", "close", "volume" or "time" on the chart's timeframe: its newest candle that opened at or before this bar (back 1 is its candle before that). The symbol is written in quotes or comes from a symbol input (input pair = symbol "US30"); up to 4 symbols. none when Chartavia has no candles for it. <br>قيمة "open" أو "high" أو "low" أو "close" أو "volume" أو "time" لرمز آخر على إطار الشارت الزمني: أحدث شمعة له افتُتحت عند هذه الشمعة أو قبلها (back = 1 الشمعة التي قبلها). يُكتب الرمز بين علامتي تنصيص أو يأتي من مدخل رمز (input pair = symbol "US30")؛ وحتى 4 رموز. وتكون none إن لم تتوفر شموع لهذا الرمز على شارتاڤيا. | `other("US500", "high")` |
 | `feed(name, field, back = 0)` | A value from your own data feed (v0.6): data you push to Chartavia from your server (options walls, real CVD, large trades...) for the chart's symbol. It gives the newest point you sent before the next bar opened (back 1 is the bar before). The name is written in quotes; up to 4 feeds. Only scripts you publish read your feeds. none when there is no data for this symbol. <br>قيمة من مصدر بياناتك الخاص (الإصدار 0.6): بيانات ترسلها إلى شارتاڤيا من خادمك (جدران الأوبشن، CVD حقيقي، الصفقات الكبيرة...) لرمز الشارت. تعطي أحدث نقطة أرسلتها قبل افتتاح الشمعة التالية (back = 1 الشمعة السابقة). يُكتب الاسم بين علامتي تنصيص؛ وحتى 4 مصادر. لا يقرأ مصادرك إلا السكربتات التي تنشرها أنت. وتكون none إن لم تتوفر بيانات لهذا الرمز. | `feed("gex", "call_wall")` |
-| `feed_levels(name, back = 0)` | Price levels from your own levels feed (v0.6): at this bar, a list of [price, value] pairs (up to 500) your server sent, such as liquidity by price or open interest by strike. An empty list when there is no data. Read a pair with get(get(levels, k), 0) for the price and 1 for the value. <br>مستويات سعر من مصدر المستويات الخاص بك (الإصدار 0.6): عند هذه الشمعة قائمة أزواج [السعر، القيمة] (حتى 500) أرسلها خادمك، مثل السيولة عند كل سعر أو العقود المفتوحة عند كل سعر تنفيذ. وتكون قائمة فارغة إن لم تتوفر بيانات. اقرأ الزوج بـ get(get(levels, k), 0) للسعر و1 للقيمة. | `let lv = feed_levels("liq")` |
+| `feed_levels(name, back = 0)` | Price levels from your own levels feed (v0.6): at this bar, a list of levels (up to 1,000) your server sent, each [price, value] or, when the feed has several value names (v0.6.1), [price, v1, v2, ...] up to 8 values, such as liquidity by price or open interest by strike. An empty list when there is no data. Read a pair with get(get(levels, k), 0) for the price and 1 for the value. <br>مستويات سعر من مصدر المستويات الخاص بك (الإصدار 0.6): عند هذه الشمعة قائمة مستويات (حتى 1000) أرسلها خادمك، كل مستوى [السعر، القيمة]، أو [السعر، ق1، ق2، ...] حتى 8 قيم إذا كان للمصدر عدة أسماء قيم (الإصدار 0.6.1)، مثل السيولة عند كل سعر أو العقود المفتوحة عند كل سعر تنفيذ. وتكون قائمة فارغة إن لم تتوفر بيانات. اقرأ الزوج بـ get(get(levels, k), 0) للسعر و1 للقيمة. | `let lv = feed_levels("liq")` |
+| `feed_events(name, back = 0)` | Events from your own events feed (v0.6.1): the events your server sent inside this bar, oldest first, each [time, price, size, side, extra1, ...] (side 1 buy, -1 sell, 0 unknown), at most 500. An empty list when there are none. Numbers only, such as large trades or unusual options activity. <br>أحداث من مصدر الأحداث الخاص بك (الإصدار 0.6.1): الأحداث التي أرسلها خادمك داخل هذه الشمعة، الأقدم أولًا، كل حدث [الوقت، السعر، الحجم، الجانب، رقم_إضافي1، ...] (الجانب 1 شراء و-1 بيع و0 غير معروف)، بحد أقصى 500. وتكون قائمة فارغة إن لم توجد أحداث. أرقام فقط، مثل الصفقات الكبيرة أو نشاط الأوبشن غير المعتاد. | `let ev = feed_events("big")` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
 #### Math · الرياضيات
@@ -922,6 +968,9 @@ end
 - `مستويات_خاصة` = `feed_levels`
 - `خلية_حرارة` = `heat`
 - `عمود_أفقي` = `hbar`
+- `عمود_أفقي_عند` = `hbar_at`
+- `علامة_حدث` = `marker`
+- `أحداث_خاصة` = `feed_events`
 - `شمعة_الوقت` = `time_bar`
 - `طور_القمر` = `moon_phase`
 - `القمر_التالي` = `next_moon`
@@ -4902,7 +4951,8 @@ Values in quotes below are examples.
 | `other_missing` | no candles for "clse" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia) | لا توجد شموع للرمز "clse" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا) |
 | `feed_name` | the first value of feed() must be the feed's name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall") | القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall") |
 | `bad_feed_field` | feed "clse" has no field "3" (it has: undefined; a levels feed is read with feed_levels()) | مصدر البيانات "clse" ليس فيه الحقل "3" (المتاح: undefined) |
-| `feed_not_levels` | feed "clse" is a series feed: read it with feed("clse", "field"); feed_levels() reads levels feeds | المصدر "clse" مصدر قيم: اقرأه بالدالة feed("clse", "الحقل")؛ أما feed_levels() فتقرأ مصادر المستويات |
+| `feed_not_levels` | feed "clse" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events) | المصدر "clse" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث) |
+| `feed_not_events` | feed "clse" is not an events feed: feed_events() reads events feeds only (feed() reads series, feed_levels() reads levels) | المصدر "clse" ليس مصدر أحداث: الدالة feed_events() تقرأ مصادر الأحداث فقط (feed() للقيم، وfeed_levels() للمستويات) |
 | `feed_missing` | no data from feed "clse" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol | لا توجد بيانات من المصدر "clse" لهذا الرمز، لذا تعيد feed() القيمة none؛ لا يقرأ المصدر إلا المطوّر صاحبه، ويجب أن يكون قد أرسل نقاطًا لهذا الرمز |
 | `limit_newest` | too heavy to run on all undefined bars, so it ran on the newest undefined (the older bars stay empty) | السكربت أثقل من أن يُحسب على كل الشموع (undefined)، فحُسب على أحدث undefined شمعة وبقيت الأقدم فارغة |
 | `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |
