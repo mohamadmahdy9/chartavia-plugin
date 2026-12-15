@@ -1,16 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.TIME_ZONES = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_MARKER_PX = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
+exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 1500; // per type; the oldest is removed when a script makes more (was 500 before Via 0.6)
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
 exports.MAX_OF = { heat: 20_000, hbar: 2000, mark: 3000 };
+/** Biggest marker() in pixels (Via 0.6.2; was 14). */
+exports.MAX_MARKER_PX = 44;
 exports.MAX_LIST = 10_000;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
 /** Panels per script, counting the one cell() writes to. */
@@ -190,6 +192,32 @@ function point(c, a, k, what) {
         c.fx.fail("bad_point", { what });
     return [Math.round(b), p];
 }
+/** Named zones fmt_time() and trading_day() accept (Via 0.6.2): fixed names, so a script gives the same text for everyone. */
+exports.TIME_ZONES = ["UTC", "America/New_York", "America/Chicago", "Europe/London", "Europe/Berlin", "Africa/Cairo", "Asia/Riyadh",
+    "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Hong_Kong", "Asia/Tokyo", "Australia/Sydney"];
+const zoneFmt = new Map();
+/** Wall-clock parts of a time in UTC, a number of hours from UTC, or one of TIME_ZONES. */
+function zoneParts(c, t, tz) {
+    let ms = t;
+    if (isNum(tz))
+        ms = t + Math.max(-14, Math.min(14, tz)) * 3_600_000;
+    else if (tz !== "UTC") {
+        if (typeof tz !== "string" || !exports.TIME_ZONES.includes(tz))
+            return c.fx.fail("bad_tz", { got: toText(tz), list: exports.TIME_ZONES.slice(1).join(", ") });
+        let f = zoneFmt.get(tz);
+        if (!f) {
+            f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            zoneFmt.set(tz, f);
+        }
+        const o = {};
+        for (const x of f.formatToParts(new Date(t)))
+            if (x.type !== "literal")
+                o[x.type] = Number(x.value);
+        return { y: o.year, mo: o.month, d: o.day, h: o.hour % 24, mi: o.minute, s: o.second };
+    }
+    const d = new Date(ms);
+    return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds() };
+}
 const timeParts = (t, tz) => {
     const d = new Date(t + (isNum(tz) ? tz : 0) * 3_600_000);
     return d;
@@ -220,14 +248,15 @@ exports.OBJECT_FUNCS = {
         return c.fx.add({ type: "line", x1, y1, x2, y2, color: str(a[4]) ?? "#7480ff", width: w, style, extend });
     }),
     // new_box(bar1, top, bar2, bottom, color?, fill?, text?)
-    new_box: effect(4, 7, (a, c) => {
+    // border_width (1..4) and border_style ("solid", "dashed", "dotted") (Via 0.6.2).
+    new_box: effect(4, 9, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_box"), [x2, y2] = point(c, a, 2, "new_box");
         const color = str(a[4]) ?? "#7480ff";
-        return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width: 1, style: "solid", extend: "none", text: str(a[6]) });
+        return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width: a[7] === undefined ? 1 : lineWidth(a[7]), style: lineStyle(a[8] ?? "solid"), extend: "none", text: str(a[6]) });
     }),
     // heat(bar, price_low, price_high, value, max, color?) (Via 0.6): one cell of a heatmap, one bar wide from price_low to
     // price_high, its colour stronger the closer value is to max. No border; drawn behind candles and other objects.
-    heat: effect(5, 6, (a, c) => {
+    heat: effect(5, 7, (a, c) => {
         const [x1, y1] = point(c, a, 0, "heat");
         const y2 = a[2];
         if (!isNum(y2))
@@ -236,7 +265,9 @@ exports.OBJECT_FUNCS = {
         const k = Math.max(0, Math.min(1, v / max));
         if (k <= 0)
             return null;
-        return c.fx.add({ type: "heat", x1, y1, x2: x1, y2, color: withAlpha(str(a[5]) ?? "#ffb547", 0.08 + 0.77 * k), width: 0, style: "solid", extend: "none" });
+        // opacity (Via 0.6.2): the strongest cell's opacity, 0..1; without it 0.08 + 0.77 x share as before.
+        const op = isNum(a[6]) ? Math.max(0, Math.min(1, a[6])) * k : 0.08 + 0.77 * k;
+        return c.fx.add({ type: "heat", x1, y1, x2: x1, y2, color: withAlpha(str(a[5]) ?? "#ffb547", op), width: 0, style: "solid", extend: "none" });
     }),
     // hbar(price_low, price_high, size, color?, side?, text?) (Via 0.6): one bar of a horizontal histogram on price levels
     // (volume profile, liquidity, open interest...), size 0..1 of the histogram's width (a quarter of the chart), drawn
@@ -261,12 +292,32 @@ exports.OBJECT_FUNCS = {
     }),
     // marker(bar, price, shape?, size?, color?, tip?) (Via 0.6.1): a small marker ("circle", "up", "down", "diamond",
     // "square"; size 3..14 pixels) whose tip text shows in the script's legend when the cursor is on its bar.
-    marker: effect(2, 6, (a, c) => {
+    marker: effect(2, 7, (a, c) => {
         const [x1, y1] = point(c, a, 0, "marker");
         const shape = ["circle", "up", "down", "diamond", "square"].find((w) => w === a[2]) ?? "circle";
-        const size = isNum(a[3]) ? Math.max(3, Math.min(14, Math.round(a[3]))) : 6;
+        const size = isNum(a[3]) ? Math.max(3, Math.min(exports.MAX_MARKER_PX, Math.round(a[3]))) : 6;
         const tip = a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 80);
-        return c.fx.add({ type: "mark", x1, y1, x2: x1, y2: y1, color: str(a[4]) ?? "#ffb547", width: size, style: "solid", extend: "none", shape, text: tip });
+        return c.fx.add({ type: "mark", x1, y1, x2: x1, y2: y1, color: str(a[4]) ?? "#ffb547", width: size, style: "solid", extend: "none", shape, text: tip,
+            ...(a[6] === true && tip ? { show: true } : {}) });
+    }),
+    // hbar_px(price_low, price_high, right_px, width_px, color?, text?) (Via 0.6.2): a histogram bar placed in pixels from the
+    // chart's right edge (right_px 0..2000, width_px 0..1000), so a profile keeps its place at any zoom.
+    hbar_px: effect(4, 6, (a, c) => {
+        if (!isNum(a[0]) || !isNum(a[1]))
+            return c.fx.fail("bad_point", { what: "hbar_px" });
+        const pxr = isNum(a[2]) ? Math.max(0, Math.min(2000, a[2])) : 0, w = isNum(a[3]) ? Math.max(0, Math.min(1000, a[3])) : 0;
+        return c.fx.add({ type: "hbar", x1: c.i, y1: a[0], x2: c.i, y2: a[1], color: str(a[4]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
+            len: w, pxr, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 40) });
+    }),
+    // text_px(right_px, price, text, color?, size?) (Via 0.6.2): a text whose right end sits right_px pixels from the chart's
+    // right edge, at a price.
+    text_px: effect(3, 5, (a, c) => {
+        if (!isNum(a[1]))
+            return c.fx.fail("bad_point", { what: "text_px" });
+        const pxr = isNum(a[0]) ? Math.max(0, Math.min(2000, a[0])) : 0;
+        const size = textSize(a[4]);
+        return c.fx.add({ type: "label", x1: c.i, y1: a[1], x2: c.i, y2: a[1], color: "#00000000", width: 1, style: "solid", extend: "none",
+            text: toText(a[2]).slice(0, 80), where: "left", textColor: str(a[3]) ?? "#f3efe7", pxr, ...(size && size !== "normal" ? { size } : {}) });
     }),
     // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
     // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
@@ -528,7 +579,33 @@ exports.OBJECT_FUNCS = {
     feed_levels: { min: 1, max: 2, f: (a, c) => c.feedLevels(a[0], a[1] ?? 0) },
     // feed_events(name, back = 0) (Via 0.6.1): an events feed's events inside this bar, each [time, price, size, side,
     // extra1, ...] (side 1 buy, -1 sell, 0 unknown). At most 500; an empty list when there are none.
-    feed_events: { min: 1, max: 2, f: (a, c) => c.feedEvents(a[0], a[1] ?? 0) },
+    feed_events: { min: 1, max: 3, f: (a, c) => c.feedEvents(a[0], a[1] ?? 0, a[2] ?? "oldest") },
+    // events_dropped(name, back = 0) (Via 0.6.2): how many events of the bar feed_events() leaves out (more than 2,000).
+    events_dropped: { min: 1, max: 2, f: (a, c) => c.eventsDropped(a[0], a[1] ?? 0) },
+    // ops_used() / ops_left() (Via 0.6.2): operations used so far in this run, and left before the limit, so a script can
+    // draw less detail instead of stopping.
+    ops_used: { min: 0, max: 0, f: (_a, c) => c.opsUsed() },
+    ops_left: { min: 0, max: 0, f: (_a, c) => c.opsLeft() },
+    // fmt_time(ms, pattern = "yyyy-MM-dd HH:mm", tz = "UTC") (Via 0.6.2): a time as text in UTC, a fixed hour offset or a
+    // named zone (DST-aware). Tokens: yyyy MM dd HH mm ss.
+    fmt_time: { min: 1, max: 3, pure: true, f: (a, c) => {
+            if (!isNum(a[0]))
+                return null;
+            const p = zoneParts(c, a[0], a[2] ?? "UTC");
+            const pat = typeof a[1] === "string" && a[1] ? a[1].slice(0, 40) : "yyyy-MM-dd HH:mm";
+            return pat.replace(/yyyy|MM|dd|HH|mm|ss/g, (k) => (k === "yyyy" ? String(p.y) : two({ MM: p.mo, dd: p.d, HH: p.h, mm: p.mi, ss: p.s }[k])));
+        } },
+    // trading_day(ms, start_hour = 17, tz = "America/New_York") (Via 0.6.2): the trading day a time belongs to, as yyyymmdd. A
+    // session that opens at start_hour 12 or later belongs to the next date (futures-style), earlier opens to the same date.
+    trading_day: { min: 1, max: 3, pure: true, f: (a, c) => {
+            if (!isNum(a[0]))
+                return null;
+            const start = isNum(a[1]) ? Math.max(0, Math.min(23, Math.trunc(a[1]))) : 17;
+            const p = zoneParts(c, a[0], a[2] ?? "America/New_York");
+            const wall = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi) + (start >= 12 ? (24 - start) * 3_600_000 : -start * 3_600_000);
+            const d = new Date(wall);
+            return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+        } },
     ...astro_1.ASTRO_FUNCS,
 };
 exports.OBJECT_FUNC_AR = {
@@ -536,6 +613,6 @@ exports.OBJECT_FUNC_AR = {
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
-    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events",
+    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events", "أحداث_محذوفة": "events_dropped", "عمليات_مستخدمة": "ops_used", "عمليات_متبقية": "ops_left", "صيغة_وقت": "fmt_time", "يوم_تداول": "trading_day", "عمود_بكسل": "hbar_px", "نص_بكسل": "text_px",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };

@@ -109,6 +109,8 @@ const M = {
     }),
     bad_feed_field: (p) => ({ en: `feed "${p.name}" has no field "${p.got}" (it has: ${p.list}; a levels feed is read with feed_levels())`, ar: `مصدر البيانات "${p.name}" ليس فيه الحقل "${p.got}" (المتاح: ${p.list})` }),
     feed_not_levels: (p) => ({ en: `feed "${p.name}" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events)`, ar: `المصدر "${p.name}" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث)` }),
+    bad_keep: (p) => ({ en: `keep must be "oldest", "newest" or "largest" (got ${p.got})`, ar: `قيمة keep يجب أن تكون "oldest" أو "newest" أو "largest" (المكتوب: ${p.got})` }),
+    bad_tz: (p) => ({ en: `unknown time zone ${p.got}: use a number of hours, "UTC" or one of ${p.list}`, ar: `منطقة زمنية غير معروفة ${p.got}: اكتب عدد ساعات أو "UTC" أو واحدة من ${p.list}` }),
     feed_not_events: (p) => ({ en: `feed "${p.name}" is not an events feed: feed_events() reads events feeds only (feed() reads series, feed_levels() reads levels)`, ar: `المصدر "${p.name}" ليس مصدر أحداث: الدالة feed_events() تقرأ مصادر الأحداث فقط (feed() للقيم، وfeed_levels() للمستويات)` }),
     feed_missing: (p) => ({
         en: `no data from feed "${p.name}" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol`,

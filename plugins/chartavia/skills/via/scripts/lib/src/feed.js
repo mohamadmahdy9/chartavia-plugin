@@ -1,12 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.maxPointValues = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
+exports.maxPointValues = exports.MAX_BAR_EVENTS = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
 exports.feedStride = feedStride;
 exports.feedNames = feedNames;
 exports.alignFeed = alignFeed;
 exports.cleanFeeds = cleanFeeds;
 /** Most feeds one script may read. */
-exports.MAX_FEEDS = 8;
+exports.MAX_FEEDS = 12;
 /** Most named values one feed point carries. */
 exports.MAX_FEED_FIELDS = 16;
 /** A feed's name: lower case letters, digits and "_", starting with a letter, 2 to 24 characters. */
@@ -19,8 +19,10 @@ exports.MAX_FEED_LEVELS = 1000;
 exports.MAX_LEVEL_VALUES = 8;
 /** Most extra numbers one event carries besides price, size and side (Via 0.6.1 events feeds). */
 exports.MAX_EVENT_FIELDS = 8;
-/** Most events one point (one millisecond) of an events feed carries, and most feed_events() gives at once. */
+/** Most events one point (one millisecond) of an events feed carries. */
 exports.MAX_EVENTS = 500;
+/** Most events feed_events() gives for one bar (Via 0.6.2; the script picks which with keep). */
+exports.MAX_BAR_EVENTS = 2000;
 /**
  * How many numbers one item of a point takes: a level is its price and one value per field (old levels feeds have the
  * one field "levels"); an event is its price, size and side, then its extra fields.
