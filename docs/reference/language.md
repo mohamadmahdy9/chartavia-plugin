@@ -410,6 +410,39 @@ on request, each symbol's newest point. The server answers `401 bad_key` (wrong 
 `storage_full`, `400 too_many_symbols` or `no_series`, and `429 too_many_requests` with a `Retry-After` header in
 seconds. A row with a time before 2000 or more than a minute ahead is skipped and counted.
 
+### More control over events, drawing and time (v0.6.2)
+- `feed_events(name, back, keep)` gives up to 2,000 events a bar. `keep` decides which survive when there are more:
+  `"oldest"` (default), `"newest"` or `"largest"` (by size). `events_dropped(name, back)` says how many were left out.
+- `ops_used()` and `ops_left()` tell a script how much of its operation budget it has used, so it can draw less detail
+  instead of stopping with `op_limit`.
+- `marker()` takes sizes up to 44 pixels, and `show_text` (`true` as the seventh value) writes its text beside it.
+- `new_box(..., text, border_width, border_style)`: border 1 to 4 pixels, `"solid"`, `"dashed"` or `"dotted"`.
+- Any opacity: `fade(color, 0..1)` for box, histogram and marker colours; `heat(..., color, opacity)` sets the strongest
+  cell's opacity.
+- `hbar_px(price_low, price_high, right_px, width_px, color?, text?)` and `text_px(right_px, price, text, color?, size?)`
+  place a profile and its labels in pixels from the chart's right edge, so they keep their place at any zoom.
+- `fmt_time(ms, pattern, tz)` writes a time in UTC, a fixed number of hours, or a named zone with daylight saving
+  (America/New_York, America/Chicago, Europe/London, Europe/Berlin, Africa/Cairo, Asia/Riyadh, Asia/Dubai,
+  Asia/Kolkata, Asia/Singapore, Asia/Hong_Kong, Asia/Tokyo, Australia/Sydney). `trading_day(ms, start_hour, tz)` gives
+  the trading day as `yyyymmdd`: a session opening at 12:00 or later belongs to the next date.
+- A script's source can be up to 200,000 characters; the editor shows the size and the limit.
+- A developer may make up to 32 feeds, and a script reads up to 12. The storage limits for all feeds together stay
+  the same, and the Data feeds tab shows how much is used.
+
+```via
+indicator "Biggest trades" overlay
+let ev = feed_events("big", 0, "largest")
+if len(ev) > 0 and ops_left() > 100000 then
+  repeat k from 0 to len(ev) - 1
+    let e = get(ev, k)
+    marker(bar, get(e, 1), get(e, 3) > 0 ? "up" : "down", min(44, 6 + get(e, 2) / 5), get(e, 3) > 0 ? blue : rose, to_text(get(e, 2)), get(e, 2) >= 50)
+  end
+end
+if last then
+  text_px(10, close, fmt_time(time, "HH:mm", "America/New_York") + " NY", gold)
+end
+```
+
 ## 12. Limits and safety
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
@@ -562,7 +595,7 @@ your scripts like candles.
    Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
 3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
    (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
-   written in quotes, and a script reads up to 8 feeds.
+   written in quotes, and a script reads up to 12 feeds.
 
 A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
 your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps

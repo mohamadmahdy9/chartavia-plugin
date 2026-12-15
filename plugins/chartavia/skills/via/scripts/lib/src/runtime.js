@@ -458,9 +458,32 @@ function run(p, input, opts = {}) {
         }
         return out;
     };
-    // feed_events(name, back = 0) (Via 0.6.1): the events an events feed holds inside one bar, oldest first, each a list
-    // [time, price, size, side, extra1, ...]. An empty list when there are none.
-    const feedEvents = (nameV, backV) => {
+    // feed_events(name, back = 0, keep = "oldest") (Via 0.6.1, keep 0.6.2): the events an events feed holds inside one
+    // bar, oldest first, each a list [time, price, size, side, extra1, ...]. At most MAX_BAR_EVENTS: keep says which
+    // survive when the bar has more ("oldest", "newest" or "largest" by size). An empty list when there are none.
+    const barEvents = (name, d, back) => {
+        let idx = feedIdx.get(name);
+        if (!idx) {
+            idx = (0, feed_1.alignFeed)(bars.time, d.points);
+            feedIdx.set(name, idx);
+        }
+        const b = i - back;
+        if (b < 0 || idx[b] < 0)
+            return [];
+        const open = bars.time[b], w = (0, feed_1.feedStride)("events", d.fields), all = [];
+        for (let j = b > 0 ? Math.max(0, idx[b - 1] + 1) : 0; j <= idx[b]; j++) {
+            const p = d.points[j];
+            if (p.time < open)
+                continue;
+            for (let q = 0; q + w <= p.v.length; q += w) {
+                if (p.v[q] === null)
+                    continue;
+                all.push([p.time, ...p.v.slice(q, q + w).map((x) => (x === null ? NaN : x))]);
+            }
+        }
+        return all;
+    };
+    const eventsOf = (nameV, need) => {
         const name = typeof nameV === "string" ? nameV : "";
         const d = feedData.get(name);
         if (!d || !d.points.length) {
@@ -468,31 +491,36 @@ function run(p, input, opts = {}) {
                 feedWarned.add(name);
                 warnings.push((0, errors_1.makeError)("feed_missing", callPos, { name }));
             }
-            return [];
+            return null;
         }
-        if (d.kind !== "events")
+        if (!need(d))
             fx.fail("feed_not_events", { name });
-        let idx = feedIdx.get(name);
-        if (!idx) {
-            idx = (0, feed_1.alignFeed)(bars.time, d.points);
-            feedIdx.set(name, idx);
-        }
-        const back = isNum(backV) ? Math.max(0, Math.trunc(backV)) : 0;
-        const b = i - back;
-        if (b < 0 || idx[b] < 0)
+        return [name, d];
+    };
+    const backOf = (v) => (isNum(v) ? Math.max(0, Math.trunc(v)) : 0);
+    const feedEvents = (nameV, backV, keepV = "oldest") => {
+        const got = eventsOf(nameV, (d) => d.kind === "events");
+        if (!got)
             return [];
-        const open = bars.time[b], w = (0, feed_1.feedStride)("events", d.fields), out = [];
-        for (let j = b > 0 ? Math.max(0, idx[b - 1] + 1) : 0; j <= idx[b] && out.length < feed_1.MAX_EVENTS; j++) {
-            const p = d.points[j];
-            if (p.time < open)
-                continue;
-            for (let q = 0; q + w <= p.v.length && out.length < feed_1.MAX_EVENTS; q += w) {
-                if (p.v[q] === null)
-                    continue;
-                out.push([p.time, ...p.v.slice(q, q + w)]);
-            }
+        if (keepV !== "oldest" && keepV !== "newest" && keepV !== "largest")
+            fx.fail("bad_keep", { got: (0, objects_1.toText)(keepV) });
+        let all = barEvents(got[0], got[1], backOf(backV));
+        if (all.length > feed_1.MAX_BAR_EVENTS) {
+            if (keepV === "newest")
+                all = all.slice(-feed_1.MAX_BAR_EVENTS);
+            else if (keepV === "largest")
+                all = all.map((e, k) => [e, k]).sort((x, y) => (y[0][2] || 0) - (x[0][2] || 0) || x[1] - y[1]).slice(0, feed_1.MAX_BAR_EVENTS).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
+            else
+                all = all.slice(0, feed_1.MAX_BAR_EVENTS);
         }
-        return out;
+        return all.map((e) => e.map((x) => (Number.isNaN(x) ? null : x)));
+    };
+    // events_dropped(name, back = 0) (Via 0.6.2): how many of the bar's events feed_events() leaves out.
+    const eventsDropped = (nameV, backV) => {
+        const got = eventsOf(nameV, (d) => d.kind === "events");
+        if (!got)
+            return 0;
+        return Math.max(0, barEvents(got[0], got[1], backOf(backV)).length - feed_1.MAX_BAR_EVENTS);
     };
     // ---------- trading ----------
     const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
@@ -670,7 +698,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels, feedEvents,
+            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, opsUsed: () => ops, opsLeft: () => Math.max(0, maxOps - ops),
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")
