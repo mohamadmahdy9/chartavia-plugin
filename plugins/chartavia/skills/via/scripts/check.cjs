@@ -149,10 +149,15 @@ const summary = {
   paints: r.paints.length,
   alerts: r.alerts.length,
   objects: { vlines: r.drawings.filter((d) => d.type === "vline").length, hlines: r.drawings.filter((d) => d.type === "hline").length, circles: r.drawings.filter((d) => d.type === "circle").length, lines: r.drawings.filter((d) => d.type === "line").length, boxes: r.drawings.filter((d) => d.type === "box").length, labels: r.drawings.filter((d) => d.type === "label").length, heat: r.drawings.filter((d) => d.type === "heat").length, hbars: r.drawings.filter((d) => d.type === "hbar").length, markers: r.drawings.filter((d) => d.type === "mark").length },
-  panelCells: r.panel ? r.panel.cells.length : 0,
+  // Every panel: the first one (cell, id 0) and the ones made with new_panel() (cell_in).
+  panels: [...(r.panel ? [r.panel] : []), ...(r.panels || [])].filter((p) => p.cells.length).map((p) => ({
+    id: p.id || 0, where: p.where, size: p.size || "small", cells: p.cells.length,
+    rows: Math.max(...p.cells.map((c) => c.row + (c.rows || 1))), cols: Math.max(...p.cells.map((c) => c.col + (c.cols || 1))),
+  })),
   lastAlerts: r.alerts.slice(-3).map((a) => a.message),
   ops: r.ops,
 };
+summary.panelCells = summary.panels.reduce((a, p) => a + p.cells, 0);
 if (r.report) {
   const p = r.report;
   summary.report = {
@@ -176,6 +181,7 @@ else {
   if (Object.keys(placed).length) console.log(`  point inputs placed for the test at bars: ${s.inputs.filter((d) => d.type === "point").map((d) => `${d.name}=${bars.findIndex((b) => b.time === placed[d.name])}`).join(", ")} (--no-points to leave them empty)`);
   const o = summary.objects;
   if (o.lines + o.boxes + o.labels + o.vlines + o.hlines + o.circles + o.heat + o.hbars + o.markers + summary.panelCells) console.log(`  on the chart now: ${o.lines} line(s), ${o.boxes} box(es), ${o.labels} label(s), ${o.vlines + o.hlines} vertical/horizontal line(s), ${o.circles} circle(s), ${o.heat} heatmap cell(s), ${o.hbars} histogram bar(s), ${o.markers} marker(s), ${summary.panelCells} panel cell(s)`);
+  for (const p of summary.panels) console.log(`  panel ${p.id} at ${p.where} (${p.size}): ${p.rows} row(s) x ${p.cols} column(s), ${p.cells} cell(s)`);
   if (summary.report) {
     const p = summary.report;
     console.log(`  backtest: net ${p.netProfit} (${p.netPct}%), ${p.trades} trades, win ${p.winRate}%, PF ${p.profitFactor}, max DD ${p.maxDrawdownPct}%, open: ${p.openPosition}`);

@@ -574,6 +574,12 @@ Places: `"top_right"`, `"top_left"`, `"top_center"`, `"bottom_right"`, `"bottom_
 Each `new_panel` line makes one panel only, so it can run on every bar. A script can have up to 8 panels; panels in the
 same place stack one under the other. Write to a panel with `cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)`.
 
+Two separate tables, like Pine's two `table.new()` calls: make each with its own `new_panel` line (near the top of the
+script is simplest), keep the numbers in `let`s, and write each one with `cell_in`. Each panel has its own rows
+(up to 30) and columns (up to 12), counted from 0. A dashboard at `"top_right"` and a trade log at `"bottom_right"` that
+would overlap on a short chart are drawn side by side instead; on a phone every panel sits at the bottom and starts
+folded into one button. `node tools/check.cjs file.via --run` lists every panel with its place, rows and columns.
+
 - `align` is `"left"` (default), `"center"` or `"right"`; `size` is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"`
   (without it the cell follows its panel's size); `bold` is `yes` or `no`. `cell` takes the same three at its end.
 - `cell_style(panel, row, col, align?, size?, bold?)` changes a cell's look without rewriting it (`none` keeps that part).
