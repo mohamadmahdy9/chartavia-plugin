@@ -426,8 +426,8 @@ seconds. A row with a time before 2000 or more than a minute ahead is skipped an
   Asia/Kolkata, Asia/Singapore, Asia/Hong_Kong, Asia/Tokyo, Australia/Sydney). `trading_day(ms, start_hour, tz)` gives
   the trading day as `yyyymmdd`: a session opening at 12:00 or later belongs to the next date.
 - A script's source can be up to 200,000 characters; the editor shows the size and the limit.
-- A developer may make up to 32 feeds, and a script reads up to 12. The storage limits for all feeds together stay
-  the same, and the Data feeds tab shows how much is used.
+- A developer may make up to 32 feeds, and a script reads up to 12 (64 and 16 since v0.6.3). The storage limits for all
+  feeds together stay the same, and the Data feeds tab shows how much is used.
 
 ```via
 indicator "Biggest trades" overlay
@@ -443,12 +443,60 @@ if last then
 end
 ```
 
+### Totals over every event, more data per feed, finer drawing (v0.6.3)
+- `feed_events_sum(name, back = 0, min_size = 0)` adds up ALL of a bar's events, not only the 2,000 `feed_events()`
+  gives: `[buy_size, sell_size, buy_count, sell_count, events]`. Events smaller than `min_size` are left out.
+- `feed_events_hist(name, back, bucket)` sums ALL of a bar's events per price bucket: `[[price, buy_size, sell_size], ...]`,
+  lowest price first (up to 3,000 buckets a bar). Chartavia does the adding up, so the script never walks the events;
+  each call costs one operation per 10 events.
+- Levels feeds: up to 3,000 levels a point and 16 values a level, with at most 24,000 numbers in one point (so
+  3,000 levels with up to 7 values, or about 1,400 levels with 16).
+- A developer may make up to 64 feeds, and a script reads up to 16. The storage limits for all feeds together stay the
+  same. Each feed can keep less history (Data feeds tab, "History kept": points per symbol and/or days), so a heavy feed
+  leaves room for light ones.
+- `POST /api/feeds/ingest-multi` sends several of your feeds in one request:
+  `{"feeds": [{"key": "cvf_...", "series": [...]}, ...]}` (up to 64, the same 8 MB and 1,000,000-number caps as one
+  push). It answers `{"ok", "results": [...]}`, one result per feed in order; each feed keeps its own per-minute limit.
+- `hbar_at(bar, price_low, price_high, bars, color?, text?, start_offset?)`: `start_offset` places the bar's start in
+  bars from the candle's centre (fractions allowed; without it the bar starts at the candle's left edge, `-0.5`), so a
+  footprint row can show sells left of the centre (`start_offset` = minus the bar's length) and buys right of it (`0`).
+- `mono`: `new_label(..., size, true)` (8th value), `text_px(..., size, true)` (6th value), and `yes` as the last value of
+  `cell()`, `cell_in()` and `cell_style()` use a fixed-width font, so columns of numbers or letters line up.
+- Up to 6,000 histogram bars and 40,000 heatmap cells a script. Labels stay at 1,500.
+
+```via
+indicator "Footprint (newest bars)" overlay
+input step = 0.5 "Row height" 0.01..1000
+input show_n = 20 "Bars with rows" 1..30
+if last then
+  repeat b from 0 to show_n - 1
+    let rows = feed_events_hist("tape", b, step)
+    let big = 1
+    if len(rows) > 0 then
+      repeat k from 0 to len(rows) - 1
+        big := max(big, max(get(get(rows, k), 1), get(get(rows, k), 2)))
+      end
+      repeat k from 0 to len(rows) - 1
+        let r = get(rows, k)
+        let sw = 0.45 * get(r, 2) / big
+        hbar_at(bar - b, get(r, 0), get(r, 0) + step, sw, fade(rose, 0.6), none, -sw)
+        hbar_at(bar - b, get(r, 0), get(r, 0) + step, 0.45 * get(r, 1) / big, fade(blue, 0.6), none, 0)
+      end
+    end
+  end
+  let tot = feed_events_sum("tape")
+  text_px(10, close, "Delta " + to_text(get(tot, 0) - get(tot, 1)), gold, "small", true)
+end
+```
+
 ## 12. Limits and safety
 
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
-limited to 5,000 loop iterations per bar, 5,000,000 operations in total, and 1.5 seconds
-of run time on up to 5,000 bars. On more bars (deep 1-minute history) the limits grow by 1,000 operations
-and 0.1 ms per bar, up to 40,000,000 operations and 6 seconds. A script that exceeds a limit stops with a clear error.
+limited to 5,000 loop iterations per bar. On the chart, in the editor, for Store products and in `tools/check.cjs`
+(v0.6.3) a run may use 40,000,000 operations and 4 seconds on up to 5,000 bars, growing in step with more bars (for
+example 160,000,000 on 20,000 one-minute bars). Other hosts that do not say otherwise use 5,000,000 operations and 1.5 seconds,
+growing by 1,000 operations and 0.1 ms per bar beyond 5,000, up to 40,000,000 and 6 seconds. A script that exceeds a
+limit stops with a clear error.
 
 ## 13. Errors
 
@@ -598,10 +646,10 @@ your scripts like candles.
    `Authorization: Bearer <key>` and a JSON body
    `{"series": [{"s": "XAUUSD", "rows": [[time_ms, call_wall, put_wall, max_pain], ...]}]}`: one row per point, the
    time in milliseconds (UTC) followed by the values in the order of the feed's fields (`null` for a missing value).
-   Up to 5,000 rows a request, about one request a second; a point sent again with the same time replaces the old one.
+   Up to 5,000 rows a request and 120 requests a minute for each feed (several feeds can go in one request, see v0.6.3); a point sent again with the same time replaces the old one.
 3. In a script: `feed("gex", "call_wall")`. On each bar it gives the newest point stamped before the next bar opened
    (a point inside a bar counts for that bar, like its close); `back = 1` is the value on the bar before. The name is
-   written in quotes, and a script reads up to 12 feeds.
+   written in quotes, and a script reads up to 16 feeds.
 
 A feed belongs to you: only scripts you publish in the Store (and your own scripts in the editor) can read it, and
 your buyers see only what your script draws, never the raw data. If your server stops sending, your indicator keeps

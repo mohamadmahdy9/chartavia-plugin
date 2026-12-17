@@ -1,12 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.maxPointValues = exports.MAX_BAR_EVENTS = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
+exports.maxPointValues = exports.MAX_BAR_EVENTS = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_POINT_VALUES = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
 exports.feedStride = feedStride;
 exports.feedNames = feedNames;
 exports.alignFeed = alignFeed;
 exports.cleanFeeds = cleanFeeds;
 /** Most feeds one script may read. */
-exports.MAX_FEEDS = 12;
+exports.MAX_FEEDS = 16;
 /** Most named values one feed point carries. */
 exports.MAX_FEED_FIELDS = 16;
 /** A feed's name: lower case letters, digits and "_", starting with a letter, 2 to 24 characters. */
@@ -14,9 +14,11 @@ exports.FEED_NAME_RE = /^[a-z][a-z0-9_]{1,23}$/;
 /** A field's name: same rule as a feed's name. */
 exports.FEED_FIELD_RE = /^[a-z][a-z0-9_]{0,23}$/;
 /** Most price levels one point of a levels feed carries. */
-exports.MAX_FEED_LEVELS = 1000;
-/** Most values one price level carries (Via 0.6.1: [price, v1, ... v8], e.g. buy and sell, calls and puts). */
-exports.MAX_LEVEL_VALUES = 8;
+exports.MAX_FEED_LEVELS = 3000;
+/** Most values one price level carries (Via 0.6.1: [price, v1, ... v8]; Via 0.6.3: up to 16, e.g. buy and sell, calls and puts). */
+exports.MAX_LEVEL_VALUES = 16;
+/** Most numbers one point of a levels feed holds in all (Via 0.6.3): levels x (1 + values) stays within this. */
+exports.MAX_LEVEL_POINT_VALUES = 24_000;
 /** Most extra numbers one event carries besides price, size and side (Via 0.6.1 events feeds). */
 exports.MAX_EVENT_FIELDS = 8;
 /** Most events one point (one millisecond) of an events feed carries. */
@@ -33,9 +35,15 @@ function feedStride(kind, fields) {
     return 1 + Math.max(1, fields.length);
 }
 /** Most numbers one point of a levels or events feed may hold. */
-const maxPointValues = (kind, fields) => feedStride(kind, fields) * (kind === "events" ? exports.MAX_EVENTS : exports.MAX_FEED_LEVELS);
+const maxPointValues = (kind, fields) => {
+    const w = feedStride(kind, fields);
+    if (kind === "events")
+        return w * exports.MAX_EVENTS;
+    return w * Math.min(exports.MAX_FEED_LEVELS, Math.floor(exports.MAX_LEVEL_POINT_VALUES / w));
+};
 exports.maxPointValues = maxPointValues;
-const FEED_FNS = new Set(["feed", "بيانات_خاصة", "feed_levels", "مستويات_خاصة", "feed_events", "أحداث_خاصة"]);
+const FEED_FNS = new Set(["feed", "بيانات_خاصة", "feed_levels", "مستويات_خاصة", "feed_events", "أحداث_خاصة", "events_dropped", "أحداث_محذوفة",
+    "feed_events_sum", "مجموع_أحداث", "feed_events_hist", "توزيع_أحداث"]);
 /** The feeds a script reads (their names as written in quotes), so the host loads them before the run. */
 function feedNames(program) {
     const out = new Set();
