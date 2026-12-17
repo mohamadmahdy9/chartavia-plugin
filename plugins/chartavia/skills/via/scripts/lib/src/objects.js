@@ -10,7 +10,7 @@ exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline"
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 1500; // per type; the oldest is removed when a script makes more (was 500 before Via 0.6)
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
-exports.MAX_OF = { heat: 20_000, hbar: 2000, mark: 3000 };
+exports.MAX_OF = { heat: 40_000, hbar: 6000, mark: 3000 }; // Via 0.6.3: heat 40,000, hbar 6,000
 /** Biggest marker() in pixels (Via 0.6.2; was 14). */
 exports.MAX_MARKER_PX = 44;
 exports.MAX_LIST = 10_000;
@@ -163,7 +163,7 @@ function rowCol(c, r0, c0) {
     return [row, col];
 }
 /** Cell look from (align, size, bold); none leaves that part as it was. Sizes also take 0..4. */
-function cellStyle(c, al, sz, bold) {
+function cellStyle(c, al, sz, bold, mono) {
     const out = {};
     if (al !== undefined && al !== null) {
         if (!ALIGNS.includes(al))
@@ -178,12 +178,14 @@ function cellStyle(c, al, sz, bold) {
     }
     if (bold !== undefined && bold !== null)
         out.bold = bold === true || (isNum(bold) && bold !== 0);
+    if (mono !== undefined && mono !== null)
+        out.mono = mono === true || (isNum(mono) && mono !== 0);
     return out;
 }
 /** cell() and cell_in(): `k` is where row starts in the arguments (0 for cell, 1 for cell_in). */
 function writeCell(c, p, a, k) {
     const [row, col] = rowCol(c, a[k], a[k + 1]);
-    const s = a.length > k + 5 ? cellStyle(c, a[k + 5], a[k + 6], a[k + 7]) : undefined;
+    const s = a.length > k + 5 ? cellStyle(c, a[k + 5], a[k + 6], a[k + 7], a[k + 8]) : undefined;
     c.fx.cell(p, { row, col, text: toText(a[k + 2]), color: str(a[k + 3]), bg: str(a[k + 4]) }, s);
 }
 function point(c, a, k, what) {
@@ -280,15 +282,17 @@ exports.OBJECT_FUNCS = {
         return c.fx.add({ type: "hbar", x1: c.i, y1: a[0], x2: c.i, y2: a[1], color: str(a[3]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
             len, where, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]) });
     }),
-    // hbar_at(bar, price_low, price_high, bars, color?, text?) (Via 0.6.1): a histogram bar that starts at any bar and is
-    // `bars` bars long (fractions allowed), e.g. a volume profile for each session.
-    hbar_at: effect(4, 6, (a, c) => {
+    // hbar_at(bar, price_low, price_high, bars, color?, text?, start_offset?) (Via 0.6.1): a histogram bar that starts at any
+    // bar and is `bars` bars long (fractions allowed), e.g. a volume profile for each session. start_offset (Via 0.6.3), in
+    // bars from the bar's centre (-0.5 = its left edge, the start without it), e.g. a footprint row split sell-left / buy-right.
+    hbar_at: effect(4, 7, (a, c) => {
         const [x1, y1] = point(c, a, 0, "hbar_at");
         if (!isNum(a[2]))
             return c.fx.fail("bad_point", { what: "hbar_at" });
         const len = isNum(a[3]) ? Math.max(0, Math.min(5000, a[3])) : 0;
+        const off = isNum(a[6]) ? Math.max(-5000, Math.min(5000, a[6])) : undefined;
         return c.fx.add({ type: "hbar", x1, y1, x2: x1, y2: a[2], color: str(a[4]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
-            len, at: true, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 40) });
+            len, at: true, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 40), ...(off !== undefined ? { off } : {}) });
     }),
     // marker(bar, price, shape?, size?, color?, tip?) (Via 0.6.1): a small marker ("circle", "up", "down", "diamond",
     // "square"; size 3..14 pixels) whose tip text shows in the script's legend when the cursor is on its bar.
@@ -309,24 +313,24 @@ exports.OBJECT_FUNCS = {
         return c.fx.add({ type: "hbar", x1: c.i, y1: a[0], x2: c.i, y2: a[1], color: str(a[4]) ?? "#7480ff", width: 0, style: "solid", extend: "none",
             len: w, pxr, text: a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 40) });
     }),
-    // text_px(right_px, price, text, color?, size?) (Via 0.6.2): a text whose right end sits right_px pixels from the chart's
-    // right edge, at a price.
-    text_px: effect(3, 5, (a, c) => {
+    // text_px(right_px, price, text, color?, size?, mono?) (Via 0.6.2; mono 0.6.3): a text whose right end sits right_px pixels
+    // from the chart's right edge, at a price.
+    text_px: effect(3, 6, (a, c) => {
         if (!isNum(a[1]))
             return c.fx.fail("bad_point", { what: "text_px" });
         const pxr = isNum(a[0]) ? Math.max(0, Math.min(2000, a[0])) : 0;
         const size = textSize(a[4]);
         return c.fx.add({ type: "label", x1: c.i, y1: a[1], x2: c.i, y2: a[1], color: "#00000000", width: 1, style: "solid", extend: "none",
-            text: toText(a[2]).slice(0, 80), where: "left", textColor: str(a[3]) ?? "#f3efe7", pxr, ...(size && size !== "normal" ? { size } : {}) });
+            text: toText(a[2]).slice(0, 80), where: "left", textColor: str(a[3]) ?? "#f3efe7", pxr, ...(size && size !== "normal" ? { size } : {}), ...(a[5] === true ? { mono: true } : {}) });
     }),
     // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
-    // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4.
-    new_label: effect(3, 7, (a, c) => {
+    // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono (Via 0.6.3, 8th): fixed-width font.
+    new_label: effect(3, 8, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_label");
         const where = ["above", "below", "center", "right", "left"].find((w) => w === a[4]) ?? "center";
         const size = textSize(a[6]);
         return c.fx.add({ type: "label", x1, y1, x2: x1, y2: y1, color: a[3] === null ? "#00000000" : str(a[3]) ?? "#7480ff", width: 1, style: "solid",
-            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}) });
+            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}), ...(a[7] === true ? { mono: true } : {}) });
     }),
     // vline(bar, text?, color?, style?, width?): a vertical line with its text at the top; bars past the last one are fine
     vline: effect(1, 5, (a, c) => {
@@ -436,8 +440,8 @@ exports.OBJECT_FUNCS = {
     x1_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.x1 ?? null },
     x2_of: { min: 1, max: 1, f: (a, c) => c.fx.get(a[0])?.x2 ?? null },
     // ---------- dashboard panels ----------
-    // cell(row, col, text, color?, background?, align?, size?, bold?): the first panel
-    cell: effect(3, 8, (a, c) => { writeCell(c, 0, a, 0); return null; }),
+    // cell(row, col, text, color?, background?, align?, size?, bold?, mono?): the first panel (mono, Via 0.6.3: fixed-width font)
+    cell: effect(3, 9, (a, c) => { writeCell(c, 0, a, 0); return null; }),
     // panel(where, size?): size is "small", "medium", "large" or "xlarge", or 0..3 (handy with an options input)
     panel: effect(1, 2, (a, c) => { c.fx.panel(where(c, a[0]), panelSize(c, a[1])); return null; }),
     // new_panel(where, size?) -> panel id: one more panel (Via 0.3). Each call site makes one panel and returns it on every bar.
@@ -446,12 +450,12 @@ exports.OBJECT_FUNCS = {
         st.id = c.fx.newPanel(where(c, a[0]), panelSize(c, a[1]), st.id);
         return st.id;
     }),
-    // cell_in(panel, row, col, text, color?, background?, align?, size?, bold?)
-    cell_in: effect(4, 9, (a, c) => { writeCell(c, panelId(c, a[0]), a, 1); return null; }),
-    // cell_style(panel, row, col, align?, size?, bold?): left/center/right, tiny/small/normal/large/huge, yes/no
-    cell_style: effect(3, 6, (a, c) => {
+    // cell_in(panel, row, col, text, color?, background?, align?, size?, bold?, mono?)
+    cell_in: effect(4, 10, (a, c) => { writeCell(c, panelId(c, a[0]), a, 1); return null; }),
+    // cell_style(panel, row, col, align?, size?, bold?, mono?): left/center/right, tiny/small/normal/large/huge, yes/no, yes/no
+    cell_style: effect(3, 7, (a, c) => {
         const [row, col] = rowCol(c, a[1], a[2]);
-        c.fx.style(panelId(c, a[0]), row, col, cellStyle(c, a[3], a[4], a[5]));
+        c.fx.style(panelId(c, a[0]), row, col, cellStyle(c, a[3], a[4], a[5], a[6]));
         return null;
     }),
     // merge_cells(panel, row1, col1, row2, col2): one cell from (row1, col1) to (row2, col2); the top-left cell's text shows
@@ -582,6 +586,11 @@ exports.OBJECT_FUNCS = {
     feed_events: { min: 1, max: 3, f: (a, c) => c.feedEvents(a[0], a[1] ?? 0, a[2] ?? "oldest") },
     // events_dropped(name, back = 0) (Via 0.6.2): how many events of the bar feed_events() leaves out (more than 2,000).
     events_dropped: { min: 1, max: 2, f: (a, c) => c.eventsDropped(a[0], a[1] ?? 0) },
+    // feed_events_sum(name, back = 0, min_size = 0) (Via 0.6.3): [buy_size, sell_size, buy_count, sell_count, events] over ALL
+    // of the bar's events (side 1 buy, -1 sell); events smaller than min_size are left out.
+    feed_events_sum: { min: 1, max: 3, f: (a, c) => c.feedEventsSum(a[0], a[1] ?? 0, a[2] ?? 0) },
+    // feed_events_hist(name, back, bucket) (Via 0.6.3): ALL of the bar's events summed per price bucket, [[price, buy, sell], ...].
+    feed_events_hist: { min: 3, max: 3, f: (a, c) => c.feedEventsHist(a[0], a[1] ?? 0, a[2]) },
     // ops_used() / ops_left() (Via 0.6.2): operations used so far in this run, and left before the limit, so a script can
     // draw less detail instead of stopping.
     ops_used: { min: 0, max: 0, f: (_a, c) => c.opsUsed() },
@@ -613,6 +622,6 @@ exports.OBJECT_FUNC_AR = {
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
-    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events", "أحداث_محذوفة": "events_dropped", "عمليات_مستخدمة": "ops_used", "عمليات_متبقية": "ops_left", "صيغة_وقت": "fmt_time", "يوم_تداول": "trading_day", "عمود_بكسل": "hbar_px", "نص_بكسل": "text_px",
+    "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events", "أحداث_محذوفة": "events_dropped", "مجموع_أحداث": "feed_events_sum", "توزيع_أحداث": "feed_events_hist", "عمليات_مستخدمة": "ops_used", "عمليات_متبقية": "ops_left", "صيغة_وقت": "fmt_time", "يوم_تداول": "trading_day", "عمود_بكسل": "hbar_px", "نص_بكسل": "text_px",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
 };

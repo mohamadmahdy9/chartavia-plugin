@@ -58,6 +58,8 @@ Values in quotes below are examples.
 | `feed_name` | the first value of feed() must be the feed's name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall") | القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall") |
 | `bad_feed_field` | feed "clse" has no field "3" (it has: undefined; a levels feed is read with feed_levels()) | مصدر البيانات "clse" ليس فيه الحقل "3" (المتاح: undefined) |
 | `feed_not_levels` | feed "clse" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events) | المصدر "clse" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث) |
+| `bad_bucket` | the bucket size must be a number above 0 (got 3) | حجم الشريحة يجب أن يكون رقمًا أكبر من 0 (المكتوب: 3) |
+| `too_many_buckets` | more than 16 price buckets in one bar: use a bigger bucket size | أكثر من 16 شريحة سعرية في شمعة واحدة: استخدم حجم شريحة أكبر |
 | `bad_keep` | keep must be "oldest", "newest" or "largest" (got 3) | قيمة keep يجب أن تكون "oldest" أو "newest" أو "largest" (المكتوب: 3) |
 | `bad_tz` | unknown time zone 3: use a number of hours, "UTC" or one of undefined | منطقة زمنية غير معروفة 3: اكتب عدد ساعات أو "UTC" أو واحدة من undefined |
 | `feed_not_events` | feed "clse" is not an events feed: feed_events() reads events feeds only (feed() reads series, feed_levels() reads levels) | المصدر "clse" ليس مصدر أحداث: الدالة feed_events() تقرأ مصادر الأحداث فقط (feed() للقيم، وfeed_levels() للمستويات) |

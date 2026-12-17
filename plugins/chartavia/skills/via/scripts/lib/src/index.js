@@ -55,7 +55,7 @@ Object.defineProperty(exports, "normalizeSymbol", { enumerable: true, get: funct
 Object.defineProperty(exports, "otherNeeds", { enumerable: true, get: function () { return other_2.otherNeeds; } });
 Object.defineProperty(exports, "symbolsFor", { enumerable: true, get: function () { return other_2.symbolsFor; } });
 Object.defineProperty(exports, "symbolsOf", { enumerable: true, get: function () { return other_2.symbolsOf; } });
-exports.VIA_VERSION = "0.6.2";
+exports.VIA_VERSION = "0.6.3";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;

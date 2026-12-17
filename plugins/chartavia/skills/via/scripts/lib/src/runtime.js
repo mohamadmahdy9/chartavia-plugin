@@ -9,6 +9,8 @@ const check_1 = require("./check");
 const errors_1 = require("./errors");
 const other_1 = require("./other");
 const feed_1 = require("./feed");
+/** Most price rows feed_events_hist() gives for one bar (Via 0.6.3). */
+const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
 const objects_1 = require("./objects");
 const LOOP_LIMIT = 5000, MAX_MARKS = 500;
 const DEFAULT_COLORS = ["#7480ff", "#f3efe7", "#ffb547", "#6fa8ff", "#ff6a8c", "#5fc9a8", "#a08cff", "#c9b48a"];
@@ -522,6 +524,80 @@ function run(p, input, opts = {}) {
             return 0;
         return Math.max(0, barEvents(got[0], got[1], backOf(backV)).length - feed_1.MAX_BAR_EVENTS);
     };
+    // feed_events_sum(name, back = 0, min_size = 0) and feed_events_hist(name, back = 0, bucket) (Via 0.6.3): totals over
+    // ALL of a bar's events (not only the 2,000 feed_events() gives), worked out by the host so the script never walks
+    // them. Each pass costs one operation per 10 events, so a loop over many bars still meets op_limit.
+    const eachEvent = (name, d, back, f) => {
+        let idx = feedIdx.get(name);
+        if (!idx) {
+            idx = (0, feed_1.alignFeed)(bars.time, d.points);
+            feedIdx.set(name, idx);
+        }
+        const b = i - back;
+        if (b < 0 || idx[b] < 0)
+            return;
+        const open = bars.time[b], w = (0, feed_1.feedStride)("events", d.fields);
+        let seen = 0;
+        for (let j = b > 0 ? Math.max(0, idx[b - 1] + 1) : 0; j <= idx[b]; j++) {
+            const p = d.points[j];
+            if (p.time < open)
+                continue;
+            for (let q = 0; q + w <= p.v.length; q += w) {
+                const price = p.v[q], size = p.v[q + 1];
+                if (price === null || size === null)
+                    continue;
+                seen++;
+                f(price, size, p.v[q + 2] ?? 0);
+            }
+        }
+        ops += Math.ceil(seen / 10);
+        if (ops > maxOps)
+            (0, errors_1.fail)("op_limit", callPos);
+    };
+    const feedEventsSum = (nameV, backV, minV) => {
+        const out = [0, 0, 0, 0, 0];
+        const got = eventsOf(nameV, (d) => d.kind === "events");
+        if (!got)
+            return out;
+        const min = isNum(minV) ? minV : 0;
+        eachEvent(got[0], got[1], backOf(backV), (_p, size, side) => {
+            if (size < min)
+                return;
+            out[4]++;
+            if (side > 0) {
+                out[0] += size;
+                out[2]++;
+            }
+            else if (side < 0) {
+                out[1] += size;
+                out[3]++;
+            }
+        });
+        return out;
+    };
+    const feedEventsHist = (nameV, backV, bucketV) => {
+        if (!isNum(bucketV) || !(bucketV > 0))
+            fx.fail("bad_bucket", { got: (0, objects_1.toText)(bucketV) });
+        const got = eventsOf(nameV, (d) => d.kind === "events");
+        if (!got)
+            return [];
+        const bucket = bucketV, rows = new Map();
+        eachEvent(got[0], got[1], backOf(backV), (price, size, side) => {
+            const k = Math.floor(price / bucket + 1e-9);
+            let r = rows.get(k);
+            if (!r) {
+                if (rows.size >= MAX_HIST_ROWS)
+                    fx.fail("too_many_buckets", { max: MAX_HIST_ROWS });
+                r = [+(k * bucket).toPrecision(12), 0, 0];
+                rows.set(k, r);
+            }
+            if (side > 0)
+                r[1] += size;
+            else if (side < 0)
+                r[2] += size;
+        });
+        return [...rows.values()].sort((x, y) => x[0] - y[0]);
+    };
     // ---------- trading ----------
     const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
     let i = 0;
@@ -698,7 +774,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, opsUsed: () => ops, opsLeft: () => Math.max(0, maxOps - ops),
+            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, maxOps - ops),
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")
