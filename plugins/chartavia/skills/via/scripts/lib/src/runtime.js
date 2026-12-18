@@ -8,6 +8,7 @@ const builtins_1 = require("./builtins");
 const check_1 = require("./check");
 const errors_1 = require("./errors");
 const other_1 = require("./other");
+const htf_1 = require("./htf");
 const feed_1 = require("./feed");
 /** Most price rows feed_events_hist() gives for one bar (Via 0.6.3). */
 const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
@@ -53,21 +54,45 @@ function barOfPoint(times, t) {
 }
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const truthy = (v) => v === true || (isNum(v) && v !== 0);
-const kindOf = (v) => (v === null ? "none" : Array.isArray(v) ? "a group" : typeof v === "boolean" ? "yes/no" : typeof v === "string" ? "text" : "number");
+const kindOf = (v) => (v === null ? "none" : Array.isArray(v) ? "a group" : v instanceof builtins_1.ViaMap ? "a map" : typeof v === "boolean" ? "yes/no" : typeof v === "string" ? "text" : "number");
+/** List functions that change a list in place (Via 0.7: a drawing tool with `keep` and one of these runs on every bar). */
+const LIST_CHANGERS = new Set(["push", "push_front", "pop", "pop_front", "remove", "put", "clear", "map_put", "map_del", "map_clear"]);
 /**
- * Whether a drawing tool can run on the newest bar alone: nothing in it carries values from bar to bar (`set`),
- * and every function that reads past values reads them straight from the bars (close, high, …) or from an input.
- * Such functions catch up on the bars before by themselves, so the result is the same, hundreds of times faster.
- * That matters because a tool runs again on every move of a point.
+ * Whether a drawing tool can run on the newest bar alone: nothing in it carries values from bar to bar, and every
+ * function that reads past values reads them straight from the bars (close, high, …) or from an input. Such functions
+ * catch up on the bars before by themselves, so the result is the same, hundreds of times faster. That matters because
+ * a tool runs again on every move of a point.
+ *
+ * What carries values from bar to bar (Via 0.7): `:=` on a `keep` name, or a `keep` list changed in place (push, put…).
+ * `:=` on a `let` name, a function's own names or a loop counter does not: those start again on every bar. (Before 0.7
+ * any `:=` made the tool run on every bar, and a kept list changed with push alone did not.)
  */
 function lastBarOnly(p) {
     const inputs = new Set(p.body.flatMap((s) => (s.k === "input" ? [s.name, `${s.name}_price`, `${s.name}_bar`] : [])));
+    const keeps = new Set();
+    const findKeeps = (list) => {
+        for (const s of list) {
+            if (s.k === "keep")
+                keeps.add(s.name);
+            else if (s.k === "if") {
+                s.branches.forEach((b) => findKeeps(b.body));
+                if (s.other)
+                    findKeeps(s.other);
+            }
+            else if (s.k === "repeat" || s.k === "while")
+                findKeeps(s.body);
+        }
+    };
+    findKeeps(p.body);
     const plain = (a) => a.k !== "name" ? a.k === "num" || a.k === "str" || a.k === "bool" || a.k === "none" : builtins_1.BAR_SERIES.includes((0, check_1.resolveSeries)(a.name)) || inputs.has(a.name);
     const expr = (e) => {
         switch (e.k) {
             case "call": {
-                const f = builtins_1.FUNCS[(0, check_1.resolveFn)(e.name)];
+                const name = (0, check_1.resolveFn)(e.name);
+                const f = builtins_1.FUNCS[name];
                 if (f?.series?.some((k) => e.args[k] && !plain(e.args[k])))
+                    return false;
+                if (keeps.size && LIST_CHANGERS.has(name))
                     return false;
                 return e.args.every(expr);
             }
@@ -77,21 +102,39 @@ function lastBarOnly(p) {
             default: return true;
         }
     };
-    const stmts = (list) => list.every((s) => {
+    /** `local`: names that belong to a function or a loop here, which hide a `keep` of the same name. */
+    const stmts = (list, local) => list.every((s) => {
         switch (s.k) {
-            case "set": return false;
+            case "set": return !(keeps.has(s.name) && !local.has(s.name)) && expr(s.e);
             case "let":
             case "keep":
             case "expr": return expr(s.e);
-            case "fn": return s.block ? stmts(s.block) : expr(s.body);
-            case "while": return expr(s.c) && stmts(s.body);
+            case "fn": {
+                if (!s.block)
+                    return expr(s.body);
+                const own = new Set(s.params);
+                const walk = (l) => { for (const x of l) {
+                    if (x.k === "let")
+                        x.names.forEach((nm) => own.add(nm));
+                    else if (x.k === "if") {
+                        x.branches.forEach((b) => walk(b.body));
+                        if (x.other)
+                            walk(x.other);
+                    }
+                    else if (x.k === "repeat" || x.k === "while")
+                        walk(x.body);
+                } };
+                walk(s.block);
+                return stmts(s.block, own);
+            }
+            case "while": return expr(s.c) && stmts(s.body, local);
             case "return": return !s.e || expr(s.e);
-            case "if": return s.branches.every((b) => expr(b.c) && stmts(b.body)) && (!s.other || stmts(s.other));
-            case "repeat": return expr(s.from) && expr(s.to) && stmts(s.body);
+            case "if": return s.branches.every((b) => expr(b.c) && stmts(b.body, local)) && (!s.other || stmts(s.other, local));
+            case "repeat": return expr(s.from) && expr(s.to) && stmts(s.body, new Set([...local, s.v]));
             default: return true;
         }
     });
-    return stmts(p.body);
+    return stmts(p.body, new Set());
 }
 /** The default operation limit for a run over `n` bars. */
 const defaultMaxOps = (n) => Math.min(40_000_000, Math.max(5_000_000, n * 1000));
@@ -700,8 +743,69 @@ function run(p, input, opts = {}) {
             case "call": return call(e, locals, path);
         }
     };
+    // ---------- htf_eval (Via 0.7) ----------
+    // Each (function, minutes) runs once per run, over every higher-timeframe bar the chart's bars make; a chart bar then
+    // reads the value of a finished higher-timeframe bar before the one it sits in.
+    const optionLists = new Map(p.body.flatMap((s) => (s.k === "input" && s.options ? [[s.name, s.options]] : [])));
+    const htfRuns = new Map();
+    const htfEval = (e, locals, path) => {
+        if (opts.htfRun)
+            (0, errors_1.fail)("htf_nested", e);
+        const minsV = evalE(e.args[0], locals, path);
+        const backV = e.args[2] ? evalE(e.args[2], locals, path) : 1;
+        if (!isNum(minsV) || minsV < 1)
+            (0, errors_1.fail)("bad_length", e, { name: "htf_eval", got: (0, objects_1.toText)(minsV) });
+        if (!isNum(backV) || backV < 1 || Math.floor(backV) !== backV)
+            (0, errors_1.fail)("htf_back", e, { got: (0, objects_1.toText)(backV) });
+        const name = e.args[1].name;
+        const mins = Math.round(minsV);
+        const key = `${name}|${mins}`;
+        let h = htfRuns.get(key);
+        if (!h) {
+            // Higher-timeframe bars from the chart's bars, the way htf() builds them (weeks start on Monday).
+            const ms = mins * 60_000, shift = ms % (7 * 864e5) === 0 ? 4 * 864e5 : 0;
+            const hb = [], at = new Int32Array(n);
+            let lastK = NaN;
+            for (let j = 0; j < n; j++) {
+                const k = Math.floor((bars.time[j] - shift) / ms);
+                const b = hb[hb.length - 1];
+                if (!b || k !== lastK) {
+                    hb.push({ time: k * ms + shift, open: bars.open[j], high: bars.high[j], low: bars.low[j], close: bars.close[j], volume: bars.volume[j] });
+                    lastK = k;
+                }
+                else {
+                    b.high = Math.max(b.high, bars.high[j]);
+                    b.low = Math.min(b.low, bars.low[j]);
+                    b.close = bars.close[j];
+                    b.volume = (b.volume ?? 0) + bars.volume[j];
+                }
+                at[j] = hb.length - 1;
+            }
+            // The function's own run shares this run's limits.
+            const r = run((0, htf_1.htfProgram)(p, name, e), hb, {
+                inputs: opts.inputs, symbol: opts.symbol, htfRun: true,
+                maxOps: Math.max(1, maxOps - ops), maxMs: Math.max(1, maxMs - (Date.now() - started)),
+            });
+            ops += r.ops;
+            if (!r.ok)
+                throw new errors_1.ViaFail(r.error);
+            h = { at, vals: r.collected ?? [] };
+            htfRuns.set(key, h);
+            tick(e);
+        }
+        const k = h.at[i] - backV;
+        return k >= 0 ? h.vals[k] ?? null : null;
+    };
     const call = (e, locals, path) => {
         const key = path + e.id;
+        if ((0, check_1.resolveFn)(e.name) === "htf_eval")
+            return htfEval(e, locals, path);
+        if ((0, check_1.resolveFn)(e.name) === "option_text") {
+            // The check made sure the argument names an options input.
+            const nm = e.args[0].name, v = env.get(nm);
+            const opt = optionLists.get(nm);
+            return opt && v !== undefined && isNum(v) ? opt[Math.trunc(v)] ?? null : null;
+        }
         const user = fns.get(e.name);
         if (user) {
             const scope = new Map();
@@ -972,7 +1076,8 @@ function run(p, input, opts = {}) {
         }
         throw x;
     }
-    return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars) };
+    const collected = opts.htfRun ? { collected: hist.get(htf_1.HTF_VALUE) ?? [] } : {};
+    return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars), ...collected };
 }
 // ---------- backtester ----------
 function newBacktest(o, n, magnify) {

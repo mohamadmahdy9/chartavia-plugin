@@ -10,6 +10,7 @@ const lexer_1 = require("./lexer");
 const objects_1 = require("./objects");
 const other_1 = require("./other");
 const feed_1 = require("./feed");
+const htf_1 = require("./htf");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
 exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
 const MAX_DRAW = 16, MAX_LEVEL = 8;
@@ -38,10 +39,13 @@ function check(p) {
     let draws = 0, levels = 0;
     // other(): the symbol must be known before the run (the chart fetches its candles first), so it is written in
     // quotes or comes from a symbol input.
+    const optionInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.options ? [s.name] : [])));
     const symbolInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.symbol ? [s.name] : [])));
     const otherSyms = new Set();
     // feed(): the feed's name is written in quotes, so the host knows which feeds to load before the run.
     const feedSet = new Set();
+    // htf_eval(minutes, fn): the functions it runs on the higher timeframe, checked once the whole script is read.
+    const htfCalls = [];
     const define = (name, pos, scope) => {
         if (reservedVar(name) || Object.hasOwn(lexer_1.KEYWORDS, name))
             err("reserved", pos, { name });
@@ -84,6 +88,27 @@ function check(p) {
             case "call": {
                 const fname = resolveFn(e.name);
                 const f = builtins_1.FUNCS[fname];
+                if (fname === "option_text") {
+                    const a = e.args[0];
+                    if (e.args.length !== 1 || a.k !== "name" || locals.has(a.name) || !optionInputs.has(a.name))
+                        err("option_text", a ?? e);
+                    return;
+                }
+                if (fname === "htf_eval") {
+                    if (e.args.length < 2 || e.args.length > 3)
+                        err("arity", e, { name: e.name, want: "2-3", got: e.args.length });
+                    const a = e.args[1];
+                    if (a && a.k === "name" && !locals.has(a.name) && !globals.has(a.name))
+                        htfCalls.push({ name: a.name, pos: a });
+                    else if (a)
+                        err("htf_fn", a);
+                    expr(e.args[0], locals, inFn);
+                    if (e.args[2])
+                        expr(e.args[2], locals, inFn);
+                    if (wantTuple > 1)
+                        err("not_tuple", e, { name: e.name });
+                    return;
+                }
                 if (f) {
                     if (f.effect && inFn)
                         err("not_in_fn", e, { what: e.name });
@@ -313,6 +338,20 @@ function check(p) {
         }
     };
     block(p.body, true, new Set());
+    for (const h of htfCalls) {
+        if (userFns.get(h.name) !== 0) {
+            err("htf_fn", h.pos);
+            continue;
+        }
+        if ((0, htf_1.htfNested)((0, htf_1.htfFns)(p, h.name), (n) => resolveFn(n) === "htf_eval")) {
+            err("htf_nested", h.pos);
+            continue;
+        }
+        // The function runs on its own there: everything it uses must be an input, a candle value or a function.
+        const sub = check((0, htf_1.htfProgram)(p, h.name, h.pos)).filter((x) => !x.en.includes(htf_1.HTF_VALUE));
+        if (sub.length)
+            err("htf_fn_names", h.pos, { name: h.name, what: /"([^"]+)"/.exec(sub[0].en)?.[1] ?? sub[0].code });
+    }
     if (p.kind === "tool") {
         const pts = p.body.filter((s) => s.k === "input" && s.point).length;
         if (pts < 1 || pts > exports.MAX_TOOL_POINTS)

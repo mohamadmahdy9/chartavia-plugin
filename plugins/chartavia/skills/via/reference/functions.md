@@ -78,7 +78,7 @@
 
 | Function | Meaning | Example |
 |---|---|---|
-| `list(a, b, ...)` | A new list, empty or with the given items. Keep it with `keep` so it lasts across bars. <br>قائمة جديدة فارغة أو تحتوي هذه العناصر. احفظها بـ keep لتبقى من شمعة إلى أخرى. | `keep highs = list()` |
+| `list(a, b, ...)` | A new list, empty or with the given items (up to 1,000 written at once, v0.7). Keep it with `keep` so it lasts across bars. <br>قائمة جديدة فارغة أو تحتوي هذه العناصر (حتى 1000 عنصر مكتوبة مرة واحدة، الإصدار 0.7). احفظها بـ keep لتبقى من شمعة إلى أخرى. | `keep highs = list()` |
 | `push(xs, v)` | Add v at the end; returns the new length. <br>يضيف v في النهاية ويُرجع الطول الجديد. | `push(highs, high)` |
 | `push_front(xs, v)` | Add v at the start. <br>يضيف v في البداية. |  |
 | `pop(xs)` | Remove and return the last item. <br>يزيل آخر عنصر ويُرجعه. |  |
@@ -91,13 +91,24 @@
 | `list_max(xs)` | Largest number in the list. <br>أكبر رقم في القائمة. |  |
 | `list_min(xs)` | Smallest number in the list. <br>أصغر رقم في القائمة. |  |
 | `list_sum(xs)` | Sum of the numbers in the list. <br>مجموع الأرقام في القائمة. |  |
+| `map(key1, value1, key2, value2, ...)` | A new map (v0.7): values by text or number keys, in the order first put. A record is a map with text keys: map("top", high, "bot", low). Keep maps in a kept list for many records. <br>خريطة جديدة (الإصدار 0.7): قيم بمفاتيح نصية أو رقمية، بترتيب أول إضافة. والسجل خريطة بمفاتيح نصية: map("top", high, "bot", low). احفظ الخرائط في قائمة محفوظة لسجلات كثيرة. | `push(obs, map("top", high, "bot", low, "hit", no))` |
+| `map_get(m, key, default?)` | The value at a key, or default (none without it) when missing. <br>القيمة عند المفتاح، أو default (أو none) إن لم يوجد. | `map_get(ob, "top")` |
+| `map_put(m, key, value)` | Set the value at a key (adds the key when new). <br>يضع القيمة عند المفتاح (ويضيف المفتاح إن كان جديدًا). | `map_put(ob, "hit", yes)` |
+| `map_has(m, key)` | yes when the key is in the map. <br>نعم إن كان المفتاح في الخريطة. |  |
+| `map_del(m, key)` | Remove a key; gives its value. <br>يحذف مفتاحًا ويُرجع قيمته. |  |
+| `map_keys(m)` | The keys as a list. <br>المفاتيح في قائمة. |  |
+| `map_values(m)` | The values as a list. <br>القيم في قائمة. |  |
+| `map_size(m)` | How many keys the map has. <br>عدد المفاتيح في الخريطة. |  |
+| `map_clear(m)` | Empty the map. <br>يُفرغ الخريطة. |  |
+| `copy(xs)` | A new list or map with the same items (one level deep), to change without touching the first (v0.7). <br>قائمة أو خريطة جديدة بالعناصر نفسها (مستوى واحد)، لتغييرها دون المساس بالأولى (الإصدار 0.7). | `let c = copy(ob)` |
 
 ## Chart objects and panels (Via 0.2, panels 0.3) · رسومات الشارت واللوحات (ڤيا 0.2، واللوحات 0.3)
 
 | Function | Meaning | Example |
 |---|---|---|
 | `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)` | Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 1,500 lines; the oldest goes first. <br>يرسم خطًا بين نقطتين ويُرجع رقمه. الشكل: solid أو dashed أو dotted، والامتداد: none أو right أو left أو both. يمكن أن تقع النقطتان بعد آخر شمعة (bar + 10)، ورقم الشمعة نفسه مرتين يعطي خطًا رأسيًا بين سعرين. 1500 خط على الأكثر، ويُزال الأقدم. | `new_line(bar - 10, low, bar, high, blue, 2, "dashed")` |
-| `new_box(bar1, top, bar2, bottom, color?, fill?, text?, border_width?, border_style?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15))` |
+| `new_box(bar1, top, bar2, bottom, color?, fill?, text?, border_width?, border_style?, text_align?, text_valign?, text_color?, text_size?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). v0.7: border_width 0 hides the border; text_align "left", "center", "right" and text_valign "top", "middle", "bottom" place its text, so the box needs no separate label. <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). الإصدار 0.7: border_width = 0 يخفي الحد، وtext_align ("left" أو "center" أو "right") وtext_valign ("top" أو "middle" أو "bottom") تحدد مكان النص، فلا يحتاج الصندوق لافتة منفصلة. | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15), "OB", 0, "solid", "center", "middle")` |
+| `layer(id, n)` | Draw an object above those with a lower layer (-5..5, 0 without it), v0.7. On the same layer: boxes, then lines, then labels. <br>يرسم العنصر فوق العناصر ذات الطبقة الأقل (من -5 إلى 5، و0 دونها)، الإصدار 0.7. وفي الطبقة نفسها: الصناديق ثم الخطوط ثم اللافتات. | `layer(bos_line, 2)` |
 | `heat(bar, price_low, price_high, value, max, color?, opacity?)` | One cell of a heatmap (v0.6): a block one bar wide from price_low to price_high, stronger the closer value is to max (none at 0). No border; it sits behind the candles and other objects. Up to 40,000 cells (v0.6.3); the oldest go first. opacity (v0.6.2, 0 to 1) sets the strongest cell's opacity, from fully clear to fully solid <br>خلية واحدة من خريطة حرارية (الإصدار 0.6): مستطيل بعرض شمعة واحدة من price_low إلى price_high، يقوى لونه كلما اقتربت value من max (ولا يُرسم عند الصفر). بلا إطار، ويظهر خلف الشموع والعناصر الأخرى. حتى 40,000 خلية (الإصدار 0.6.3)، ويُزال الأقدم. | `heat(bar, p, p + step, size, biggest, gold)` |
 | `hbar(price_low, price_high, size, color?, side?, text?)` | One bar of a horizontal histogram on price levels (v0.6), such as a volume or liquidity profile: from the chart's right edge (side "right") or left edge ("left"), size 0 to 1 of the histogram's width (a quarter of the chart). Up to 6,000 histogram bars (v0.6.3); draw them on the last bar. <br>عمود واحد من هيستوجرام أفقي على مستويات السعر (الإصدار 0.6)، مثل بروفايل الحجم أو السيولة: من الحافة اليمنى للشارت (side = "right") أو اليسرى ("left")، وsize من 0 إلى 1 من عرض الهيستوجرام (ربع الشارت). حتى 6,000 عمود (الإصدار 0.6.3)، وارسمها عند آخر شمعة. | `if last then hbar(p, p + step, size / biggest, blue)` |
 | `hbar_at(bar, price_low, price_high, bars, color?, text?, start_offset?)` | A horizontal histogram bar that starts at any bar (v0.6.1) and is `bars` bars long (fractions allowed), so each session can have its own profile. start_offset (v0.6.3) moves its start, in bars from the bar's centre (fractions allowed; without it the bar starts at the candle's left edge, -0.5), so a footprint row can be split: sells with length w and start_offset -w, buys with length w and start_offset 0. A bar here counts toward the 6,000 histogram bars a script may keep. <br>عمود هيستوجرام أفقي يبدأ من أي شمعة (الإصدار 0.6.1) وطوله bars شمعة (يقبل الكسور)، فيكون لكل جلسة بروفايل خاص بها. وstart_offset (الإصدار 0.6.3) يحرّك بدايته بعدد شموع من منتصف الشمعة (يقبل الكسور؛ وبدونه يبدأ من حافة الشمعة اليسرى، أي -0.5)، فيمكن تقسيم صف الفوتبرنت: البيع بطول w وstart_offset يساوي -w، والشراء بطول w وstart_offset يساوي 0. ويُحسب ضمن 6000 عمود يحتفظ بها السكربت. | `hbar_at(bar, 2650, 2651, 0.4, blue, none, 0)` |
@@ -137,6 +148,14 @@
 | `bar_date(bar, tz?)` | Date of a bar as text: "2026-11-30" on daily charts and above, "2026-11-30 14:00" below. <br>تاريخ الشمعة نصًا: "2026-11-30" على اليومي وما فوقه، و"2026-11-30 14:00" على ما دونه. | `bar_date(a_bar + 55, 2)` |
 | `high_between(bar1, bar2)` | Highest high from bar1 to bar2 (both included). <br>أعلى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). | `high_between(a_bar, b_bar)` |
 | `low_between(bar1, bar2)` | Lowest low from bar1 to bar2 (both included). <br>أدنى سعر من الشمعة bar1 إلى الشمعة bar2 (شاملتين). |  |
+| `bar_open(bar)` | The open of any loaded bar by its number (v0.7), read straight from the candles, so a drawing tool needs no lists of past values. none for a bar not loaded or after the bar running. <br>افتتاح أي شمعة محمّلة برقمها (الإصدار 0.7)، يُقرأ من الشموع مباشرة، فلا تحتاج أداة الرسم إلى قوائم بالقيم السابقة. ويكون none لشمعة غير محمّلة أو بعد الشمعة الجاري حسابها. |  |
+| `bar_high(bar)` | The high of any loaded bar by its number (v0.7), read straight from the candles, so a drawing tool needs no lists of past values. none for a bar not loaded or after the bar running. <br>أعلى سعر أي شمعة محمّلة برقمها (الإصدار 0.7)، يُقرأ من الشموع مباشرة، فلا تحتاج أداة الرسم إلى قوائم بالقيم السابقة. ويكون none لشمعة غير محمّلة أو بعد الشمعة الجاري حسابها. |  |
+| `bar_low(bar)` | The low of any loaded bar by its number (v0.7), read straight from the candles, so a drawing tool needs no lists of past values. none for a bar not loaded or after the bar running. <br>أدنى سعر أي شمعة محمّلة برقمها (الإصدار 0.7)، يُقرأ من الشموع مباشرة، فلا تحتاج أداة الرسم إلى قوائم بالقيم السابقة. ويكون none لشمعة غير محمّلة أو بعد الشمعة الجاري حسابها. |  |
+| `bar_close(bar)` | The close of any loaded bar by its number (v0.7), read straight from the candles, so a drawing tool needs no lists of past values. none for a bar not loaded or after the bar running. <br>إغلاق أي شمعة محمّلة برقمها (الإصدار 0.7)، يُقرأ من الشموع مباشرة، فلا تحتاج أداة الرسم إلى قوائم بالقيم السابقة. ويكون none لشمعة غير محمّلة أو بعد الشمعة الجاري حسابها. | `bar_close(a_bar + 3) > a_price` |
+| `bar_volume(bar)` | The volume of any loaded bar by its number (v0.7), read straight from the candles, so a drawing tool needs no lists of past values. none for a bar not loaded or after the bar running. <br>حجم أي شمعة محمّلة برقمها (الإصدار 0.7)، يُقرأ من الشموع مباشرة، فلا تحتاج أداة الرسم إلى قوائم بالقيم السابقة. ويكون none لشمعة غير محمّلة أو بعد الشمعة الجاري حسابها. |  |
+| `bar_hour(bar, tz?)` | The hour of any bar's open (v0.7), future bars too; tz is hours from UTC or a zone name such as "America/New_York". <br>الساعة لافتتاح أي شمعة (الإصدار 0.7)، والشموع القادمة أيضًا؛ وtz فرق الساعات عن UTC أو اسم منطقة زمنية مثل "America/New_York". | `bar_hour(k, "America/New_York") == 9` |
+| `bar_minute(bar, tz?)` | The minute of any bar's open (v0.7), future bars too; tz is hours from UTC or a zone name such as "America/New_York". <br>الدقيقة لافتتاح أي شمعة (الإصدار 0.7)، والشموع القادمة أيضًا؛ وtz فرق الساعات عن UTC أو اسم منطقة زمنية مثل "America/New_York". |  |
+| `bar_weekday(bar, tz?)` | The day of the week (1 = Monday ... 7 = Sunday) of any bar's open (v0.7), future bars too; tz is hours from UTC or a zone name such as "America/New_York". <br>يوم الأسبوع (1 = الاثنين حتى 7 = الأحد) لافتتاح أي شمعة (الإصدار 0.7)، والشموع القادمة أيضًا؛ وtz فرق الساعات عن UTC أو اسم منطقة زمنية مثل "America/New_York". |  |
 | `time_bar(time)` | The bar number at a time in ms (the bar it falls in), counted on past the last bar, so a future date gets a future bar. <br>رقم الشمعة عند وقت بالمللي ثانية (الشمعة التي يقع فيها)، ويُحسب بعد آخر شمعة أيضًا، فيعطي التاريخ القادم شمعة قادمة. | `vline(time_bar(next_moon(time, 0.5)), "Full moon")` |
 
 ## Astronomy (moon and planets) · الفلك (القمر والكواكب)
@@ -152,6 +171,7 @@
 
 | Function | Meaning | Example |
 |---|---|---|
+| `option_text(input)` | The text of the choice an options input has (v0.7), e.g. "BOS"; the input itself is the choice's number (0, 1, ...). <br>نص الاختيار في مدخل له اختيارات (الإصدار 0.7)، مثل "BOS"؛ أما المدخل نفسه فهو رقم الاختيار (0، 1، ...). | `new_label(bar, high, option_text(kind))` |
 | `to_text(x, digits?)` | A number as text. "+" also joins text: "RSI " + to_text(r, 1). <br>يحوّل الرقم إلى نص. وعلامة + تصل النصوص: "RSI " + to_text(r, 1). | `to_text(close, 2)` |
 | `hour(tz?)` | Hour the bar opened; tz is hours from UTC (2 for Cairo winter). <br>ساعة افتتاح الشمعة؛ tz فرق الساعات عن UTC (2 للقاهرة في الشتاء). | `hour(2)` |
 | `minute(tz?)` | Minute the bar opened. <br>دقيقة افتتاح الشمعة. |  |
@@ -174,6 +194,8 @@
 | `ops_left()` | Operations left before the run's limit (v0.6.2): draw less detail when it gets low instead of stopping. <br>العمليات المتبقية قبل حد التشغيل (الإصدار 0.6.2): ارسم تفاصيل أقل عندما تقل بدل أن يتوقف السكربت. | `let fine = ops_left() > 500000` |
 | `fmt_time(ms, pattern = "yyyy-MM-dd HH:mm", tz = "UTC")` | A time as text (v0.6.2), in UTC, a number of hours from UTC, or a named zone with daylight saving: America/New_York, America/Chicago, Europe/London, Europe/Berlin, Africa/Cairo, Asia/Riyadh, Asia/Dubai, Asia/Kolkata, Asia/Singapore, Asia/Hong_Kong, Asia/Tokyo, Australia/Sydney. Tokens: yyyy MM dd HH mm ss. <br>وقت في صورة نص (الإصدار 0.6.2) بتوقيت UTC، أو بفارق ساعات عنه، أو بمنطقة زمنية مسماة مع التوقيت الصيفي، مثل America/New_York وAfrica/Cairo. الرموز: yyyy MM dd HH mm ss. | `let t = fmt_time(time, "HH:mm", "America/New_York")` |
 | `trading_day(ms, start_hour = 17, tz = "America/New_York")` | The trading day a time belongs to, as a number yyyymmdd (v0.6.2). A session that opens at start_hour 12 or later belongs to the next date (futures style); an earlier open belongs to the same date. Daylight saving is followed. <br>يوم التداول الذي ينتمي إليه وقت، رقمًا بالشكل yyyymmdd (الإصدار 0.6.2). الجلسة التي تبدأ في الساعة 12 أو بعدها تنتمي إلى التاريخ التالي (كالعقود الآجلة)، والأبكر تنتمي إلى التاريخ نفسه، مع مراعاة التوقيت الصيفي. | `let day = trading_day(time)` |
+| `htf_eval(minutes, fn, back = 1)` | Runs one of your functions (no arguments) on higher-timeframe bars built from the chart's bars (v0.7), so its averages, prev() and pivots work on that timeframe. Gives its value on the last finished higher-timeframe bar (back 1), never the one forming. The function may use inputs, candle values and functions only. <br>تشغّل دالة من دوالك (بلا مُعطيات) على شموع إطار زمني أعلى مبنية من شموع الشارت (الإصدار 0.7)، فتعمل متوسطاتها وprev() والقمم والقيعان على ذلك الإطار. تعطي قيمتها عند آخر شمعة مكتملة في الإطار الأعلى (back = 1)، لا الشمعة التي تتكوّن. ولا تستخدم الدالة إلا المدخلات وقيم الشموع والدوال. | `htf_eval(240, h4_trend)` |
+| `htf_count(minutes)` | How many finished higher-timeframe bars the chart's bars make so far (v0.7), to hide a timeframe that has too little history. <br>عدد شموع الإطار الأعلى المكتملة التي تكوّنها شموع الشارت حتى الآن (الإصدار 0.7)، لإخفاء إطار ليس له تاريخ كافٍ. | `htf_count(1440) >= 20` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
 ## Math · الرياضيات
@@ -260,6 +282,28 @@
 - `عمود_بكسل` = `hbar_px`
 - `نص_بكسل` = `text_px`
 - `شمعة_الوقت` = `time_bar`
+- `افتتاح_شمعة` = `bar_open`
+- `أعلى_شمعة` = `bar_high`
+- `أدنى_شمعة` = `bar_low`
+- `إغلاق_شمعة` = `bar_close`
+- `حجم_شمعة` = `bar_volume`
+- `ساعة_شمعة` = `bar_hour`
+- `دقيقة_شمعة` = `bar_minute`
+- `يوم_شمعة` = `bar_weekday`
+- `دالة_فريم_أعلى` = `htf_eval`
+- `خريطة` = `map`
+- `ضع_في_خريطة` = `map_put`
+- `من_خريطة` = `map_get`
+- `في_خريطة` = `map_has`
+- `احذف_من_خريطة` = `map_del`
+- `مفاتيح_خريطة` = `map_keys`
+- `قيم_خريطة` = `map_values`
+- `حجم_خريطة` = `map_size`
+- `أفرغ_خريطة` = `map_clear`
+- `نسخة` = `copy`
+- `طبقة` = `layer`
+- `نص_اختيار` = `option_text`
+- `عدد_فريم_أعلى` = `htf_count`
 - `طور_القمر` = `moon_phase`
 - `القمر_التالي` = `next_moon`
 - `كوكب` = `planet`

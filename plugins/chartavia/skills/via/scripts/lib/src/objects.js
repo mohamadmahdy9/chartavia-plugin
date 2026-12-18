@@ -1,12 +1,15 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.TIME_ZONES = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST = exports.MAX_MARKER_PX = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.TIME_ZONES = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST_ARGS = exports.MAX_LIST = exports.MAX_MARKER_PX = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
+// Via 0.2: lists, chart objects (lines, boxes, labels), a dashboard panel, text, time of day and
+// higher-timeframe prices. These are plain built-in functions, so the grammar does not change.
+const builtins_1 = require("./builtins");
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
+exports.DRAW_FNS = new Set(["layer", "new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 1500; // per type; the oldest is removed when a script makes more (was 500 before Via 0.6)
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
@@ -14,6 +17,8 @@ exports.MAX_OF = { heat: 40_000, hbar: 6000, mark: 3000 }; // Via 0.6.3: heat 40
 /** Biggest marker() in pixels (Via 0.6.2; was 14). */
 exports.MAX_MARKER_PX = 44;
 exports.MAX_LIST = 10_000;
+/** Values written in one list(...) or map(...) (Via 0.7; was 32). */
+exports.MAX_LIST_ARGS = 1000;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
 /** Panels per script, counting the one cell() writes to. */
 exports.MAX_PANELS = 8;
@@ -30,6 +35,8 @@ function toText(v, digits) {
         return v;
     if (Array.isArray(v))
         return `[${v.map((x) => toText(x, digits)).join(", ")}]`;
+    if (v instanceof builtins_1.ViaMap)
+        return `{${[...v].map(([k, x]) => `${k}: ${toText(x, digits)}`).join(", ")}}`;
     if (!Number.isFinite(v))
         return "—";
     if (digits !== undefined)
@@ -42,6 +49,16 @@ const WHERE = ["top_right", "top_left", "bottom_right", "bottom_left", "top_cent
 const ALIGNS = ["left", "center", "right"];
 const CELL_SIZES = ["tiny", "small", "normal", "large", "huge"];
 const SIZES = ["small", "medium", "large", "xlarge"];
+function mapArg(c, v, fn) {
+    if (!(v instanceof builtins_1.ViaMap))
+        c.fx.fail("type_map", { fn });
+    return v;
+}
+function mapKey(c, k) {
+    if (typeof k === "string" || isNum(k))
+        return k;
+    return c.fx.fail("map_key", { got: toText(k) });
+}
 function listArg(c, v, fn) {
     if (!isList(v))
         c.fx.fail("type_list", { fn });
@@ -106,6 +123,21 @@ function barOfTime(t, ms) {
 const two = (v) => String(v).padStart(2, "0");
 /** Highest high / lowest low between two bar numbers (both included), from a table built once per bar list. */
 const extremes = new WeakMap();
+function barValue(c, b, list) {
+    if (!isNum(b))
+        return null;
+    const k = Math.round(b);
+    if (k < 0 || k > c.i || k >= list.length)
+        return null;
+    const v = list[k];
+    return Number.isFinite(v) ? v : null;
+}
+function barClock(c, b, tz) {
+    if (!isNum(b))
+        return null;
+    const t = timeOfBar(c.bars.time, b);
+    return t === null ? null : zoneParts(c, t, tz ?? "UTC");
+}
 function between(c, a, hi) {
     if (!isNum(a[0]) || !isNum(a[1]))
         return null;
@@ -226,7 +258,7 @@ const timeParts = (t, tz) => {
 };
 exports.OBJECT_FUNCS = {
     // ---------- lists ----------
-    list: { min: 0, max: 32, f: (a) => [...a] },
+    list: { min: 0, max: exports.MAX_LIST_ARGS, f: (a) => [...a] },
     push: effect(2, 2, (a, c) => { const xs = listArg(c, a[0], "push"); grow(c, xs); xs.push(a[1]); return xs.length; }),
     push_front: effect(2, 2, (a, c) => { const xs = listArg(c, a[0], "push_front"); grow(c, xs); xs.unshift(a[1]); return xs.length; }),
     pop: effect(1, 1, (a, c) => listArg(c, a[0], "pop").pop() ?? null),
@@ -240,6 +272,30 @@ exports.OBJECT_FUNCS = {
     list_max: { min: 1, max: 1, f: (a, c) => { const v = listArg(c, a[0], "list_max").filter(isNum); return v.length ? Math.max(...v) : null; } },
     list_min: { min: 1, max: 1, f: (a, c) => { const v = listArg(c, a[0], "list_min").filter(isNum); return v.length ? Math.min(...v) : null; } },
     list_sum: { min: 1, max: 1, f: (a, c) => listArg(c, a[0], "list_sum").filter(isNum).reduce((x, y) => x + y, 0) },
+    // ---------- maps (Via 0.7): values by text or number keys; a record is a map with text keys ----------
+    // map(key1, value1, key2, value2, ...) makes one; map_get(m, key, default?) reads (default, or none, when missing).
+    map: {
+        min: 0, max: exports.MAX_LIST_ARGS,
+        f: (a, c) => {
+            if (a.length % 2)
+                c.fx.fail("map_pairs", { got: a.length });
+            const m = new builtins_1.ViaMap();
+            for (let k = 0; k < a.length; k += 2)
+                m.set(mapKey(c, a[k]), a[k + 1]);
+            return m;
+        },
+    },
+    map_put: effect(3, 3, (a, c) => { const m = mapArg(c, a[0], "map_put"), k = mapKey(c, a[1]); if (!m.has(k) && m.size >= exports.MAX_LIST)
+        c.fx.fail("list_limit", { max: exports.MAX_LIST }); m.set(k, a[2]); return a[2]; }),
+    map_get: { min: 2, max: 3, f: (a, c) => { const m = mapArg(c, a[0], "map_get"), k = mapKey(c, a[1]); return m.has(k) ? m.get(k) : a[2] ?? null; } },
+    map_has: { min: 2, max: 2, f: (a, c) => mapArg(c, a[0], "map_has").has(mapKey(c, a[1])) },
+    map_del: effect(2, 2, (a, c) => { const m = mapArg(c, a[0], "map_del"), k = mapKey(c, a[1]); const v = m.get(k) ?? null; m.delete(k); return v; }),
+    map_keys: { min: 1, max: 1, f: (a, c) => [...mapArg(c, a[0], "map_keys").keys()] },
+    map_values: { min: 1, max: 1, f: (a, c) => [...mapArg(c, a[0], "map_values").values()] },
+    map_size: { min: 1, max: 1, f: (a, c) => mapArg(c, a[0], "map_size").size },
+    map_clear: effect(1, 1, (a, c) => { mapArg(c, a[0], "map_clear").clear(); return 0; }),
+    // copy(list or map) (Via 0.7): a new list or map with the same values (one level deep), to change without touching the first.
+    copy: { min: 1, max: 1, f: (a, c) => (isList(a[0]) ? [...a[0]] : a[0] instanceof builtins_1.ViaMap ? new builtins_1.ViaMap(a[0]) : c.fx.fail("type_list", { fn: "copy" })) },
     // ---------- chart objects ----------
     // new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)
     new_line: effect(4, 8, (a, c) => {
@@ -250,12 +306,26 @@ exports.OBJECT_FUNCS = {
         return c.fx.add({ type: "line", x1, y1, x2, y2, color: str(a[4]) ?? "#7480ff", width: w, style, extend });
     }),
     // new_box(bar1, top, bar2, bottom, color?, fill?, text?)
-    // border_width (1..4) and border_style ("solid", "dashed", "dotted") (Via 0.6.2).
-    new_box: effect(4, 9, (a, c) => {
+    // border_width (1..4) and border_style ("solid", "dashed", "dotted") (Via 0.6.2). Via 0.7: border_width 0 = no border, then
+    // text_align ("left", "center", "right"), text_valign ("top", "middle", "bottom"), text_color and text_size, so a box
+    // writes its own name in its middle without a second object.
+    new_box: effect(4, 13, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_box"), [x2, y2] = point(c, a, 2, "new_box");
         const color = str(a[4]) ?? "#7480ff";
-        return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width: a[7] === undefined ? 1 : lineWidth(a[7]), style: lineStyle(a[8] ?? "solid"), extend: "none", text: str(a[6]) });
+        const width = a[7] === undefined || a[7] === null ? 1 : isNum(a[7]) && a[7] <= 0 ? 0 : lineWidth(a[7]);
+        const align = ["left", "center", "right"].find((w) => w === a[9]);
+        const valign = ["top", "middle", "bottom"].find((w) => w === a[10]);
+        const size = textSize(a[12]);
+        return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width, style: lineStyle(a[8] ?? "solid"), extend: "none", text: str(a[6]),
+            ...(align && align !== "left" ? { align } : {}), ...(valign && valign !== "top" ? { valign } : {}), ...(str(a[11]) ? { textColor: str(a[11]) } : {}),
+            ...(size && size !== "normal" ? { size } : {}) });
     }),
+    // layer(id, n) (Via 0.7): draws the object above those with a lower layer (-5..5; 0 without it), e.g. key lines over zones.
+    layer: effect(2, 2, (a, c) => { const d = c.fx.get(a[0]); if (!d || !isNum(a[1]))
+        return null; const z = Math.max(-5, Math.min(5, Math.round(a[1]))); if (z)
+        d.z = z;
+    else
+        delete d.z; return d.id; }),
     // heat(bar, price_low, price_high, value, max, color?) (Via 0.6): one cell of a heatmap, one bar wide from price_low to
     // price_high, its colour stronger the closer value is to max. No border; drawn behind candles and other objects.
     heat: effect(5, 7, (a, c) => {
@@ -492,6 +562,20 @@ exports.OBJECT_FUNCS = {
             return daily ? day : `${day} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
         },
     },
+    // bar_open(bar) ... bar_volume(bar) (Via 0.7): a value of any bar by its number, read straight from the candles, so a
+    // drawing tool needs no lists of past values. None for a bar not loaded, and for a bar after the one running (no peeking
+    // ahead: in a drawing tool that is every loaded bar, since a tool draws on the newest bar).
+    bar_open: { min: 1, max: 1, f: (a, c) => barValue(c, a[0], c.bars.open) },
+    bar_high: { min: 1, max: 1, f: (a, c) => barValue(c, a[0], c.bars.high) },
+    bar_low: { min: 1, max: 1, f: (a, c) => barValue(c, a[0], c.bars.low) },
+    bar_close: { min: 1, max: 1, f: (a, c) => barValue(c, a[0], c.bars.close) },
+    bar_volume: { min: 1, max: 1, f: (a, c) => barValue(c, a[0], c.bars.volume) },
+    // bar_hour(bar, tz?), bar_minute(bar, tz?), bar_weekday(bar, tz?) (Via 0.7): the clock of any bar's open, also past the
+    // last bar; tz is hours from UTC or a zone name such as "America/New_York" (summer time followed).
+    bar_hour: { min: 1, max: 2, f: (a, c) => { const t = barClock(c, a[0], a[1]); return t && t.h; } },
+    bar_minute: { min: 1, max: 2, f: (a, c) => { const t = barClock(c, a[0], a[1]); return t && t.mi; } },
+    bar_weekday: { min: 1, max: 2, f: (a, c) => { const t = barClock(c, a[0], a[1]); if (!t)
+            return null; const d = new Date(Date.UTC(t.y, t.mo - 1, t.d)).getUTCDay(); return d === 0 ? 7 : d; } },
     // high_between(bar1, bar2) / low_between(bar1, bar2): the highest high and lowest low from bar1 to bar2
     high_between: { min: 2, max: 2, f: (a, c) => between(c, a, true) },
     low_between: { min: 2, max: 2, f: (a, c) => between(c, a, false) },
@@ -569,6 +653,37 @@ exports.OBJECT_FUNCS = {
             return bk[bk.length - 1 - back]?.[field] ?? null;
         },
     },
+    // htf_eval(minutes, fn, back = 1) (Via 0.7): runs one of the script's own functions (no arguments) on higher-timeframe
+    // bars built from the chart's bars, each bar in turn as if the chart were on that timeframe, so its averages, prev(),
+    // pivots and so on work on the higher timeframe. Gives the value for the last FINISHED higher-timeframe bar (back = 1),
+    // or the one before (back = 2) ...: never the bar still forming, so history does not repaint. The runtime runs it.
+    htf_eval: { min: 2, max: 3, f: (_a, c) => c.fx.fail("htf_fn") },
+    // option_text(input) (Via 0.7): the text of the choice an `options` input has, e.g. "BOS", where the input itself is its
+    // number (0, 1, ...). The runtime answers it.
+    option_text: { min: 1, max: 1, f: (_a, c) => c.fx.fail("option_text") },
+    // htf_count(minutes) (Via 0.7): how many finished higher-timeframe bars the chart's bars make up to this bar, to tell
+    // whether a higher timeframe has enough history yet.
+    htf_count: {
+        min: 1, max: 1,
+        f: (a, c) => {
+            const mins = a[0];
+            if (!isNum(mins) || mins < 1)
+                return c.fx.fail("bad_length", { name: "htf_count", got: toText(mins) });
+            const ms = Math.round(mins) * 60_000, shift = ms % (7 * 864e5) === 0 ? 4 * 864e5 : 0;
+            const st = c.st;
+            const b = c.bars;
+            for (let j = (st.upto ?? -1) + 1; j <= c.i; j++) {
+                const k = Math.floor((b.time[j] - shift) / ms);
+                if (st.k === undefined)
+                    st.count = 0;
+                else if (k !== st.k)
+                    st.count = (st.count ?? 0) + 1;
+                st.k = k;
+            }
+            st.upto = c.i;
+            return st.count ?? 0;
+        },
+    },
     // ---------- other symbols (Via 0.4) ----------
     // other(symbol, field, back = 0): open/high/low/close/volume/time of another symbol's candle on the chart's timeframe,
     // the newest one that opened at or before this bar; back = 1 is that symbol's candle before it. The symbol is written
@@ -624,4 +739,7 @@ exports.OBJECT_FUNC_AR = {
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
     "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events", "أحداث_محذوفة": "events_dropped", "مجموع_أحداث": "feed_events_sum", "توزيع_أحداث": "feed_events_hist", "عمليات_مستخدمة": "ops_used", "عمليات_متبقية": "ops_left", "صيغة_وقت": "fmt_time", "يوم_تداول": "trading_day", "عمود_بكسل": "hbar_px", "نص_بكسل": "text_px",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
+    "افتتاح_شمعة": "bar_open", "أعلى_شمعة": "bar_high", "أدنى_شمعة": "bar_low", "إغلاق_شمعة": "bar_close", "حجم_شمعة": "bar_volume",
+    "ساعة_شمعة": "bar_hour", "دالة_فريم_أعلى": "htf_eval", "خريطة": "map", "ضع_في_خريطة": "map_put", "من_خريطة": "map_get", "في_خريطة": "map_has", "احذف_من_خريطة": "map_del",
+    "مفاتيح_خريطة": "map_keys", "قيم_خريطة": "map_values", "حجم_خريطة": "map_size", "أفرغ_خريطة": "map_clear", "نسخة": "copy", "طبقة": "layer", "نص_اختيار": "option_text", "عدد_فريم_أعلى": "htf_count", "دقيقة_شمعة": "bar_minute", "يوم_شمعة": "bar_weekday",
 };
