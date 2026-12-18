@@ -51,6 +51,14 @@ Values in quotes below are examples.
 | `bad_panel_id` | "3" is not a panel: use 0 for the first panel or the number new_panel() returned | "3" ليست لوحة: استخدم 0 للوحة الأولى أو الرقم الذي أعادته new_panel() |
 | `bad_cell_style` | unknown cell style "3" (align: "left", "center", "right"; size: "tiny", "small", "normal", "large", "huge") | تنسيق خلية غير معروف "3" (المحاذاة: "left", "center", "right"؛ الحجم: "tiny", "small", "normal", "large", "huge") |
 | `bad_planet` | unknown body "3" (use "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune" or "pluto") | جرم غير معروف "3" (المتاح: "sun" أو "moon" أو "mercury" أو "venus" أو "mars" أو "jupiter" أو "saturn" أو "uranus" أو "neptune" أو "pluto"، أو أسماؤها بالعربية) |
+| `type_map` | "push" needs a map made with map() | "push" تحتاج خريطة مصنوعة بـ map() |
+| `map_key` | a map key must be text or a number, got 3 | مفتاح الخريطة يجب أن يكون نصًا أو رقمًا، لكن وُجد 3 |
+| `map_pairs` | map() takes keys and values in pairs (key, value, key, value ...); it got 3 values | map() تأخذ المفاتيح والقيم أزواجًا (مفتاح، قيمة، مفتاح، قيمة ...)؛ وأُعطيت 3 قيمة |
+| `option_text` | option_text needs the name of an input with options, written plainly: option_text(kind) | option_text تحتاج اسم مدخل له اختيارات (options)، مكتوبًا كما هو: option_text(kind) |
+| `htf_fn` | htf_eval needs the name of one of your functions with no arguments, written plainly: htf_eval(240, my_trend) | htf_eval تحتاج اسم دالة من دوالك بلا مُعطيات، مكتوبًا كما هو: htf_eval(240, my_trend) |
+| `htf_fn_names` | function "clse" runs on the higher timeframe by itself, so it may use only inputs, candle values (close, high, …) and functions; it uses "a value" | الدالة "clse" تعمل وحدها على الفريم الأعلى، فلا تستخدم إلا المدخلات وقيم الشموع (close وhigh وغيرها) والدوال؛ وهي تستخدم "a value" |
+| `htf_nested` | htf_eval cannot be used inside a function that htf_eval runs | لا تُستخدم htf_eval داخل دالة تعمل بها htf_eval |
+| `htf_back` | htf_eval reads finished higher-timeframe bars only: back must be a whole number ≥ 1, got 3 | htf_eval تقرأ شموع الفريم الأعلى المكتملة فقط: يجب أن يكون back عددًا صحيحًا ≥ 1، لكن وُجد 3 |
 | `bad_field` | unknown field "3" (use "open", "high", "low" or "close") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close") |
 | `other_symbol` | the first value of other() must be a symbol in quotes, other("US30", "close"), or a symbol input (input pair = symbol "US30") | القيمة الأولى في other() يجب أن تكون رمزًا بين علامتي تنصيص، مثل other("US30", "close")، أو مدخل رمز (input pair = symbol "US30") |
 | `bad_other_field` | unknown field "3" (use "open", "high", "low", "close", "volume" or "time") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close", "volume", "time") |

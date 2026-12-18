@@ -1,9 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FUNC_AR = exports.FUNCS = exports.CONSTANTS = exports.THEME_DARK = exports.THEME_LIGHT = exports.COLORS = exports.POSITION_SERIES = exports.BAR_SERIES = exports.SERIES_AR = void 0;
+exports.FUNC_AR = exports.FUNCS = exports.CONSTANTS = exports.THEME_DARK = exports.THEME_LIGHT = exports.COLORS = exports.POSITION_SERIES = exports.BAR_SERIES = exports.SERIES_AR = exports.ViaMap = void 0;
 exports.themeColor = themeColor;
 // Built-in series, colors and functions of the Via language.
 const objects_1 = require("./objects");
+/** A map (Via 0.7): values by text or number keys, in the order they were first put. Records are maps with text keys. */
+class ViaMap extends Map {
+}
+exports.ViaMap = ViaMap;
 // ---------- names ----------
 exports.SERIES_AR = {
     "افتتاح": "open", "أعلى": "high", "اعلى": "high", "أدنى": "low", "ادنى": "low", "إغلاق": "close", "اغلاق": "close",

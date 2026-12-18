@@ -417,6 +417,11 @@ seconds. A row with a time before 2000 or more than a minute ahead is skipped an
   instead of stopping with `op_limit`.
 - `marker()` takes sizes up to 44 pixels, and `show_text` (`true` as the seventh value) writes its text beside it.
 - `new_box(..., text, border_width, border_style)`: border 1 to 4 pixels, `"solid"`, `"dashed"` or `"dotted"`.
+- v0.7: `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)`: border width 0
+  hides the border; `text_align` is `"left"`, `"center"` or `"right"` and `text_valign` `"top"`, `"middle"` or `"bottom"`,
+  so a zone writes its own name in its middle without a second label. `layer(id, n)` (-5..5) draws an object above those
+  with a lower layer, so key lines stay on top of shaded zones. `option_text(kind)` gives the text of the choice an
+  `options` input has (`"BOS"`), where `kind` itself is its number.
 - Any opacity: `fade(color, 0..1)` for box, histogram and marker colours; `heat(..., color, opacity)` sets the strongest
   cell's opacity.
 - `hbar_px(price_low, price_high, right_px, width_px, color?, text?)` and `text_px(right_px, price, text, color?, size?)`
@@ -514,7 +519,29 @@ The new function names (`len`, `get`, `hour`, ...) can still be used as variable
 ### Lists
 `list()` makes a list. Keep it with `keep` so it lasts from bar to bar, then change it with
 `push`, `push_front`, `pop`, `pop_front`, `put`, `remove` and `clear`. Read it with `get(xs, i)`
-(`-1` is the last item), `len`, `list_max`, `list_min` and `list_sum`. A list holds up to 10,000 items.
+(`-1` is the last item), `len`, `list_max`, `list_min` and `list_sum`. A list holds up to 10,000 items, and
+`list(...)` takes up to 1,000 values written at once (v0.7; was 32).
+
+### Maps and records (v0.7)
+`map(key1, value1, key2, value2, ...)` makes a map: values by text or number keys, kept in the order they were first
+put. A record is a map with text keys, and a kept list of maps holds many records. `map_get(m, key, default?)`,
+`map_put(m, key, value)`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size` and `map_clear` read and change
+it; `copy(m)` (or `copy(list)`) makes a new one with the same values, one level deep. A map holds up to 10,000 keys.
+
+```via
+keep obs = list()
+if close > highest(high, 20) then
+  push(obs, map("top", high, "bot", low, "bar", bar, "hit", no))
+end
+if len(obs) > 0 then
+  repeat k from 0 to len(obs) - 1
+    let ob = get(obs, k)
+    if not map_get(ob, "hit") and low < map_get(ob, "top") then
+      map_put(ob, "hit", yes)
+    end
+  end
+end
+```
 
 ```via
 keep highs = list()
@@ -608,6 +635,34 @@ merge_cells(trades, 0, 0, 0, 7)
 `symbol()` is the chart's symbol as upper-case text ("XAUUSD"), and `symbol_has("XAU")` is `yes` when it contains that text, so one script can treat gold, forex or crypto differently. `bar_minutes()` is the chart's timeframe. `htf("high", 240)` is the high of the 4-hour bar
 that is still forming, built from the chart's own bars (never future data); `htf("high", 240, 1)`
 is the last finished one.
+
+### A function on a higher timeframe (v0.7)
+`htf_eval(minutes, my_fn, back = 1)` runs one of your own functions, with no arguments, on higher-timeframe bars
+built from the chart's bars, one bar after another as if the chart were on that timeframe. Inside it `close`, `high`,
+`ema(close, 20)`, `prev(...)`, `pivot_high(...)` and the rest are those of the higher timeframe. It gives the
+function's value on the last **finished** higher-timeframe bar (`back = 1`), or the one before (`back = 2`) and so on,
+never the bar still forming, so history does not repaint. The function may use inputs, candle values, other
+functions and its own `let` names, not the script's other names (pass settings as inputs).
+
+```via
+indicator "4-hour trend on any chart" overlay
+input len = 50 "4h average"
+fn h4_trend()
+  let m = ema(close, len)
+  if close > m then
+    return 1
+  end
+  return -1
+end
+let t = htf_eval(240, h4_trend)
+paint t == 1 ? fade(blue, 0.15) : fade(white, 0.05)
+let ready = htf_count(240) >= len
+```
+
+`htf_count(minutes)` is how many finished higher-timeframe bars the chart's bars make so far: a dashboard can hide
+a timeframe that has too little history (on a 15-minute chart of 5,000 bars there are about 52 daily bars). Each
+`htf_eval` runs once per run for each function and timeframe, and its work counts toward the script's limits.
+Arabic: `دالة_فريم_أعلى`, `عدد_فريم_أعلى`.
 
 ### Other symbols (v0.4)
 `other(symbol, field, back = 0)` reads another symbol's candles on the chart's timeframe: `field` is `"open"`, `"high"`,
@@ -728,7 +783,11 @@ Rules:
   tool draws past the last candle.
 - Other inputs (numbers, yes/no, colours, `options`) appear in the drawing's settings.
 
-Avoid `:=` in a tool: without it the tool runs on the newest bar only, which keeps dragging smooth.
+A tool runs on the newest bar only, which keeps dragging smooth, unless something in it carries values from bar to
+bar: a `keep` changed with `:=`, a `keep` list changed with `push`, `put`, `pop` and the like, or a function such as
+`ema` or `prev` given a computed value instead of `close`, `high` … or an input. Then it runs on every bar. Since v0.7,
+`:=` on a `let`, on a function's own names or on a loop counter no longer counts: those start again on every bar.
+To read past candles in a tool, use `bar_close(k)` and the other bar functions below instead of keeping lists.
 
 Functions made for tools (they also work in indicators):
 
@@ -740,6 +799,8 @@ Functions made for tools (they also work in indicators):
 | `bar_time(bar)` | open time of any bar, future bars estimated from the chart's timeframe |
 | `bar_date(bar, tz?)` | that time as text (date only on daily charts and above) |
 | `high_between(bar1, bar2)` / `low_between(bar1, bar2)` | highest high / lowest low between two bars |
+| `bar_open(bar)`, `bar_high(bar)`, `bar_low(bar)`, `bar_close(bar)`, `bar_volume(bar)` (v0.7) | a value of any loaded bar by its number; none for a bar not loaded or after the bar running |
+| `bar_hour(bar, tz?)`, `bar_minute(bar, tz?)`, `bar_weekday(bar, tz?)` (v0.7) | the clock of any bar's open (future bars too); `tz` is hours from UTC or a zone name such as `"America/New_York"` |
 | `time_bar(time)` | the bar number at a time in ms, future times too (the inverse of `bar_time`) |
 
 ### Astronomy (moon and planets)
@@ -766,4 +827,5 @@ end
 ```
 
 `style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
-`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`, `شمعة_الوقت`, `طور_القمر`, `القمر_التالي`, `كوكب`, `تراجع`; the header keyword is `أداة`.
+`تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`, `شمعة_الوقت`, `افتتاح_شمعة`, `أعلى_شمعة`, `أدنى_شمعة`, `إغلاق_شمعة`, `حجم_شمعة`,
+`ساعة_شمعة`, `دقيقة_شمعة`, `يوم_شمعة`, `طور_القمر`, `القمر_التالي`, `كوكب`, `تراجع`; the header keyword is `أداة`.
