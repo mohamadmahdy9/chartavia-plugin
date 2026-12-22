@@ -1,6 +1,6 @@
 # en: Classic candle patterns: engulfing, hammer, shooting star and inside bar
 # ar: أنماط شموع كلاسيكية: الابتلاعية والمطرقة والشهاب والشمعة الداخلية
-# shows: candle anatomy with let, yes/no inputs, new_label for frequent signals (keeps the newest 500), paint
+# shows: candle anatomy with let, yes/no inputs, new_label for frequent signals (keeps the newest 3,000), paint
 indicator "Candle patterns" overlay
 
 input useEngulf = yes "Engulfing"
@@ -15,8 +15,7 @@ let po = prev(open)
 let pc = prev(close)
 let ph = prev(high)
 let pl = prev(low)
-# Patterns can be frequent. mark keeps only the first 500 marks of the chart, so the newest bars would
-# lose theirs; new_label keeps the newest 500 instead.
+# Patterns can be frequent. new_label puts the text at an exact price and keeps the newest 3,000.
 let bigEnough = size > atr(14) * 0.8   # ignore tiny candles
 
 let bullEngulf = bigEnough and close > open and pc < po and close >= po and open <= pc

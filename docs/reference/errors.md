@@ -73,4 +73,4 @@ Values in quotes below are examples.
 | `feed_not_events` | feed "clse" is not an events feed: feed_events() reads events feeds only (feed() reads series, feed_levels() reads levels) | المصدر "clse" ليس مصدر أحداث: الدالة feed_events() تقرأ مصادر الأحداث فقط (feed() للقيم، وfeed_levels() للمستويات) |
 | `feed_missing` | no data from feed "clse" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol | لا توجد بيانات من المصدر "clse" لهذا الرمز، لذا تعيد feed() القيمة none؛ لا يقرأ المصدر إلا المطوّر صاحبه، ويجب أن يكون قد أرسل نقاطًا لهذا الرمز |
 | `limit_newest` | too heavy to run on all undefined bars, so it ran on the newest undefined (the older bars stay empty) | السكربت أثقل من أن يُحسب على كل الشموع (undefined)، فحُسب على أحدث undefined شمعة وبقيت الأقدم فارغة |
-| `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |
+| `limit_marks` | more than 3,000 marks; only the newest 3,000 are shown | أكثر من 3,000 علامة؛ تظهر أحدث 3,000 علامة فقط |

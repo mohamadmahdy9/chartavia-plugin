@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.7.0)
+# Via for AI assistants: complete kit (Via 0.7.1)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -29,7 +29,7 @@ Rules that are easy to get wrong:
 - Redrawing on the last bar (Pine's `line[]` arrays): `keep ls = list()`, then `if last then` `erase(ls)` (erases every object in the list and empties it) and `push(ls, new_line(...))`. `erase_all()` / `erase_all("label")` erase everything the script drew. `restyle(id, width, style, extend, text_size)` changes a line or label later.
 - Do not name variables after built-ins or keywords: `close`, `high`, `bar`, `time`, `avg`, `blue`, `name`, `color`, `width`, `as`, `level`, `mark`, `stop`, `target`, `from`, `to`, `input`, `option`, `info`, `end`...
 - `repeat i from a to b` counts down when a > b, so `repeat k from 0 to len(xs) - 1` runs twice on an empty list. Guard it with `if len(xs) > 0 then`. Walk backwards when removing items.
-- `mark` keeps only the first 500 marks; for frequent signals use `new_label(bar, price, text, none, "above", color)` (keeps the newest 1,500). Text-only labels: colour `none`; size as the 7th argument `"tiny"`..`"huge"`.
+- `mark` keeps the newest 3,000 marks; for a text at an exact price use `new_label(bar, price, text, none, "above", color)` (keeps the newest 3,000). Text-only labels: colour `none`; size as the 7th argument `"tiny"`..`"huge"`.
 - Inputs: `input length = 14 "Length" 1..200`, `input show = yes "Show"`, `input col = #7480ff "Colour"`, `input kind = "B" "Type" options "A|B|C"` (value = position from 0; since Via 0.5 compare with the text: `if kind == "B" then`, and a misspelt choice is an error), `input start = time "Start"` (date picker, 0 = not set), `input t1 = point "T1"` (picked by clicking the chart and draggable; gives `t1` time, `t1_price`, `t1_bar`; 0/none until picked), optional `group "Section"`.
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Read past candles in a tool with `bar_close(k)`, `bar_open(k)`, `bar_high(k)`, `bar_low(k)`, `bar_volume(k)` and `bar_hour(k, tz)` / `bar_minute` / `bar_weekday` (Via 0.7), not with kept lists: the tool then runs on the newest bar only. A tool runs on every bar only when a `keep` changes (`:=` or `push`) or a series function gets a computed value; `:=` on `let` names, function names and loop counters is fine. Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
@@ -39,7 +39,7 @@ Rules that are easy to get wrong:
 - No semicolons. Long lines may continue after `,` `(` or an operator.
 - Via 0.7: `htf_eval(240, my_fn)` runs your function `my_fn` (no arguments, only inputs/candle values/functions inside) on 4-hour bars built from the chart's bars and gives its value on the last finished 4-hour bar (`back` 1, 2...; never the forming bar). `htf_count(240)` = finished 4-hour bars so far (hide a timeframe with too little history).
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
-- Limits: 16 `draw`, 8 `level`, 500 marks, 1,500 lines, 1,500 boxes, 1,500 labels, 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`).
+- Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`).
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
 
@@ -313,7 +313,10 @@ paint <color>                          # colors this bar's whole candle (body an
   (`cond ? x : none`) to draw only on some bars. `color` can be an expression, so the
   color may change bar by bar.
 - `mark` and `paint` may appear anywhere, usually inside an `if`.
-- Up to 16 `draw`, 8 `level`, 500 marks per script.
+- Up to 32 `draw` and 32 `level` per script (16 and 8 before v0.7.1); more is an error. The chart's legend shows the
+  values of the first 16 `draw`. For many levels or trend lines use `hline`, `new_line` and `new_label`: they never stop
+  a script, the oldest one is removed instead.
+- `mark` keeps the newest 3,000 marks (the first 500 before v0.7.1).
 
 Named colors: `blue` (brand Egyptian blue), `white`, `ink`, `gray`, `sky`, `gold`,
 `sand`, `rose`, `mint`, `violet`. Arabic names: `أزرق`, `أبيض`, `حبر`, `رمادي`, `سماوي`, `ذهبي`,
@@ -514,7 +517,7 @@ end
   footprint row can show sells left of the centre (`start_offset` = minus the bar's length) and buys right of it (`0`).
 - `mono`: `new_label(..., size, true)` (8th value), `text_px(..., size, true)` (6th value), and `yes` as the last value of
   `cell()`, `cell_in()` and `cell_style()` use a fixed-width font, so columns of numbers or letters line up.
-- Up to 6,000 histogram bars and 40,000 heatmap cells a script. Labels stay at 1,500.
+- Up to 6,000 histogram bars and 40,000 heatmap cells a script. Lines, boxes and labels: 3,000 of each (v0.7.1).
 
 ```via
 indicator "Footprint (newest bars)" overlay
@@ -602,7 +605,7 @@ if len(highs) > 10 then pop_front(highs)
 `new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
 Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
-to 1,500 lines, 1,500 boxes and 1,500 labels (500 before v0.6), 20,000 heatmap cells (`heat`) and 1,000 histogram
+to 3,000 lines, 3,000 boxes and 3,000 labels (1,500 before v0.7.1), 40,000 heatmap cells (`heat`) and 6,000 histogram
 bars (`hbar`); when it makes more, the oldest one is removed.
 Colours with an alpha part (`#7480ff4d`) or `fade(color, opacity)` make lines and labels see-through.
 
@@ -1337,9 +1340,9 @@ let (adxValue, plusDi, minusDi) = adx(14)             # adx first
 
 #### Marks, labels and objects
 
-- `mark` keeps the **first** 500 marks of the chart; later ones are dropped (with a warning).
-  For signals that happen often, use `new_label(bar, price, "text", none, "above", color)`:
-  lines, boxes and labels keep the **newest** 500 and remove the oldest.
+- `mark`, lines, boxes and labels each keep the **newest** 3,000 and remove the oldest; they never stop a script.
+- `draw` and `level` are different: more than 32 of either is an error. For many lines or price levels use
+  `new_line(...)`, `hline(...)` and `new_label(...)`, in a loop if needed.
 - Keep an object's id with `keep id = none` so you can `move`, `stretch`, `retext`, `recolor` or
   `erase` it later. Calls on an erased or `none` id do nothing, and `exists(id)` tells you if it is still there.
 - Points are a bar number and a price. `bar` is this bar, `bar - 5` five bars back, `bar + 10`
@@ -1485,7 +1488,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `var line[] ls = array.new_line()` + `array.push(ls, line.new(...))` | `keep ls = list()` + `push(ls, new_line(...))` (ids are numbers in a list) |
 | `for l in ls` + `line.delete(l)` + `array.clear(ls)` (rebuild on the last bar) | `erase(ls)` (Via 0.5: erases every object in the list and empties it) |
 | delete everything the script drew: loop over `line.all` / `label.all` | `erase_all()` or `erase_all("label")` (Via 0.5) |
-| `max_lines_count=500`, `max_labels_count=500` | not needed: 500 of each type, the oldest goes first |
+| `max_lines_count=500`, `max_labels_count=500` | not needed: 3,000 of each type, the oldest goes first |
 | `line.get_price`-style reads | `x1_of y1_of x2_of y2_of` |
 | `table.new(position.top_right, ...)` + `table.cell(t, column, row, text, text_size=size.large)` | `panel("top_right", "large")` + `cell(row, column, text, color, background)` (**row first**) |
 | a second `table.new(position.bottom_right, ...)` | `let trades = new_panel("bottom_right")` + `cell_in(trades, row, column, text, color, background)` |
@@ -2769,7 +2772,7 @@ Classic candle patterns: engulfing, hammer, shooting star and inside bar
 ```via
 # en: Classic candle patterns: engulfing, hammer, shooting star and inside bar
 # ar: أنماط شموع كلاسيكية: الابتلاعية والمطرقة والشهاب والشمعة الداخلية
-# shows: candle anatomy with let, yes/no inputs, new_label for frequent signals (keeps the newest 500), paint
+# shows: candle anatomy with let, yes/no inputs, new_label for frequent signals (keeps the newest 3,000), paint
 indicator "Candle patterns" overlay
 
 input useEngulf = yes "Engulfing"
@@ -2784,8 +2787,7 @@ let po = prev(open)
 let pc = prev(close)
 let ph = prev(high)
 let pl = prev(low)
-# Patterns can be frequent. mark keeps only the first 500 marks of the chart, so the newest bars would
-# lose theirs; new_label keeps the newest 500 instead.
+# Patterns can be frequent. new_label puts the text at an exact price and keeps the newest 3,000.
 let bigEnough = size > atr(14) * 0.8   # ignore tiny candles
 
 let bullEngulf = bigEnough and close > open and pc < po and close >= po and open <= pc
@@ -5180,4 +5182,4 @@ Values in quotes below are examples.
 | `feed_not_events` | feed "clse" is not an events feed: feed_events() reads events feeds only (feed() reads series, feed_levels() reads levels) | المصدر "clse" ليس مصدر أحداث: الدالة feed_events() تقرأ مصادر الأحداث فقط (feed() للقيم، وfeed_levels() للمستويات) |
 | `feed_missing` | no data from feed "clse" for this symbol, so feed() gives none; only the developer who owns the feed can read it, and it must have sent points for this symbol | لا توجد بيانات من المصدر "clse" لهذا الرمز، لذا تعيد feed() القيمة none؛ لا يقرأ المصدر إلا المطوّر صاحبه، ويجب أن يكون قد أرسل نقاطًا لهذا الرمز |
 | `limit_newest` | too heavy to run on all undefined bars, so it ran on the newest undefined (the older bars stay empty) | السكربت أثقل من أن يُحسب على كل الشموع (undefined)، فحُسب على أحدث undefined شمعة وبقيت الأقدم فارغة |
-| `limit_marks` | more than 500 marks; extra marks were dropped | أكثر من 500 علامة؛ تم تجاهل الزائد |
+| `limit_marks` | more than 3,000 marks; only the newest 3,000 are shown | أكثر من 3,000 علامة؛ تظهر أحدث 3,000 علامة فقط |

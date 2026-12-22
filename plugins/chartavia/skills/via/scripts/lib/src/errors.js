@@ -60,7 +60,14 @@ const M = {
     bad_info: (p) => ({ en: `unknown info field "${p.name}" (use version, author, description, license, homepage, id, credit or source)`, ar: `حقل معلومات غير معروف "${p.name}" (المتاح: version, author, description, license, homepage, id, credit, source)` }),
     bad_style: (p) => ({ en: `unknown style "${p.name}" (use line, columns, dots, area or steps)`, ar: `شكل غير معروف "${p.name}" (المتاح: line, columns, dots, area, steps)` }),
     bad_width: () => ({ en: "width must be a whole number from 1 to 4", ar: "يجب أن يكون السُمك عددًا صحيحًا من 1 إلى 4" }),
-    too_many: (p) => ({ en: `too many ${p.what} (max ${p.max})`, ar: `عدد كبير جدًا من ${p.what} (الحد ${p.max})` }),
+    too_many: (p) => {
+        // The way out for lines and texts: chart objects never stop a script, the oldest one is removed instead.
+        const lines = p.what === "draw" || p.what === "level";
+        return {
+            en: `too many ${p.what} (max ${p.max})${lines ? ". For more, use hline, new_line or new_label" : ""}`,
+            ar: `عدد كبير جدًا من ${p.what} (الحد ${p.max})${lines ? ". للمزيد استخدم hline أو new_line أو new_label" : ""}`,
+        };
+    },
     fn_order: (p) => ({
         en: `function "${p.name}" must be defined before it is used`,
         ar: `الدالة "${p.name}" يجب تعريفها قبل استخدامها`,
@@ -142,7 +149,7 @@ const M = {
         en: `too heavy to run on all ${p.total} bars, so it ran on the newest ${p.bars} (the older bars stay empty)`,
         ar: `السكربت أثقل من أن يُحسب على كل الشموع (${p.total})، فحُسب على أحدث ${p.bars} شمعة وبقيت الأقدم فارغة`,
     }),
-    limit_marks: () => ({ en: "more than 500 marks; extra marks were dropped", ar: "أكثر من 500 علامة؛ تم تجاهل الزائد" }),
+    limit_marks: () => ({ en: "more than 3,000 marks; only the newest 3,000 are shown", ar: "أكثر من 3,000 علامة؛ تظهر أحدث 3,000 علامة فقط" }),
 };
 /** Every error and warning code, for the generated error reference. */
 exports.ERROR_CODES = Object.keys(M);

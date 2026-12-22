@@ -93,9 +93,9 @@ let (adxValue, plusDi, minusDi) = adx(14)             # adx first
 
 ## Marks, labels and objects
 
-- `mark` keeps the **first** 500 marks of the chart; later ones are dropped (with a warning).
-  For signals that happen often, use `new_label(bar, price, "text", none, "above", color)`:
-  lines, boxes and labels keep the **newest** 500 and remove the oldest.
+- `mark`, lines, boxes and labels each keep the **newest** 3,000 and remove the oldest; they never stop a script.
+- `draw` and `level` are different: more than 32 of either is an error. For many lines or price levels use
+  `new_line(...)`, `hline(...)` and `new_label(...)`, in a loop if needed.
 - Keep an object's id with `keep id = none` so you can `move`, `stretch`, `retext`, `recolor` or
   `erase` it later. Calls on an erased or `none` id do nothing, and `exists(id)` tells you if it is still there.
 - Points are a bar number and a price. `bar` is this bar, `bar - 5` five bars back, `bar + 10`
