@@ -266,7 +266,10 @@ paint <color>                          # colors this bar's whole candle (body an
   (`cond ? x : none`) to draw only on some bars. `color` can be an expression, so the
   color may change bar by bar.
 - `mark` and `paint` may appear anywhere, usually inside an `if`.
-- Up to 16 `draw`, 8 `level`, 500 marks per script.
+- Up to 32 `draw` and 32 `level` per script (16 and 8 before v0.7.1); more is an error. The chart's legend shows the
+  values of the first 16 `draw`. For many levels or trend lines use `hline`, `new_line` and `new_label`: they never stop
+  a script, the oldest one is removed instead.
+- `mark` keeps the newest 3,000 marks (the first 500 before v0.7.1).
 
 Named colors: `blue` (brand Egyptian blue), `white`, `ink`, `gray`, `sky`, `gold`,
 `sand`, `rose`, `mint`, `violet`. Arabic names: `أزرق`, `أبيض`, `حبر`, `رمادي`, `سماوي`, `ذهبي`,
@@ -467,7 +470,7 @@ end
   footprint row can show sells left of the centre (`start_offset` = minus the bar's length) and buys right of it (`0`).
 - `mono`: `new_label(..., size, true)` (8th value), `text_px(..., size, true)` (6th value), and `yes` as the last value of
   `cell()`, `cell_in()` and `cell_style()` use a fixed-width font, so columns of numbers or letters line up.
-- Up to 6,000 histogram bars and 40,000 heatmap cells a script. Labels stay at 1,500.
+- Up to 6,000 histogram bars and 40,000 heatmap cells a script. Lines, boxes and labels: 3,000 of each (v0.7.1).
 
 ```via
 indicator "Footprint (newest bars)" overlay
@@ -555,7 +558,7 @@ if len(highs) > 10 then pop_front(highs)
 `new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
 Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
-to 1,500 lines, 1,500 boxes and 1,500 labels (500 before v0.6), 20,000 heatmap cells (`heat`) and 1,000 histogram
+to 3,000 lines, 3,000 boxes and 3,000 labels (1,500 before v0.7.1), 40,000 heatmap cells (`heat`) and 6,000 histogram
 bars (`hbar`); when it makes more, the oldest one is removed.
 Colours with an alpha part (`#7480ff4d`) or `fade(color, opacity)` make lines and labels see-through.
 

@@ -11,9 +11,9 @@ const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
 exports.DRAW_FNS = new Set(["layer", "new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
-exports.MAX_OBJECTS = 1500; // per type; the oldest is removed when a script makes more (was 500 before Via 0.6)
+exports.MAX_OBJECTS = 3000; // per type; the oldest is removed when a script makes more (500 before Via 0.6, 1,500 before 0.7.1)
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
-exports.MAX_OF = { heat: 40_000, hbar: 6000, mark: 3000 }; // Via 0.6.3: heat 40,000, hbar 6,000
+exports.MAX_OF = { heat: 40_000, hbar: 6000 }; // Via 0.6.3: heat 40,000, hbar 6,000
 /** Biggest marker() in pixels (Via 0.6.2; was 14). */
 exports.MAX_MARKER_PX = 44;
 exports.MAX_LIST = 10_000;

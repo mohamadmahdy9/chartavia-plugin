@@ -109,7 +109,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `var line[] ls = array.new_line()` + `array.push(ls, line.new(...))` | `keep ls = list()` + `push(ls, new_line(...))` (ids are numbers in a list) |
 | `for l in ls` + `line.delete(l)` + `array.clear(ls)` (rebuild on the last bar) | `erase(ls)` (Via 0.5: erases every object in the list and empties it) |
 | delete everything the script drew: loop over `line.all` / `label.all` | `erase_all()` or `erase_all("label")` (Via 0.5) |
-| `max_lines_count=500`, `max_labels_count=500` | not needed: 500 of each type, the oldest goes first |
+| `max_lines_count=500`, `max_labels_count=500` | not needed: 3,000 of each type, the oldest goes first |
 | `line.get_price`-style reads | `x1_of y1_of x2_of y2_of` |
 | `table.new(position.top_right, ...)` + `table.cell(t, column, row, text, text_size=size.large)` | `panel("top_right", "large")` + `cell(row, column, text, color, background)` (**row first**) |
 | a second `table.new(position.bottom_right, ...)` | `let trades = new_panel("bottom_right")` + `cell_in(trades, row, column, text, color, background)` |

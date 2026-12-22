@@ -132,7 +132,7 @@ target close * 1.05   # take-profit
   mode), hex `#rrggbb`/`#rrggbbaa`, and `fade(color, 0..1)`. Chartavia's identity is
   calm: prefer `blue` for the main line and bullish marks, `white`/`gray` for secondary
   lines, `rose` sparingly for bearish signals. Avoid loud green/red pairs.
-- Limits: 16 draws, 8 levels, 500 marks; 5,000 loop iterations per bar; 5M operations.
+- Limits: 32 `draw`, 32 `level` (more is an error; use `hline`, `new_line`, `new_label`), and the newest 3,000 marks, lines, boxes and labels each; 5,000 loop iterations per bar; 5M operations.
 
 ## Arabic scripts
 

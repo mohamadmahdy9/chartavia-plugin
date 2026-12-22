@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MAX_TOOL_POINTS = exports.INFO_FIELDS = exports.OPTIONS = void 0;
+exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.INFO_FIELDS = exports.OPTIONS = void 0;
 exports.resolveFn = resolveFn;
 exports.resolveSeries = resolveSeries;
 exports.check = check;
@@ -13,7 +13,8 @@ const feed_1 = require("./feed");
 const htf_1 = require("./htf");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
 exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
-const MAX_DRAW = 16, MAX_LEVEL = 8;
+/** `draw` lines and `level` lines a script may declare (Via 0.7.1; 16 and 8 before). */
+exports.MAX_DRAW = 32, exports.MAX_LEVEL = 32;
 /** Most chart points a drawing tool may ask the member to click. */
 exports.MAX_TOOL_POINTS = 8;
 function resolveFn(name) { return builtins_1.FUNC_AR[name] ?? name; }
@@ -260,16 +261,16 @@ function check(p) {
             }
             case "draw":
                 topOnly("draw");
-                if (++draws > MAX_DRAW)
-                    err("too_many", s, { what: "draw", max: MAX_DRAW });
+                if (++draws > exports.MAX_DRAW)
+                    err("too_many", s, { what: "draw", max: exports.MAX_DRAW });
                 expr(s.e, locals, false);
                 if (s.color)
                     expr(s.color, locals, false);
                 return;
             case "level":
                 topOnly("level");
-                if (++levels > MAX_LEVEL)
-                    err("too_many", s, { what: "level", max: MAX_LEVEL });
+                if (++levels > exports.MAX_LEVEL)
+                    err("too_many", s, { what: "level", max: exports.MAX_LEVEL });
                 expr(s.e, locals, false);
                 if (s.color)
                     expr(s.color, locals, false);

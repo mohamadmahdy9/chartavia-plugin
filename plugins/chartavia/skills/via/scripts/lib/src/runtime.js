@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.defaultMaxMs = exports.defaultMaxOps = void 0;
+exports.defaultMaxMs = exports.defaultMaxOps = exports.MAX_MARKS = void 0;
 exports.inputsOf = inputsOf;
 exports.barOfPoint = barOfPoint;
 exports.run = run;
@@ -13,7 +13,9 @@ const feed_1 = require("./feed");
 /** Most price rows feed_events_hist() gives for one bar (Via 0.6.3). */
 const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
 const objects_1 = require("./objects");
-const LOOP_LIMIT = 5000, MAX_MARKS = 500;
+const LOOP_LIMIT = 5000;
+/** `mark` texts a script keeps: the newest ones (Via 0.7.1; the first 500 before). */
+exports.MAX_MARKS = 3000;
 const DEFAULT_COLORS = ["#7480ff", "#f3efe7", "#ffb547", "#6fa8ff", "#ff6a8c", "#5fc9a8", "#a08cff", "#c9b48a"];
 function inputsOf(p) {
     return p.body.filter((s) => s.k === "input").flatMap((s) => {
@@ -385,6 +387,8 @@ function run(p, input, opts = {}) {
         };
     };
     const finish = () => {
+        if (marks.length > exports.MAX_MARKS)
+            marks.splice(0, marks.length - exports.MAX_MARKS);
         const more = panelStates.slice(1).map((s, k) => panelOut(s, k + 1)).filter((x) => !!x);
         for (const t of Object.keys(perType)) {
             const q = perType[t], lim = objects_1.MAX_OF[t] ?? objects_1.MAX_OBJECTS;
@@ -967,10 +971,12 @@ function run(p, input, opts = {}) {
                     }
                     break;
                 case "mark":
-                    if (marks.length < MAX_MARKS)
-                        marks.push({ bar: i, time: bars.time[i], where: s.where, text: s.text, color: color(s.color, locals, builtins_1.COLORS.blue) });
-                    else if (!warnings.some((w) => w.code === "limit_marks"))
+                    marks.push({ bar: i, time: bars.time[i], where: s.where, text: s.text, color: color(s.color, locals, builtins_1.COLORS.blue) });
+                    if (marks.length > exports.MAX_MARKS && !warnings.some((w) => w.code === "limit_marks"))
                         warnings.push((0, errors_1.makeError)("limit_marks", s));
+                    // The oldest go in chunks, so a mark on every bar stays fast; finish() cuts to exactly the limit.
+                    if (marks.length > exports.MAX_MARKS + 1024)
+                        marks.splice(0, marks.length - exports.MAX_MARKS);
                     break;
                 case "paint": {
                     const c = evalE(s.color, locals, path);
