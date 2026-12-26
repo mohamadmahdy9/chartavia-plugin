@@ -155,6 +155,28 @@ end
   أو تغيّر نصها (`retext`) أو لونها (`recolor`) أو تحذفها (`erase`) لاحقًا.
 - `prev(highest(high, length))` أعلى سعر في الشموع التي *قبل* هذه الشمعة، لتتمكن الشمعة الحالية من كسره.
 
+### تفاصيل تظهر عند المرور
+
+</div>
+
+```via
+indicator "Range with details" overlay
+
+let top = prev(highest(high, 20))
+let bottom = prev(lowest(low, 20))
+
+if crossup(close, top) then
+  let zone = new_box(bar - 20, top, bar, bottom, blue, fade(blue, 0.12), tooltip = "Range broken up\nHeight " + to_text(top - bottom, 2))
+  new_line(bar, top + (top - bottom), bar + 20, top + (top - bottom), blue, 2, show_on_hover = zone)
+end
+```
+
+<div dir="rtl">
+
+- ‏`tooltip` نص يظهر ما دام المؤشر فوق الصندوق أو اللافتة (وباللمس على الهاتف)، و`\n` تبدأ سطرًا جديدًا.
+- ‏`show_on_hover = zone` يُبقي خط الهدف مخفيًا حتى يمر المؤشر فوق الصندوق.
+- ‏`retip(zone, "...")` تغيّر النص لاحقًا، ولو مع كل شمعة.
+
 ## 7. لوحة صغيرة
 
 </div>

@@ -133,6 +133,24 @@ end
   `retext`, `recolor` or `erase` the object later.
 - `prev(highest(high, length))` is the high of the bars *before* this one, so the current bar can break it.
 
+### Details that show on hover
+
+```via
+indicator "Range with details" overlay
+
+let top = prev(highest(high, 20))
+let bottom = prev(lowest(low, 20))
+
+if crossup(close, top) then
+  let zone = new_box(bar - 20, top, bar, bottom, blue, fade(blue, 0.12), tooltip = "Range broken up\nHeight " + to_text(top - bottom, 2))
+  new_line(bar, top + (top - bottom), bar + 20, top + (top - bottom), blue, 2, show_on_hover = zone)
+end
+```
+
+- `tooltip` is a text that shows while the pointer is on the box or label (a tap on a phone). `\n` starts a new line.
+- `show_on_hover = zone` keeps the target line out of sight until the pointer is on the box.
+- `retip(zone, "...")` changes the text later, on every candle if you like.
+
 ## 7. A small dashboard
 
 ```via

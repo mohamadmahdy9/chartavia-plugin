@@ -100,6 +100,9 @@ target close * 1.05   # take-profit
   `cell_in`, `merge_cells`, `panel_frame` for up to 8 styled panels.
 - **Time, symbol, higher timeframes** (§14): `to_text`, `hour(tz)`, `weekday`,
   `in_session`, `symbol()`, `symbol_has("XAU")`, `bar_minutes()`, `htf("high", 240, 1)`.
+- **Hover** (v0.9): `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show text under the
+  pointer (a tap on phones); `retip(id, text)` updates it; `show_on_hover = zone` on a line or label draws it only while
+  the pointer is on that box. Only these three functions take values by name, after the positional ones. Not in tools.
 - **Smaller candles inside each bar** (§14): `ltf("close", 1)` is a list, oldest first, empty where
   there are none: check `len` before `get`.
 - **Other symbols** (§14): `other("US500", "high")` or from a symbol input, up to 4,

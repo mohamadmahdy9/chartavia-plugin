@@ -31,6 +31,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [smt-divergence](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/smt-divergence.via): SMT divergence against another symbol (other())
 - [expert-average-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-average-cross.via): Expert: trade the average cross
 - [expert-rsi-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-reversion.via): Expert: RSI mean reversion with stop and target
+- [trade-report-on-hover](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/trade-report-on-hover.via): Trade report on hover
 - [inside-each-candle](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/inside-each-candle.via): Buying and selling inside each candle
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
 - [expert-macd-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-macd-cross.via): Expert: MACD signal-line cross
@@ -66,6 +67,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [supply-demand-zones](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/supply-demand-zones.via): Supply and demand zones: the candle before a strong move, kept until price closes through it
 - [support-resistance-lines](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/support-resistance-lines.via): Support and resistance lines from recent swings, extended to the right
 - [swing-labels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/swing-labels.via): Swing highs and lows labelled HH, LH, HL and LL
+- [trade-report-on-hover](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/trade-report-on-hover.via): Each trade in one box: its report on hover, its targets only while the pointer is on it
 - [trend-pullback-alerts](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/trend-pullback-alerts.via): Alerts for pullbacks inside a trend: RSI dips and recovers while the 50 average is above the 200
 - [volume-spikes](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/volume-spikes.via): Volume columns with unusual spikes highlighted
 - [average-cross-atr-stop](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/average-cross-atr-stop.via): Moving-average cross with an ATR stop and a target at a multiple of the risk (longs and shorts)

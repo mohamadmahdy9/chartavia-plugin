@@ -497,7 +497,7 @@ function run(p, input, opts = {}) {
                 for (const old of q.splice(0, q.length - lim))
                     objects.delete(old);
         }
-        return { drawings: [...objects.values()], panel: panelOut(panelStates[0], 0), ...(more.length ? { panels: more } : {}) };
+        return { drawings: withinTips([...objects.values()]), panel: panelOut(panelStates[0], 0), ...(more.length ? { panels: more } : {}) };
     };
     const draws = p.body.filter((s) => s.k === "draw");
     draws.forEach((d, k) => plots.push({
@@ -1504,6 +1504,24 @@ function run(p, input, opts = {}) {
     }
     const collected = opts.htfRun ? { collected: hist.get(htf_1.HTF_VALUE) ?? [] } : {};
     return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars), ...collected };
+}
+/** Hover texts of all objects together stay within MAX_TIPS_TOTAL characters: the oldest objects lose theirs first. */
+function withinTips(list) {
+    let left = objects_1.MAX_TIPS_TOTAL;
+    for (let k = list.length - 1; k >= 0; k--) {
+        const t = list[k].tip;
+        if (!t)
+            continue;
+        if (t.length > left) {
+            left = 0;
+            const d = { ...list[k] };
+            delete d.tip;
+            list[k] = d;
+        }
+        else
+            left -= t.length;
+    }
+    return list;
 }
 /** Whether two drawings are the same in every part. */
 function same(a, b) {

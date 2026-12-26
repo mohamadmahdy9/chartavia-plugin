@@ -11,6 +11,7 @@ const objects_1 = require("./objects");
 const other_1 = require("./other");
 const lower_1 = require("./lower");
 const feed_1 = require("./feed");
+const named_1 = require("./named");
 const htf_1 = require("./htf");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
 exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
@@ -131,6 +132,15 @@ function check(p) {
                         if (otherSyms.size > other_1.MAX_OTHERS)
                             err("too_many", e, { what: "other symbols", max: other_1.MAX_OTHERS });
                     }
+                    // A drawing tool's objects are one drawing the member selects and drags: they have no hover of their own.
+                    if (p.kind === "tool")
+                        for (const nm of ["tooltip", "show_on_hover"]) {
+                            const at = (0, named_1.placeOfNamed)(fname, nm), a = at === undefined ? undefined : e.args[at];
+                            if (a && a.k !== "none")
+                                err("not_in_tool", a, { what: nm });
+                        }
+                    if (fname === "retip" && p.kind === "tool")
+                        err("not_in_tool", e, { what: e.name });
                     if (fname === "ltf" && p.kind === "tool")
                         err("not_in_tool", e, { what: e.name });
                     else if (fname === "ltf" && e.args.length > 1) {

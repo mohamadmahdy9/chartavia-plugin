@@ -595,6 +595,30 @@ Tip: functions that read past bars (`prev`, `ema`, `highest`, …) remember only
 they ran. Inside an `if`, read a `let` defined at the top level (`let bodyLow = prev(min(open, close), 5)`)
 instead of calling them there.
 
+### Text and lines on hover (v0.9)
+A box or a label can carry a text that shows only while the pointer is on it (a tap on a phone; another tap closes it):
+
+```via
+keep zone = none
+if crossup(close, ema(close, 50)) then
+  zone := new_box(bar, high, bar + 10, low, blue, fade(blue, 0.15), tooltip = "Long\nStop " + to_text(low, 2))
+  new_line(bar, high + 2 * atr(14), bar + 10, high + 2 * atr(14), blue, 2, show_on_hover = zone)
+end
+if exists(zone) then retip(zone, "Long\nPrice now " + to_text(close, 2))
+```
+
+- `tooltip = "..."` in `new_box` and `new_label`: `\n` starts a new line; up to 40 lines and 3,000 characters (longer texts are
+  cut with "…"). Arabic lines run right to left, with their numbers and emoji. All the texts of a script together keep to
+  600,000 characters: past that the oldest objects lose theirs.
+- `retip(id, text)` changes the text later, for example on every candle; `none` removes it.
+- `show_on_hover = zone` in `new_line`, `new_label` and `new_box`: the object is drawn only while the pointer is on that box or
+  label. It also takes a list of ids (up to 20), so several boxes of one trade open the same lines. With `none` the object is
+  always drawn; once its box is erased it is not drawn any more, so erase it too.
+- These are the last values of the three functions. Any optional value of `new_line`, `new_box` and `new_label` may be given by
+  its name after the values given by place: `new_label(bar, high, "Buy", size = "small", tooltip = "Why")`. Other functions
+  take values by place only.
+- Works on the chart, in bar replay and in Store products. Not in a drawing tool (`tool`).
+
 ### Panel
 `cell(row, col, text, color?, background?)` writes a small table pinned to a corner of the pane
 (`panel("top_left")` moves it, and `panel("top_left", "large")` also makes its text bigger: `"small"`, `"medium"`, `"large"`
