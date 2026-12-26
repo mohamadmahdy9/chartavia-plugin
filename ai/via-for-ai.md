@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.9.0)
+# Via for AI assistants: complete kit (Via 0.10.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -39,6 +39,8 @@ Rules that are easy to get wrong:
 - No semicolons. Long lines may continue after `,` `(` or an operator.
 - Via 0.7: `htf_eval(240, my_fn)` runs your function `my_fn` (no arguments, only inputs/candle values/functions inside) on 4-hour bars built from the chart's bars and gives its value on the last finished 4-hour bar (`back` 1, 2...; never the forming bar). `htf_count(240)` = finished 4-hour bars so far (hide a timeframe with too little history).
 - Via 0.8: `ltf("close", 1)` is a LIST of the smaller candles inside the bar, oldest first (Pine's `request.security_lower_tf`): fields time/open/high/low/close/volume, minutes 1/3/5/15/30/60 as a literal or a plain number input, at most 2 timeframes, smaller than the chart's. It is empty where there is no smaller history or it does not fit: always test `len(list) > 0` before `get`, never assume a fixed count. `ltf("close", 1, 1)` = the bar before. Chart symbol only; not in tools.
+- Via 0.10: a timeframe's OWN candles, from its own history (Pine's `request.security`), however few bars the chart has: `htf_bars("close", 240, 200)` is a LIST, oldest first, last item = the candle still forming (`closed = true` as the 4th value leaves it out); fields time/open/high/low/close/volume; default 1,000 items, up to 5,000. `htf_run(1440, my_fn)` runs your no-argument function over those candles and gives its value on the last finished one (`back` 1, 2...). Prefer `htf_run` for averages, RSI, pivots and trends on another timeframe, and `htf_eval`/`htf` only when it must come from the chart's own bars. Minutes 5/10/15/30/60/120/180/240/360/720/1440 as a literal or a plain number input (never computed, never a loop variable), at most 7 timeframes. No look-ahead. Test `len(list) > 0` before `get`; put loops over the lists inside `if last then`. Chart symbol only; not in tools or inside a function run by `htf_run`/`htf_eval`.
+- Via 0.10 also: text that follows the zoom: `new_label(..., size = "auto", max_size = "large")` scales the text and its background with the candle width; `new_box(..., text_size = "auto")` fits the text to the box; both hide when too small to read. Not for panel cells or `text_px`.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
 - Via 0.9: hover text: `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show the text while the pointer is on the object (a tap on phones), up to 40 lines and 3,000 characters; update it each candle with `retip(id, text)`. `show_on_hover = zone` (an id, or a list of ids, of boxes or labels) in `new_line`, `new_label`, `new_box` draws the object only while the pointer is on that box. Optional values of these three functions (only these) may be given by name after the positional ones: `size = "small"`. Not in tools.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`), or 160 million for scripts that read `ltf()` (240 million on the member's own chart).
@@ -606,7 +608,7 @@ if len(highs) > 10 then pop_front(highs)
 ##### Chart objects
 `new_line`, `new_box` and `new_label` draw an object and return its id. Points are a bar number
 (the `bar` series, so `bar - 5` is five bars back and `bar + 10` is in the future) and a price.
-`new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
+`new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4), or `"auto"` (v0.10, below).
 Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
 to 3,000 lines, 3,000 boxes and 3,000 labels (1,500 before v0.7.1), 40,000 heatmap cells (`heat`) and 6,000 histogram
@@ -644,6 +646,21 @@ Tip: functions that read past bars (`prev`, `ema`, `highest`, …) remember only
 they ran. Inside an `if`, read a `let` defined at the top level (`let bodyLow = prev(min(open, close), 5)`)
 instead of calling them there.
 
+##### Text that follows the zoom (v0.10)
+A fixed size stays the same number of pixels when the member zooms out, and covers the candles. With `"auto"` it follows:
+
+```via
+if crossup(close, ema(close, 50)) then
+  new_label(bar, low, "Buy", blue, "below", size = "auto", max_size = "large")
+  new_box(bar, high, bar + 12, low, blue, fade(blue, 0.15), "Entry zone", text_align = "center", text_valign = "middle", text_size = "auto")
+end
+```
+
+- `size = "auto"` in `new_label`: the text and its background grow and shrink with the width of a candle.
+- `text_size = "auto"` in `new_box`: the text is as large as fits inside the box.
+- `max_size` (`"tiny"` to `"huge"`, or 0..4) is the largest it may grow, `"huge"` without it. When it would be too small to
+  read it is not drawn (a label goes with its background; a box stays). `restyle(id, none, none, none, "auto")` turns it on later.
+
 ##### Text and lines on hover (v0.9)
 A box or a label can carry a text that shows only while the pointer is on it (a tap on a phone; another tap closes it):
 
@@ -663,7 +680,7 @@ if exists(zone) then retip(zone, "Long\nPrice now " + to_text(close, 2))
 - `show_on_hover = zone` in `new_line`, `new_label` and `new_box`: the object is drawn only while the pointer is on that box or
   label. It also takes a list of ids (up to 20), so several boxes of one trade open the same lines. With `none` the object is
   always drawn; once its box is erased it is not drawn any more, so erase it too.
-- These are the last values of the three functions. Any optional value of `new_line`, `new_box` and `new_label` may be given by
+- Any optional value of `new_line`, `new_box` and `new_label` may be given by
   its name after the values given by place: `new_label(bar, high, "Buy", size = "small", tooltip = "Why")`. Other functions
   take values by place only.
 - Works on the chart, in bar replay and in Store products. Not in a drawing tool (`tool`).
@@ -741,6 +758,41 @@ let ready = htf_count(240) >= len
 a timeframe that has too little history (on a 15-minute chart of 5,000 bars there are about 52 daily bars). Each
 `htf_eval` runs once per run for each function and timeframe, and its work counts toward the script's limits.
 Arabic: `دالة_فريم_أعلى`, `عدد_فريم_أعلى`.
+
+##### A timeframe's own candles (v0.10)
+`htf`, `htf_eval` and `htf_count` build the higher timeframe from the chart's own bars, so a 5-minute chart holds only a
+few of its days. `htf_bars` and `htf_run` read the timeframe's **own history** instead, like Pine's `request.security`:
+
+```via
+indicator "Daily average on any chart" overlay
+input length = 200 "Daily average"
+fn daily_average() = ema(close, length)
+
+let days = htf_bars("close", 1440, 300)     # the newest 300 daily closes, oldest first
+draw htf_run(1440, daily_average) name "Daily average" as steps
+if last and len(days) > 1 then
+  cell(0, 0, "Since yesterday's close")
+  cell(0, 1, to_text(100 * (close / get(days, len(days) - 2) - 1), 2) + "%")
+end
+```
+
+- `htf_bars(field, minutes, count = 1000, closed = false)` gives a **list**, oldest first. `field` is `"time"`, `"open"`,
+  `"high"`, `"low"`, `"close"` or `"volume"`; the lists of one timeframe with the same `count` line up item by item. `count`
+  goes up to 5,000; about 1,000 candles from before the chart's first bar are there, fewer when the symbol's history is shorter.
+- **The last item is the candle still forming** as this bar knows it, so its close is the bar's close. `closed = true`
+  leaves it out and gives finished candles only.
+- `htf_run(minutes, my_fn, back = 1)` runs one of your functions over those candles, as `htf_eval` does over the ones built
+  from the chart (same rules: no arguments, no names of the script other than inputs and functions), and gives its value
+  on the last finished candle. It costs the work of one pass, however many bars the chart has, so prefer it to a loop over a list.
+- **Minutes:** 5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440, written as a number or as a number input. A script
+  reads up to 7 of them. Any of them works on any chart, also a timeframe smaller than the chart's.
+- **Nothing from the future:** each bar sees only what was known when it closed, in history, in bar replay and in backtests.
+- The list is empty (`len(...)` is 0) and `htf_run` is `none` where there are no such candles; `get` of a missing item is
+  an error. Reading long lists on every bar uses up the operations quickly: put loops inside `if last then`.
+- Works on the chart, in bar replay, in alerts, in Store products and in backtests. Not in drawing tools or the market
+  scanner, and only for the chart's own symbol.
+
+Arabic: `شموع_فريم_أعلى`, `تشغيل_فريم_أعلى`.
 
 ##### The smaller candles inside each bar (v0.8)
 `ltf(field, minutes, back = 0)` gives a **list** with one value for each smaller candle inside the bar, oldest first:
@@ -1062,7 +1114,7 @@ end
 | Function | Meaning | Example |
 |---|---|---|
 | `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?, show_on_hover?)` | Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 3,000 lines; the oldest goes first. show_on_hover = zone (v0.9): drawn only while the pointer is on that box or label. <br>يرسم خطًا بين نقطتين ويُرجع رقمه. الشكل: solid أو dashed أو dotted، والامتداد: none أو right أو left أو both. يمكن أن تقع النقطتان بعد آخر شمعة (bar + 10)، ورقم الشمعة نفسه مرتين يعطي خطًا رأسيًا بين سعرين. 3000 خط على الأكثر، ويُزال الأقدم. ومع show_on_hover = zone (الإصدار 0.9) لا يظهر الخط إلا ما دام المؤشر فوق ذلك الصندوق أو تلك اللافتة. | `new_line(bar - 10, low, bar, high, blue, 2, "dashed")` |
-| `new_box(bar1, top, bar2, bottom, color?, fill?, text?, border_width?, border_style?, text_align?, text_valign?, text_color?, text_size?, tooltip?, show_on_hover?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). v0.7: border_width 0 hides the border; text_align "left", "center", "right" and text_valign "top", "middle", "bottom" place its text, so the box needs no separate label. v0.9: tooltip = "First line\nSecond line" shows that text while the pointer is on the box (a tap on phones), up to 40 lines and 3,000 characters. <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). الإصدار 0.7: border_width = 0 يخفي الحد، وtext_align ("left" أو "center" أو "right") وtext_valign ("top" أو "middle" أو "bottom") تحدد مكان النص، فلا يحتاج الصندوق لافتة منفصلة. الإصدار 0.9: ‏tooltip = "السطر الأول\nالسطر الثاني" يعرض هذا النص ما دام المؤشر فوق الصندوق (وباللمس على الهاتف)، حتى 40 سطرًا و3000 حرف. | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15), "OB", 0, "solid", "center", "middle")` |
+| `new_box(bar1, top, bar2, bottom, color?, fill?, text?, border_width?, border_style?, text_align?, text_valign?, text_color?, text_size?, tooltip?, show_on_hover?, max_size?)` | Draw a filled rectangle and return its id (zones, order blocks, gaps). v0.7: border_width 0 hides the border; text_align "left", "center", "right" and text_valign "top", "middle", "bottom" place its text, so the box needs no separate label. v0.9: tooltip = "First line\nSecond line" shows that text while the pointer is on the box (a tap on phones), up to 40 lines and 3,000 characters. v0.10: text_size = "auto" makes the text fit the box at any zoom, up to max_size ("huge" without it), and hides it when it is too small to read. <br>يرسم مستطيلًا ملوّنًا ويُرجع رقمه (مناطق، أوردر بلوك، فجوات). الإصدار 0.7: border_width = 0 يخفي الحد، وtext_align ("left" أو "center" أو "right") وtext_valign ("top" أو "middle" أو "bottom") تحدد مكان النص، فلا يحتاج الصندوق لافتة منفصلة. الإصدار 0.9: ‏tooltip = "السطر الأول\nالسطر الثاني" يعرض هذا النص ما دام المؤشر فوق الصندوق (وباللمس على الهاتف)، حتى 40 سطرًا و3000 حرف. الإصدار 0.10: مع text_size = "auto" يأخذ النص حجمه من الصندوق عند أي تكبير، حتى max_size (وهو "huge" دونه)، ويختفي حين يصغر عن أن يُقرأ. | `new_box(bar - 3, high, bar, low, blue, fade(blue, 0.15), "OB", 0, "solid", "center", "middle")` |
 | `layer(id, n)` | Draw an object above those with a lower layer (-5..5, 0 without it), v0.7. On the same layer: boxes, then lines, then labels. <br>يرسم العنصر فوق العناصر ذات الطبقة الأقل (من -5 إلى 5، و0 دونها)، الإصدار 0.7. وفي الطبقة نفسها: الصناديق ثم الخطوط ثم اللافتات. | `layer(bos_line, 2)` |
 | `heat(bar, price_low, price_high, value, max, color?, opacity?)` | One cell of a heatmap (v0.6): a block one bar wide from price_low to price_high, stronger the closer value is to max (none at 0). No border; it sits behind the candles and other objects. Up to 40,000 cells (v0.6.3); the oldest go first. opacity (v0.6.2, 0 to 1) sets the strongest cell's opacity, from fully clear to fully solid <br>خلية واحدة من خريطة حرارية (الإصدار 0.6): مستطيل بعرض شمعة واحدة من price_low إلى price_high، يقوى لونه كلما اقتربت value من max (ولا يُرسم عند الصفر). بلا إطار، ويظهر خلف الشموع والعناصر الأخرى. حتى 40,000 خلية (الإصدار 0.6.3)، ويُزال الأقدم. | `heat(bar, p, p + step, size, biggest, gold)` |
 | `hbar(price_low, price_high, size, color?, side?, text?)` | One bar of a horizontal histogram on price levels (v0.6), such as a volume or liquidity profile: from the chart's right edge (side "right") or left edge ("left"), size 0 to 1 of the histogram's width (a quarter of the chart). Up to 6,000 histogram bars (v0.6.3); draw them on the last bar. <br>عمود واحد من هيستوجرام أفقي على مستويات السعر (الإصدار 0.6)، مثل بروفايل الحجم أو السيولة: من الحافة اليمنى للشارت (side = "right") أو اليسرى ("left")، وsize من 0 إلى 1 من عرض الهيستوجرام (ربع الشارت). حتى 6,000 عمود (الإصدار 0.6.3)، وارسمها عند آخر شمعة. | `if last then hbar(p, p + step, size / biggest, blue)` |
@@ -1070,13 +1122,13 @@ end
 | `marker(bar, price, shape?, size?, color?, tip?, show_text?)` | A small marker at a bar and price (v0.6.1): shape "circle", "up", "down", "diamond" or "square", size 3 to 44 pixels; show_text = true (v0.6.2) also writes the tip beside the marker all the time. Its tip (up to 80 characters) shows in the script's legend when the cursor is on its bar. Up to 3,000 markers. <br>علامة صغيرة عند شمعة وسعر (الإصدار 0.6.1): الشكل "circle" أو "up" أو "down" أو "diamond" أو "square"، والحجم من 3 إلى 44 بكسل؛ ومع show_text = true (الإصدار 0.6.2) يُكتب النص بجوار العلامة دائمًا. ويظهر نصها (حتى 80 حرفًا) في سطر السكربت عند وقوف المؤشر على شمعتها. حتى 3000 علامة. | `marker(bar, 2651.5, "up", 8, blue, "Large buy 40")` |
 | `hbar_px(price_low, price_high, right_px, width_px, color?, text?)` | A horizontal histogram bar placed in pixels (v0.6.2): its right end right_px pixels (0 to 2,000) from the chart's right edge and width_px pixels wide (0 to 1,000), so a profile keeps its place and size at any zoom or scroll. <br>عمود هيستوجرام أفقي مكانه بالبكسل (الإصدار 0.6.2): طرفه الأيمن على بعد right_px بكسل (0 إلى 2000) من حافة الشارت اليمنى، وعرضه width_px بكسل (0 إلى 1000)، فيبقى البروفايل في مكانه وبحجمه مع أي تكبير أو تمرير. | `hbar_px(2650, 2651, 20, 80, blue, "1.2K")` |
 | `text_px(right_px, price, text, color?, size?, mono?)` | A text at a price whose right end sits right_px pixels from the chart's right edge (v0.6.2), for labels next to a pixel-placed profile. size: "tiny" to "huge" or 0..4; mono = true (v0.6.3) uses a fixed-width font. <br>نص عند سعر، طرفه الأيمن على بعد right_px بكسل من حافة الشارت اليمنى (الإصدار 0.6.2)، لكتابة أسماء بجوار بروفايل مثبّت بالبكسل. الحجم من tiny إلى huge أو من 0 إلى 4؛ ومع mono = true (الإصدار 0.6.3) يُكتب بخط ثابت العرض. | `text_px(110, 2650, "Max pain", gold)` |
-| `new_label(bar, price, text, color?, where?, text_color?, size?, mono?, tooltip?, show_on_hover?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono = true (v0.6.3): a fixed-width font, so columns of numbers or letters line up. tooltip and show_on_hover (v0.9) work as in new_box and new_line. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا (none) يظهر النص وحده. الحجم (ڤيا 0.5): tiny أو small أو normal أو large أو huge أو من 0 إلى 4. ومع mono = true (الإصدار 0.6.3) يُكتب بخط ثابت العرض فتصطف أعمدة الأرقام أو الحروف. ويعمل tooltip وshow_on_hover (الإصدار 0.9) كما في new_box وnew_line. | `new_label(bar, high, "HH", none, "above", gold, "large")` |
+| `new_label(bar, price, text, color?, where?, text_color?, size?, mono?, tooltip?, show_on_hover?, max_size?)` | Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono = true (v0.6.3): a fixed-width font, so columns of numbers or letters line up. tooltip and show_on_hover (v0.9) work as in new_box and new_line. v0.10: size = "auto" makes the text and its background grow and shrink with the candles, up to max_size ("huge" without it), and hides them when they are too small to read. <br>يكتب نصًا عند نقطة؛ الموضع above أو below أو center أو right أو left. إن كان اللون شفافًا (none) يظهر النص وحده. الحجم (ڤيا 0.5): tiny أو small أو normal أو large أو huge أو من 0 إلى 4. ومع mono = true (الإصدار 0.6.3) يُكتب بخط ثابت العرض فتصطف أعمدة الأرقام أو الحروف. ويعمل tooltip وshow_on_hover (الإصدار 0.9) كما في new_box وnew_line. الإصدار 0.10: مع size = "auto" يكبر النص وخلفيته ويصغران مع الشموع، حتى max_size (وهو "huge" دونه)، ويختفيان حين يصغران عن أن يُقرآ. | `new_label(bar, high, "HH", none, "above", gold, "large")` |
 | `move(id, bar1, price1, bar2?, price2?)` | Move an object's points. <br>يحرّك نقاط الرسمة. |  |
 | `stretch(id, bar2)` | Move only the right end, e.g. keep a box running to the current bar. <br>يحرّك الطرف الأيمن فقط، كأنك تمدّ صندوقًا حتى الشمعة الحالية. | `stretch(zone, bar)` |
 | `retext(id, text)` | Change a label's or box's text. <br>يغيّر نص اللافتة أو الصندوق. |  |
 | `retip(id, text)` | Change the hover text (tooltip) of a box or a label (v0.9), for example on every candle while a trade is open; none removes it. <br>يغيّر النص الذي يظهر عند المرور (tooltip) على صندوق أو لافتة (الإصدار 0.9)، مثلًا مع كل شمعة ما دامت الصفقة مفتوحة؛ وnone تحذفه. | `retip(zone, "Entry " + to_text(entry, 2) + "\nBest " + to_text(best, 1) + "R")` |
 | `recolor(id, color, fill?)` | Change an object's colors. <br>يغيّر ألوان الرسمة. |  |
-| `restyle(id, width?, style?, extend?, text_size?)` | Change a line's width (1-4), style or extend, or a label's text size, after it was drawn (Via 0.5). none leaves that part as it was. <br>يغيّر سُمك الخط (1-4) أو شكله أو امتداده، أو حجم نص اللافتة بعد رسمها (ڤيا 0.5). none تترك الجزء كما هو. | `restyle(id, 2, "dashed", "right")` |
+| `restyle(id, width?, style?, extend?, text_size?)` | Change a line's width (1-4), style or extend, or the text size of a label or a box, after it was drawn (Via 0.5). none leaves that part as it was. <br>يغيّر سُمك الخط (1-4) أو شكله أو امتداده، أو حجم نص اللافتة أو الصندوق بعد رسمها (ڤيا 0.5). none تترك الجزء كما هو. | `restyle(id, 2, "dashed", "right")` |
 | `erase(id or list)` | Delete an object. Given a list of ids (Via 0.5), deletes every object in it and empties the list: the way to redraw a set of lines on the last bar. <br>يحذف الرسمة. وإذا أُعطي قائمة أرقام (ڤيا 0.5) يحذف كل رسماتها ويفرغ القائمة: هكذا تُعاد رسم مجموعة خطوط على آخر شمعة. | `erase(ids)` |
 | `erase_all(type?)` | Delete every object the script drew so far, or only one type: "line", "box", "label", "vline", "hline", "circle" (Via 0.5). <br>يحذف كل ما رسمه السكربت حتى الآن، أو نوعًا واحدًا فقط: line أو box أو label أو vline أو hline أو circle (ڤيا 0.5). | `if last then erase_all("label")` |
 | `exists(id)` | yes while the object is on the chart. <br>نعم ما دامت الرسمة موجودة. |  |
@@ -1152,6 +1204,8 @@ end
 | `trading_day(ms, start_hour = 17, tz = "America/New_York")` | The trading day a time belongs to, as a number yyyymmdd (v0.6.2). A session that opens at start_hour 12 or later belongs to the next date (futures style); an earlier open belongs to the same date. Daylight saving is followed. <br>يوم التداول الذي ينتمي إليه وقت، رقمًا بالشكل yyyymmdd (الإصدار 0.6.2). الجلسة التي تبدأ في الساعة 12 أو بعدها تنتمي إلى التاريخ التالي (كالعقود الآجلة)، والأبكر تنتمي إلى التاريخ نفسه، مع مراعاة التوقيت الصيفي. | `let day = trading_day(time)` |
 | `htf_eval(minutes, fn, back = 1)` | Runs one of your functions (no arguments) on higher-timeframe bars built from the chart's bars (v0.7), so its averages, prev() and pivots work on that timeframe. Gives its value on the last finished higher-timeframe bar (back 1), never the one forming. The function may use inputs, candle values and functions only. <br>تشغّل دالة من دوالك (بلا مُعطيات) على شموع إطار زمني أعلى مبنية من شموع الشارت (الإصدار 0.7)، فتعمل متوسطاتها وprev() والقمم والقيعان على ذلك الإطار. تعطي قيمتها عند آخر شمعة مكتملة في الإطار الأعلى (back = 1)، لا الشمعة التي تتكوّن. ولا تستخدم الدالة إلا المدخلات وقيم الشموع والدوال. | `htf_eval(240, h4_trend)` |
 | `htf_count(minutes)` | How many finished higher-timeframe bars the chart's bars make so far (v0.7), to hide a timeframe that has too little history. <br>عدد شموع الإطار الأعلى المكتملة التي تكوّنها شموع الشارت حتى الآن (الإصدار 0.7)، لإخفاء إطار ليس له تاريخ كافٍ. | `htf_count(1440) >= 20` |
+| `htf_bars(field, minutes, count = 1000, closed = false)` | A list of the candles of another timeframe from its own history (v0.10), oldest first, however few candles the chart shows: "time", "open", "high", "low", "close" or "volume" of its 5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440-minute candles. The last item is the candle still forming; closed = true gives finished candles only. Never anything from the future. Up to 7 timeframes a script; check len() first. <br>قائمة بشموع إطار زمني آخر من تاريخه هو (الإصدار 0.10)، من الأقدم إلى الأحدث، مهما قلّت شموع الشارت: "time" أو "open" أو "high" أو "low" أو "close" أو "volume" لشموع 5 أو 10 أو 15 أو 30 أو 60 أو 120 أو 180 أو 240 أو 360 أو 720 أو 1440 دقيقة. وآخر عنصر هو الشمعة التي ما زالت تتكوّن، ومع closed = true تأتي الشموع المكتملة فقط. ولا يأتي شيء من المستقبل أبدًا. حتى 7 أطر زمنية في السكربت، وافحص len() أولًا. | `let c = htf_bars("close", 240, 200)` |
+| `htf_run(minutes, my_fn, back = 1)` | Like htf_eval, but over that timeframe's own history (v0.10): runs your function, with no arguments, on its candles and gives the value on the last finished one (back = 2 the one before). ema(close, 200) on the daily works on a 5-minute chart. The same timeframes as htf_bars. <br>مثل htf_eval، لكن على تاريخ ذلك الإطار الزمني نفسه (الإصدار 0.10): تشغّل دالتك التي بلا مُعطيات على شموعه وتعطي قيمتها عند آخر شمعة مكتملة (وback = 2 التي قبلها). فتعمل ema(close, 200) على اليومي وأنت على شارت 5 دقائق. والأطر الزمنية هي نفسها في htf_bars. | `let t = htf_run(1440, trend)` |
 | `ltf(field, minutes, back = 0)` | A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script. <br>قائمة بالشموع الأصغر داخل كل شمعة (الإصدار 0.8)، من الأقدم إلى الأحدث: "time" أو "open" أو "high" أو "low" أو "close" أو "volume" لشموع 1 أو 3 أو 5 أو 15 أو 30 أو 60 دقيقة. فعلى شارت 15 دقيقة تعطي 1 حتى خمس عشرة قيمة. وتكون القائمة فارغة حيث لا تتوفر شموع أصغر، فافحص len() أولًا. حتى إطارين أصغر في السكربت. | `let c = ltf("close", 1)` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
@@ -1237,6 +1291,8 @@ end
 - `عمليات_متبقية` = `ops_left`
 - `صيغة_وقت` = `fmt_time`
 - `يوم_تداول` = `trading_day`
+- `شموع_فريم_أعلى` = `htf_bars`
+- `تشغيل_فريم_أعلى` = `htf_run`
 - `عمود_بكسل` = `hbar_px`
 - `نص_بكسل` = `text_px`
 - `شمعة_الوقت` = `time_bar`
@@ -1434,6 +1490,19 @@ let (adxValue, plusDi, minusDi) = adx(14)             # adx first
 the window that ends one bar earlier: `close > prev(highest(high, 20))`. `htf(field, minutes, 1)`
 is the last finished higher-timeframe bar; `htf(field, minutes)` is the bar still forming.
 
+#### Another timeframe with too little history
+
+`htf()`, `htf_eval()` and `htf_count()` build the higher timeframe from the chart's bars: a 5-minute chart holds only a few
+days, so a daily `ema(close, 50)` there stays `none`. Read the timeframe's own candles instead with `htf_run()` or `htf_bars()`:
+
+```via
+fn average() = ema(close, 50)
+draw htf_run(1440, average) name "Daily average" as steps
+```
+
+The minutes are a number or a number input, never a computed value or a loop's counter: `htf_bars("close", 60 * k)` is an error.
+The last item of `htf_bars()` is the candle still forming; pass `true` as the 4th value for finished candles only.
+
 #### Reading the smaller candles inside a bar
 
 `ltf("close", 1)` is a list, not a number, and it can be empty (old bars, or a timeframe that does not fit the chart).
@@ -1525,6 +1594,9 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `dayofweek` (Sunday = 1) | `weekday(tz)` (**Monday = 1** ... Sunday = 7) |
 | `time(timeframe.period, "0700-0800")` | `in_session(700, 800, tz)` |
 | `request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)` | `htf("high", 1440, 1)` (same symbol, open/high/low/close only) |
+| `request.security(syminfo.tickerid, "D", ta.ema(close, 200)[1], lookahead=barmerge.lookahead_on)` | `fn avg() = ema(close, 200)` then `htf_run(1440, avg)` (the daily's own history, last finished candle) |
+| `request.security(syminfo.tickerid, "240", close)` | `htf_bars("close", 240)` (a list of its own candles, oldest first, the forming one last; up to 7 timeframes) |
+| `size.auto` (box text) | `text_size = "auto"` in `new_box`; labels have `size = "auto"` too, which follows the candle width |
 | `request.security_lower_tf(syminfo.tickerid, "1", close)` | `ltf("close", 1)` (a list, oldest first; minutes 1, 3, 5, 15, 30 or 60; empty where there are no smaller candles) |
 | `request.security("CME_MINI:ES1!", timeframe.period, high)` | `other("US500", "high")` (another symbol on the chart's timeframe; Chartavia's tickers or common names such as `ES`, `NQ`, `YM`) |
 | `input.symbol("OANDA:GBPUSD", "Compare with")` | `input pair = symbol "GBPUSD" "Compare with"` then `other(pair, "close")` |
@@ -1620,7 +1692,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 
 #### Not available in Via (yet)
 
-Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe, `ltf()` the chart's symbol), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
+Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe, `ltf()`, `htf_bars()` and `htf_run()` the chart's symbol), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
 user-defined types and methods, libraries/imports, recursion (a function calling itself), and changing a past bar's plot.
 Write around them or keep the idea simpler.
 
@@ -2343,6 +2415,75 @@ if len(c) > 0 then
   end
 end
 draw delta name "Delta" as columns color delta >= 0 ? blue : rose
+```
+
+### timeframes-dashboard
+
+Seven timeframes on one dashboard
+
+سبعة أطر زمنية في لوحة واحدة
+
+```via
+# en: Seven timeframes on one dashboard
+# ar: سبعة أطر زمنية في لوحة واحدة
+
+indicator "Seven timeframes dashboard" overlay
+input length = 50 "Average length" 5..300
+
+fn trend()
+  let m = ema(close, length)
+  if m == none then return 0
+  return close > m ? 1 : -1
+end
+fn strength() = rsi(close, 14)
+
+fn show(r, title, t, s, opens)
+  let o = len(opens) > 0 ? get(opens, 0) : none
+  let move = 100 * (close - o) / o
+  cell(r, 0, title, gray)
+  cell(r, 1, t == 1 ? "Up" : t == -1 ? "Down" : "-", t == 1 ? blue : t == -1 ? rose : gray, none, "center")
+  cell(r, 2, to_text(s, 0), white, none, "right")
+  cell(r, 3, to_text(move, 2) + "%", either(move, 0) >= 0 ? blue : rose, none, "right")
+  return r
+end
+
+if last then
+  cell(0, 0, "Timeframe", gray)
+  cell(0, 1, "Trend", gray, none, "center")
+  cell(0, 2, "RSI", gray, none, "right")
+  cell(0, 3, "Candle", gray, none, "right")
+  show(1, "10m", htf_run(10, trend), htf_run(10, strength), htf_bars("open", 10, 1))
+  show(2, "30m", htf_run(30, trend), htf_run(30, strength), htf_bars("open", 30, 1))
+  show(3, "1h", htf_run(60, trend), htf_run(60, strength), htf_bars("open", 60, 1))
+  show(4, "2h", htf_run(120, trend), htf_run(120, strength), htf_bars("open", 120, 1))
+  show(5, "3h", htf_run(180, trend), htf_run(180, strength), htf_bars("open", 180, 1))
+  show(6, "4h", htf_run(240, trend), htf_run(240, strength), htf_bars("open", 240, 1))
+  show(7, "1D", htf_run(1440, trend), htf_run(1440, strength), htf_bars("open", 1440, 1))
+end
+```
+
+### text-follows-zoom
+
+Text that follows the zoom
+
+نص يتبع تكبير الشارت
+
+```via
+# en: Text that follows the zoom
+# ar: نص يتبع تكبير الشارت
+
+indicator "Text that follows the zoom" overlay
+input side = 5 "Candles on each side" 2..20
+
+let top = prev(high, side)
+let low_point = prev(low, side)
+let size_of = atr(14)
+
+if top == highest(high, 2 * side + 1) then
+  new_label(bar - side, top, "High", blue, "above", size = "auto", max_size = "large")
+  new_box(bar - side, top, bar + side, top - size_of / 2, blue, fade(blue, 0.12), "Supply", text_align = "center", text_valign = "middle", text_size = "auto")
+end
+if low_point == lowest(low, 2 * side + 1) then new_label(bar - side, low_point, "Low", rose, "below", size = "auto", max_size = "large")
 ```
 
 ### expert-breakout
@@ -3612,6 +3753,75 @@ end
 if isLow then
   new_label(bar - side, swingLow, lastLow == 0 ? "L" : swingLow > lastLow ? "HL" : "LL", none, "below", sky)
   lastLow := swingLow
+end
+```
+
+### text-follows-zoom
+
+Swing labels and boxes whose text grows and shrinks with the zoom, and hides when too small to read
+
+لافتات القمم والقيعان وصناديق يكبر نصها ويصغر مع تكبير الشارت، ويختفي حين يصعب أن يُقرأ
+
+```via
+# en: Swing labels and boxes whose text grows and shrinks with the zoom, and hides when too small to read
+# ar: لافتات القمم والقيعان وصناديق يكبر نصها ويصغر مع تكبير الشارت، ويختفي حين يصعب أن يُقرأ
+# shows: size = "auto" on labels, text_size = "auto" on boxes, max_size
+indicator "Text that follows the zoom" overlay
+input side = 5 "Candles on each side" 2..20
+
+let top = prev(high, side)
+let low_point = prev(low, side)
+let size_of = atr(14)
+
+if top == highest(high, 2 * side + 1) then
+  new_label(bar - side, top, "High", blue, "above", size = "auto", max_size = "large")
+  new_box(bar - side, top, bar + side, top - size_of / 2, blue, fade(blue, 0.12), "Supply", text_align = "center", text_valign = "middle", text_size = "auto")
+end
+if low_point == lowest(low, 2 * side + 1) then new_label(bar - side, low_point, "Low", rose, "below", size = "auto", max_size = "large")
+```
+
+### timeframes-dashboard
+
+Trend, RSI and the current candle on seven timeframes, each from its own history
+
+الاتجاه وRSI والشمعة الحالية على سبعة أطر زمنية، كل إطار من تاريخه هو
+
+```via
+# en: Trend, RSI and the current candle on seven timeframes, each from its own history
+# ar: الاتجاه وRSI والشمعة الحالية على سبعة أطر زمنية، كل إطار من تاريخه هو
+# shows: htf_run() on a function of yours, htf_bars() for the candle still forming, a panel, len() before get()
+indicator "Seven timeframes dashboard" overlay
+input length = 50 "Average length" 5..300
+
+fn trend()
+  let m = ema(close, length)
+  if m == none then return 0
+  return close > m ? 1 : -1
+end
+fn strength() = rsi(close, 14)
+
+fn show(r, title, t, s, opens)
+  let o = len(opens) > 0 ? get(opens, 0) : none
+  let move = 100 * (close - o) / o
+  cell(r, 0, title, gray)
+  cell(r, 1, t == 1 ? "Up" : t == -1 ? "Down" : "-", t == 1 ? blue : t == -1 ? rose : gray, none, "center")
+  cell(r, 2, to_text(s, 0), white, none, "right")
+  cell(r, 3, to_text(move, 2) + "%", either(move, 0) >= 0 ? blue : rose, none, "right")
+  return r
+end
+
+if last then
+  cell(0, 0, "Timeframe", gray)
+  cell(0, 1, "Trend", gray, none, "center")
+  cell(0, 2, "RSI", gray, none, "right")
+  cell(0, 3, "Candle", gray, none, "right")
+  show(1, "10m", htf_run(10, trend), htf_run(10, strength), htf_bars("open", 10, 1))
+  show(2, "30m", htf_run(30, trend), htf_run(30, strength), htf_bars("open", 30, 1))
+  show(3, "1h", htf_run(60, trend), htf_run(60, strength), htf_bars("open", 60, 1))
+  show(4, "2h", htf_run(120, trend), htf_run(120, strength), htf_bars("open", 120, 1))
+  show(5, "3h", htf_run(180, trend), htf_run(180, strength), htf_bars("open", 180, 1))
+  show(6, "4h", htf_run(240, trend), htf_run(240, strength), htf_bars("open", 240, 1))
+  show(7, "1D", htf_run(1440, trend), htf_run(1440, strength), htf_bars("open", 1440, 1))
 end
 ```
 
@@ -5978,15 +6188,17 @@ Values in quotes below are examples.
 | `map_key` | a map key must be text or a number, got 3 | مفتاح الخريطة يجب أن يكون نصًا أو رقمًا، لكن وُجد 3 |
 | `map_pairs` | map() takes keys and values in pairs (key, value, key, value ...); it got 3 values | map() تأخذ المفاتيح والقيم أزواجًا (مفتاح، قيمة، مفتاح، قيمة ...)؛ وأُعطيت 3 قيمة |
 | `option_text` | option_text needs the name of an input with options, written plainly: option_text(kind) | option_text تحتاج اسم مدخل له اختيارات (options)، مكتوبًا كما هو: option_text(kind) |
-| `htf_fn` | htf_eval needs the name of one of your functions with no arguments, written plainly: htf_eval(240, my_trend) | htf_eval تحتاج اسم دالة من دوالك بلا مُعطيات، مكتوبًا كما هو: htf_eval(240, my_trend) |
+| `htf_fn` | htf_eval and htf_run need the name of one of your functions with no arguments, written plainly: htf_eval(240, my_trend) | htf_eval و htf_run تحتاجان اسم دالة من دوالك بلا مُعطيات، مكتوبًا كما هو: htf_eval(240, my_trend) |
 | `htf_fn_names` | function "clse" runs on the higher timeframe by itself, so it may use only inputs, candle values (close, high, …) and functions; it uses "a value" | الدالة "clse" تعمل وحدها على الفريم الأعلى، فلا تستخدم إلا المدخلات وقيم الشموع (close وhigh وغيرها) والدوال؛ وهي تستخدم "a value" |
-| `htf_nested` | htf_eval cannot be used inside a function that htf_eval runs | لا تُستخدم htf_eval داخل دالة تعمل بها htf_eval |
-| `htf_back` | htf_eval reads finished higher-timeframe bars only: back must be a whole number ≥ 1, got 3 | htf_eval تقرأ شموع الفريم الأعلى المكتملة فقط: يجب أن يكون back عددًا صحيحًا ≥ 1، لكن وُجد 3 |
+| `htf_nested` | htf_eval, htf_run and htf_bars cannot be used inside a function that htf_eval or htf_run runs | لا تُستخدم htf_eval أو htf_run أو htf_bars داخل دالة تشغّلها htf_eval أو htf_run |
+| `htf_back` | htf_eval and htf_run read finished higher-timeframe bars only: back must be a whole number ≥ 1, got 3 | htf_eval و htf_run تقرآن شموع الفريم الأعلى المكتملة فقط: يجب أن يكون back عددًا صحيحًا ≥ 1، لكن وُجد 3 |
 | `bad_field` | unknown field "3" (use "open", "high", "low" or "close") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close") |
 | `other_symbol` | the first value of other() must be a symbol in quotes, other("US30", "close"), or a symbol input (input pair = symbol "US30") | القيمة الأولى في other() يجب أن تكون رمزًا بين علامتي تنصيص، مثل other("US30", "close")، أو مدخل رمز (input pair = symbol "US30") |
 | `bad_other_field` | unknown field "3" (use "open", "high", "low", "close", "volume" or "time") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close", "volume", "time") |
 | `other_missing` | no candles for "clse" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia) | لا توجد شموع للرمز "clse" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا) |
 | `ltf_minutes` | the minutes of ltf() must be one of undefined, or a number input holding one of them: ltf("close", 1) | دقائق ltf() يجب أن تكون واحدة من undefined، أو مدخلًا رقميًا يحمل واحدة منها: ltf("close", 1) |
+| `htf_minutes` | the minutes of htf_bars() and htf_run() must be one of undefined, or a number input holding one of them: htf_bars("close", 240) | دقائق htf_bars() و htf_run() يجب أن تكون واحدة من undefined، أو مدخلًا رقميًا يحمل واحدة منها: htf_bars("close", 240) |
+| `htf_missing` | no undefined-minute candles for this symbol here, so htf_bars() gives empty lists and htf_run() gives none | لا توجد شموع undefined دقيقة لهذا الرمز هنا، لذا تعيد htf_bars() قوائم فارغة وتعيد htf_run() القيمة none |
 | `ltf_not_lower` | undefined-minute candles do not fit inside this chart's candles, so ltf() gives empty lists; open a bigger timeframe that undefined minutes divide evenly | شموع undefined دقيقة لا تنقسم عليها شموع هذا الشارت، لذا تعيد ltf() قوائم فارغة؛ افتح إطارًا زمنيًا أكبر يقبل القسمة على undefined دقيقة |
 | `ltf_missing` | no undefined-minute candles for this symbol here, so ltf() gives empty lists | لا توجد شموع undefined دقيقة لهذا الرمز هنا، لذا تعيد ltf() قوائم فارغة |
 | `ltf_too_many` | one candle of this chart holds more than 16 candles of undefined minutes, so ltf() gives an empty list; read bigger ones | شمعة واحدة من هذا الشارت تحوي أكثر من 16 شمعة undefined دقيقة، لذا تعيد ltf() قائمة فارغة؛ اقرأ شموعًا أكبر |

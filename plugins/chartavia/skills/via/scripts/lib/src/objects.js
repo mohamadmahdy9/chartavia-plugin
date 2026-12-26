@@ -86,6 +86,10 @@ function withAlpha(color, a) {
 }
 /** A text size from "tiny".."huge" or 0..4; undefined when not given or not one of them. */
 const textSize = (v) => v !== undefined && isNum(v) ? CELL_SIZES[Math.max(0, Math.min(4, Math.round(v)))] : CELL_SIZES.find((x) => x === v);
+/** The size of a label's or a box's text: textSize(), or "auto" (Via 0.10). */
+const drawnSize = (v) => (v === "auto" ? "auto" : textSize(v));
+/** max_size (Via 0.10): kept only where it means something. */
+const maxPart = (v) => { const m = textSize(v); return m && m !== "huge" ? { max: m } : {}; };
 const lineWidth = (v) => (isNum(v) ? Math.max(1, Math.min(4, Math.round(v))) : 1);
 const lineStyle = (v) => (STYLES.includes(v) ? v : "solid");
 /** The time of any bar number; bars past the last one (or before the first) are counted on at the chart's bar spacing. */
@@ -346,16 +350,17 @@ exports.OBJECT_FUNCS = {
     // border_width (1..4) and border_style ("solid", "dashed", "dotted") (Via 0.6.2). Via 0.7: border_width 0 = no border, then
     // text_align ("left", "center", "right"), text_valign ("top", "middle", "bottom"), text_color and text_size, so a box
     // writes its own name in its middle without a second object.
-    new_box: effect(4, 15, (a, c) => {
+    // text_size "auto" and max_size (Via 0.10).
+    new_box: effect(4, 16, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_box"), [x2, y2] = point(c, a, 2, "new_box");
         const color = str(a[4]) ?? "#7480ff";
         const width = a[7] === undefined || a[7] === null ? 1 : isNum(a[7]) && a[7] <= 0 ? 0 : lineWidth(a[7]);
         const align = ["left", "center", "right"].find((w) => w === a[9]);
         const valign = ["top", "middle", "bottom"].find((w) => w === a[10]);
-        const size = textSize(a[12]);
+        const size = drawnSize(a[12]);
         return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width, style: lineStyle(a[8] ?? "solid"), extend: "none", text: str(a[6]),
             ...(align && align !== "left" ? { align } : {}), ...(valign && valign !== "top" ? { valign } : {}), ...(str(a[11]) ? { textColor: str(a[11]) } : {}),
-            ...(size && size !== "normal" ? { size } : {}), ...hoverParts(c, a[13], a[14]) });
+            ...(size && size !== "normal" ? { size } : {}), ...maxPart(a[15]), ...hoverParts(c, a[13], a[14]) });
     }),
     // layer(id, n) (Via 0.7): draws the object above those with a lower layer (-5..5; 0 without it), e.g. key lines over zones.
     layer: effect(2, 2, (a, c) => { const d = c.fx.get(a[0]); if (!d || !isNum(a[1]))
@@ -432,12 +437,13 @@ exports.OBJECT_FUNCS = {
     }),
     // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
     // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono (Via 0.6.3, 8th): fixed-width font.
-    new_label: effect(3, 10, (a, c) => {
+    // size "auto" and max_size (Via 0.10).
+    new_label: effect(3, 11, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_label");
         const where = ["above", "below", "center", "right", "left"].find((w) => w === a[4]) ?? "center";
-        const size = textSize(a[6]);
+        const size = drawnSize(a[6]);
         return c.fx.add({ type: "label", x1, y1, x2: x1, y2: y1, color: a[3] === null ? "#00000000" : str(a[3]) ?? "#7480ff", width: 1, style: "solid",
-            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}), ...(a[7] === true ? { mono: true } : {}), ...hoverParts(c, a[8], a[9]) });
+            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}), ...(a[7] === true ? { mono: true } : {}), ...maxPart(a[10]), ...hoverParts(c, a[8], a[9]) });
     }),
     // vline(bar, text?, color?, style?, width?): a vertical line with its text at the top; bars past the last one are fine
     vline: effect(1, 5, (a, c) => {
@@ -521,7 +527,7 @@ exports.OBJECT_FUNCS = {
             d.style = a[2];
         if (EXTENDS.includes(a[3]))
             d.extend = a[3];
-        const size = textSize(a[4]);
+        const size = drawnSize(a[4]);
         if (size) {
             if (size === "normal")
                 delete d.size;
@@ -733,6 +739,13 @@ exports.OBJECT_FUNCS = {
             return st.count ?? 0;
         },
     },
+    // ---------- a timeframe's own candles (Via 0.10) ----------
+    // htf_bars(field, minutes, count = 1000, closed = false): one value of each of that timeframe's newest candles, from its
+    // own history, oldest first; the last one is the candle still forming, unless `closed`. The minutes are a number or a
+    // number input, so the host can fetch the candles before the run.
+    htf_bars: { min: 2, max: 4, f: (a, c) => c.htfBars(a[0], a[1], a[2] ?? null, a[3] ?? false) },
+    // htf_run(minutes, fn, back = 1): htf_eval over that timeframe's own history. The runtime runs it.
+    htf_run: { min: 2, max: 3, f: (_a, c) => c.fx.fail("htf_fn") },
     // ---------- other symbols (Via 0.4) ----------
     // other(symbol, field, back = 0): open/high/low/close/volume/time of another symbol's candle on the chart's timeframe,
     // the newest one that opened at or before this bar; back = 1 is that symbol's candle before it. The symbol is written
@@ -794,5 +807,5 @@ exports.OBJECT_FUNC_AR = {
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
     "افتتاح_شمعة": "bar_open", "أعلى_شمعة": "bar_high", "أدنى_شمعة": "bar_low", "إغلاق_شمعة": "bar_close", "حجم_شمعة": "bar_volume",
     "ساعة_شمعة": "bar_hour", "دالة_فريم_أعلى": "htf_eval", "خريطة": "map", "ضع_في_خريطة": "map_put", "من_خريطة": "map_get", "في_خريطة": "map_has", "احذف_من_خريطة": "map_del",
-    "مفاتيح_خريطة": "map_keys", "قيم_خريطة": "map_values", "حجم_خريطة": "map_size", "أفرغ_خريطة": "map_clear", "نسخة": "copy", "طبقة": "layer", "نص_اختيار": "option_text", "عدد_فريم_أعلى": "htf_count", "دقيقة_شمعة": "bar_minute", "يوم_شمعة": "bar_weekday",
+    "مفاتيح_خريطة": "map_keys", "قيم_خريطة": "map_values", "حجم_خريطة": "map_size", "أفرغ_خريطة": "map_clear", "نسخة": "copy", "طبقة": "layer", "نص_اختيار": "option_text", "عدد_فريم_أعلى": "htf_count", "شموع_فريم_أعلى": "htf_bars", "تشغيل_فريم_أعلى": "htf_run", "دقيقة_شمعة": "bar_minute", "يوم_شمعة": "bar_weekday",
 };

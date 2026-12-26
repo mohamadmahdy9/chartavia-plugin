@@ -10,6 +10,7 @@ const lexer_1 = require("./lexer");
 const objects_1 = require("./objects");
 const other_1 = require("./other");
 const lower_1 = require("./lower");
+const higher_1 = require("./higher");
 const feed_1 = require("./feed");
 const named_1 = require("./named");
 const htf_1 = require("./htf");
@@ -48,6 +49,8 @@ function check(p) {
     // ltf(): the smaller timeframe must be known before the run too: a number, or a plain number input.
     const numberInputs = new Set(p.body.flatMap((s) => (s.k === "input" && typeof s.def === "number" && !s.options && !s.time && !s.point ? [s.name] : [])));
     const lowerTfs = new Set();
+    // htf_bars() and htf_run(): the same.
+    const higherTfs = new Set();
     // feed(): the feed's name is written in quotes, so the host knows which feeds to load before the run.
     const feedSet = new Set();
     // htf_eval(minutes, fn): the functions it runs on the higher timeframe, checked once the whole script is read.
@@ -100,7 +103,20 @@ function check(p) {
                         err("option_text", a ?? e);
                     return;
                 }
-                if (fname === "htf_eval") {
+                if ((fname === "htf_bars" || fname === "htf_run") && p.kind === "tool")
+                    err("not_in_tool", e, { what: e.name });
+                else if ((fname === "htf_bars" || fname === "htf_run") && e.args.length > (0, higher_1.minutesArg)(fname)) {
+                    const a = e.args[(0, higher_1.minutesArg)(fname)];
+                    if (a.k === "num" && (0, higher_1.isHigherMinutes)(a.v))
+                        higherTfs.add(String(a.v));
+                    else if (a.k === "name" && numberInputs.has(a.name) && !locals.has(a.name))
+                        higherTfs.add(`input:${a.name}`);
+                    else
+                        err("htf_minutes", a, { list: higher_1.HIGHER_MINUTES.join(", ") });
+                    if (higherTfs.size > higher_1.MAX_HIGHER)
+                        err("too_many", e, { what: "timeframes in htf_bars and htf_run", max: higher_1.MAX_HIGHER });
+                }
+                if (fname === "htf_eval" || fname === "htf_run") {
                     if (e.args.length < 2 || e.args.length > 3)
                         err("arity", e, { name: e.name, want: "2-3", got: e.args.length });
                     const a = e.args[1];
@@ -371,7 +387,7 @@ function check(p) {
             err("htf_fn", h.pos);
             continue;
         }
-        if ((0, htf_1.htfNested)((0, htf_1.htfFns)(p, h.name), (n) => resolveFn(n) === "htf_eval")) {
+        if ((0, htf_1.htfNested)((0, htf_1.htfFns)(p, h.name), (n) => ["htf_eval", "htf_run", "htf_bars"].includes(resolveFn(n)))) {
             err("htf_nested", h.pos);
             continue;
         }

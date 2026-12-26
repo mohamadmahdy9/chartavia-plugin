@@ -8,6 +8,8 @@
 //                                            (repeat for each; without it, sample candles stand in for every other symbol)
 //   node check.cjs script.via --run --bars 15m.csv --lower 1=1m.csv   the smaller candles the script reads with ltf()
 //                                            (Via 0.8), by minutes; without it, sample candles made from the bars
+//   node check.cjs script.via --run --bars 15m.csv --higher 240=4h.csv   a timeframe's own candles, read with
+//                                            htf_bars() and htf_run() (Via 0.10), by minutes; without it, sample candles
 //   node check.cjs script.via --run --feed gex=gex.csv   your own data feed read with feed() (Via 0.6): a CSV with a
 //                                            header "time,field1,field2,..." (time in ms or a date); without it,
 //                                            sample values near the close stand in for each field the script reads;
@@ -17,13 +19,13 @@
 //   add --json for machine-readable output, --ar for Arabic messages
 "use strict";
 const fs = require("fs");
-const { compile, execute, formatError, lowerTimeframes, sampleLower, otherSymbols, normalizeSymbol, scriptFeeds } = require("./lib/src/index.js");
+const { compile, execute, formatError, higherTimeframes, lowerTimeframes, sampleHigher, sampleLower, otherSymbols, normalizeSymbol, scriptFeeds } = require("./lib/src/index.js");
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
 const flag = (f) => args.includes(f);
 const opt = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
-if (!file) { console.error("usage: node check.cjs <script.via | -> [--run] [--bars file.csv] [--other NAME=file.csv] [--lower MINUTES=file.csv] [--feed NAME=file.csv] [--json] [--ar]"); process.exit(2); }
+if (!file) { console.error("usage: node check.cjs <script.via | -> [--run] [--bars file.csv] [--other NAME=file.csv] [--lower MINUTES=file.csv] [--higher MINUTES=file.csv] [--feed NAME=file.csv] [--json] [--ar]"); process.exit(2); }
 
 const source = file === "-" ? fs.readFileSync(0, "utf8") : fs.readFileSync(file, "utf8");
 const lang = flag("--ar") ? "ar" : "en";
@@ -90,6 +92,10 @@ otherSymbols(s, placed).forEach((k, n) => {
 const givenLower = {}, lower = {};
 args.forEach((a, i) => { if (a === "--lower" && args[i + 1]?.includes("=")) { const [k, f] = args[i + 1].split("="); givenLower[Number(k)] = readBars(f); } });
 for (const m of lowerTimeframes(s, placed)) lower[m] = givenLower[m] ?? sampleLower(bars, m);
+// Other timeframes' own candles read with htf_bars() and htf_run(): --higher MINUTES=file.csv, else sample ones.
+const givenHigher = {}, higher = {};
+args.forEach((a, i) => { if (a === "--higher" && args[i + 1]?.includes("=")) { const [k, f] = args[i + 1].split("="); givenHigher[Number(k)] = readBars(f); } });
+for (const m of higherTimeframes(s, placed)) higher[m] = givenHigher[m] ?? sampleHigher(bars, m);
 // The developer's own feeds read with feed(): --feed NAME=file.csv, else sample values near the close for each field the
 // script names (the real data comes from the developer's server through Chartavia).
 const givenFeeds = {};
@@ -143,7 +149,7 @@ for (const name of scriptFeeds(s)) {
 // The same work limits as Store products and the chart (src/lib/via/store-bars.ts): 40 million operations and 4 s per
 // 5,000 candles, growing with more candles; scripts that read smaller candles may use 160 million in the same time.
 const f = Math.max(1, bars.length / 5000);
-const r = execute(s, bars, { inputs: placed, others, feeds, lower, maxOps: Math.max(Object.keys(lower ?? {}).length ? 160_000_000 : 0, Math.round(40_000_000 * f)), maxMs: Math.round(4000 * f) });
+const r = execute(s, bars, { inputs: placed, others, feeds, lower, higher, maxOps: Math.max(Object.keys(lower ?? {}).length ? 160_000_000 : 0, Math.round(40_000_000 * f)), maxMs: Math.round(4000 * f) });
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]; return null; };
 const firstIdx = (arr) => arr.findIndex((v) => v !== null);
 const summary = {
@@ -187,6 +193,8 @@ else {
   if (sampled.length) console.log(`  other() symbols on sample candles: ${sampled.join(", ")} (--other NAME=file.csv for real ones)`);
   const sampledLower = Object.keys(lower).filter((m) => !givenLower[m] && lower[m].length);
   if (sampledLower.length) console.log(`  ltf() minutes on sample candles: ${sampledLower.join(", ")} (--lower MINUTES=file.csv for real ones)`);
+  const sampledHigher = Object.keys(higher).filter((m) => !givenHigher[m] && higher[m].length);
+  if (sampledHigher.length) console.log(`  htf_bars() and htf_run() minutes on sample candles: ${sampledHigher.join(", ")} (--higher MINUTES=file.csv for real ones)`);
   const sampledFeeds = Object.keys(feeds).filter((k) => !givenFeeds[k]);
   if (sampledFeeds.length) console.log(`  feed() data on sample values: ${sampledFeeds.join(", ")} (--feed NAME=file.csv for your real data)`);
   if (Object.keys(placed).length) console.log(`  point inputs placed for the test at bars: ${s.inputs.filter((d) => d.type === "point").map((d) => `${d.name}=${bars.findIndex((b) => b.time === placed[d.name])}`).join(", ")} (--no-points to leave them empty)`);

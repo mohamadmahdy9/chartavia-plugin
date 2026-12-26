@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VIA_VERSION = exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = exports.lowerNeeds = exports.lowerFor = exports.lowerFit = exports.isLowerMinutes = exports.gapsOf = exports.firstAt = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.waitsForClose = exports.stepAhead = exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.isHigherMinutes = exports.higherNeeds = exports.higherFor = exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = exports.lowerNeeds = exports.lowerFor = exports.lowerFit = exports.isLowerMinutes = exports.gapsOf = exports.firstAt = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.waitsForClose = exports.stepAhead = exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.executeReport = executeReport;
@@ -8,6 +9,7 @@ exports.shiftResult = shiftResult;
 exports.executeNewest = executeNewest;
 exports.otherSymbols = otherSymbols;
 exports.lowerTimeframes = lowerTimeframes;
+exports.higherTimeframes = higherTimeframes;
 exports.scriptFeeds = scriptFeeds;
 exports.runSource = runSource;
 const check_1 = require("./check");
@@ -16,6 +18,7 @@ const parser_1 = require("./parser");
 const other_1 = require("./other");
 const feed_1 = require("./feed");
 const lower_1 = require("./lower");
+const higher_1 = require("./higher");
 const ahead_1 = require("./ahead");
 const runtime_1 = require("./runtime");
 var errors_2 = require("./errors");
@@ -76,7 +79,16 @@ Object.defineProperty(exports, "sampleLower", { enumerable: true, get: function 
 Object.defineProperty(exports, "LOWER_MAX_BARS", { enumerable: true, get: function () { return lower_2.LOWER_MAX_BARS; } });
 Object.defineProperty(exports, "LOWER_MINUTES", { enumerable: true, get: function () { return lower_2.LOWER_MINUTES; } });
 Object.defineProperty(exports, "MAX_LOWER", { enumerable: true, get: function () { return lower_2.MAX_LOWER; } });
-exports.VIA_VERSION = "0.9.0";
+var higher_2 = require("./higher");
+Object.defineProperty(exports, "higherFor", { enumerable: true, get: function () { return higher_2.higherFor; } });
+Object.defineProperty(exports, "higherNeeds", { enumerable: true, get: function () { return higher_2.higherNeeds; } });
+Object.defineProperty(exports, "isHigherMinutes", { enumerable: true, get: function () { return higher_2.isHigherMinutes; } });
+Object.defineProperty(exports, "sampleHigher", { enumerable: true, get: function () { return higher_2.sampleHigher; } });
+Object.defineProperty(exports, "HIGHER_COUNT", { enumerable: true, get: function () { return higher_2.HIGHER_COUNT; } });
+Object.defineProperty(exports, "HIGHER_MAX_BARS", { enumerable: true, get: function () { return higher_2.HIGHER_MAX_BARS; } });
+Object.defineProperty(exports, "HIGHER_MINUTES", { enumerable: true, get: function () { return higher_2.HIGHER_MINUTES; } });
+Object.defineProperty(exports, "MAX_HIGHER", { enumerable: true, get: function () { return higher_2.MAX_HIGHER; } });
+exports.VIA_VERSION = "0.10.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;
@@ -128,7 +140,7 @@ function shiftResult(r, by) {
  * every bar used to stop part way and leave the newest bars (the ones on screen) empty. When an indicator stops on the
  * operation or time limit, it runs again on only the newest bars that fit in the same limits, and the answer is moved
  * back onto the full bar list with a `limit_newest` warning. Experts (their backtest needs every bar) and tools keep the
- * plain run. `others` and `lower` candles are matched by time, so they need no cutting.
+ * plain run. `others`, `lower` and `higher` candles are matched by time, so they need no cutting.
  */
 function executeNewest(script, bars, opts = {}) {
     const n = bars.length;
@@ -162,6 +174,10 @@ function otherSymbols(script, inputs) {
 /** The smaller timeframes (minutes) a script reads with ltf(), with these input values: the host fetches their candles first. */
 function lowerTimeframes(script, inputs) {
     return (0, lower_1.lowerOf)(script.program, inputs);
+}
+/** The timeframes (minutes) a script reads with htf_bars() and htf_run(), with these input values: the host fetches their candles first. */
+function higherTimeframes(script, inputs) {
+    return (0, higher_1.higherOf)(script.program, inputs);
 }
 /** The developer feeds a script reads with feed(): the host loads their data for the chart's symbol first. */
 function scriptFeeds(script) {

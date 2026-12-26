@@ -112,6 +112,19 @@ let (adxValue, plusDi, minusDi) = adx(14)             # adx first
 the window that ends one bar earlier: `close > prev(highest(high, 20))`. `htf(field, minutes, 1)`
 is the last finished higher-timeframe bar; `htf(field, minutes)` is the bar still forming.
 
+## Another timeframe with too little history
+
+`htf()`, `htf_eval()` and `htf_count()` build the higher timeframe from the chart's bars: a 5-minute chart holds only a few
+days, so a daily `ema(close, 50)` there stays `none`. Read the timeframe's own candles instead with `htf_run()` or `htf_bars()`:
+
+```via
+fn average() = ema(close, 50)
+draw htf_run(1440, average) name "Daily average" as steps
+```
+
+The minutes are a number or a number input, never a computed value or a loop's counter: `htf_bars("close", 60 * k)` is an error.
+The last item of `htf_bars()` is the candle still forming; pass `true` as the 4th value for finished candles only.
+
 ## Reading the smaller candles inside a bar
 
 `ltf("close", 1)` is a list, not a number, and it can be empty (old bars, or a timeframe that does not fit the chart).

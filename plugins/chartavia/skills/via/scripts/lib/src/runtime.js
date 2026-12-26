@@ -9,6 +9,7 @@ const builtins_1 = require("./builtins");
 const check_1 = require("./check");
 const errors_1 = require("./errors");
 const lower_1 = require("./lower");
+const higher_1 = require("./higher");
 const other_1 = require("./other");
 const htf_1 = require("./htf");
 const feed_1 = require("./feed");
@@ -596,6 +597,49 @@ function run(p, input, opts = {}) {
         }
         return out;
     };
+    // ---------- a timeframe's own candles (htf_bars(), htf_run()) ----------
+    const higherCols = new Map();
+    let latest = -Infinity;
+    for (const [k, l] of Object.entries(opts.higher ?? {})) {
+        const c = Array.isArray(l) ? toColumns(l) : l;
+        if (!c?.time?.length)
+            continue;
+        higherCols.set(Number(k), { c, read: (0, higher_1.higherReader)(bars, c, Number(k), opts.higherLive !== undefined) });
+        latest = Math.max(latest, c.time[c.time.length - 1]);
+    }
+    /** What bar `at` knows of that timeframe; null (and one warning) when there are no candles of it. */
+    const higherAt = (min, at) => {
+        const h = higherCols.get(min);
+        if (!h) {
+            lowerNote("htf_missing", { min });
+            return null;
+        }
+        const done = !justOpened && (!!opts.closed || !!opts.ahead?.length);
+        return h.read.at(at, { open: at === n - 1 && !done, now: opts.higherLive !== undefined && bars.time[at] >= opts.higherLive, latest });
+    };
+    const htfBars = (field, minV, countV, closedV) => {
+        if (field !== "open" && field !== "high" && field !== "low" && field !== "close" && field !== "volume" && field !== "time")
+            fx.fail("bad_other_field", { got: (0, objects_1.toText)(field) });
+        if (!(0, higher_1.isHigherMinutes)(minV))
+            fx.fail("htf_minutes", { list: higher_1.HIGHER_MINUTES.join(", ") });
+        const min = minV, name = field;
+        const count = countV === null ? higher_1.HIGHER_COUNT : Math.min(higher_1.HIGHER_MAX_BARS, isNum(countV) ? Math.trunc(countV) : 0);
+        if (count < 1)
+            fx.fail("bad_length", { name: "htf_bars", got: (0, objects_1.toText)(countV) });
+        const v = higherAt(min, i);
+        if (!v)
+            return [];
+        const col = higherCols.get(min).c[name], out = [];
+        const tail = truthy(closedV) ? v.tail.filter((m) => m.end <= v.cut) : v.tail;
+        for (let k = Math.max(0, v.kf + 1 - Math.max(0, count - tail.length)); k <= v.kf; k++) {
+            const x = col[k];
+            out.push(typeof x === "number" && Number.isFinite(x) ? x : null);
+        }
+        for (const m of tail.slice(-count))
+            out.push(m[name]);
+        ops += Math.ceil(out.length / 10);
+        return out;
+    };
     // ---------- the developer's own feeds (feed()) ----------
     const feedData = new Map();
     for (const [k, d] of Object.entries(opts.feeds ?? {}))
@@ -970,6 +1014,44 @@ function run(p, input, opts = {}) {
         const k = h.at[i] - backV;
         return k >= 0 ? h.vals[k] ?? null : null;
     };
+    // htf_run (Via 0.10): the same over the timeframe's own candles, however few of them the chart's bars make.
+    const higherRuns = new Map();
+    const htfRun = (e, minutes, back, fr, path) => {
+        if (opts.htfRun)
+            (0, errors_1.fail)("htf_nested", e);
+        const min = minutes(fr, path), backV = back ? back(fr, path) : 1;
+        if (!(0, higher_1.isHigherMinutes)(min))
+            (0, errors_1.fail)("htf_minutes", e, { list: higher_1.HIGHER_MINUTES.join(", ") });
+        if (!isNum(backV) || backV < 1 || Math.floor(backV) !== backV)
+            (0, errors_1.fail)("htf_back", e, { got: (0, objects_1.toText)(backV) });
+        callPos = e;
+        const now = higherAt(min, i);
+        if (!now)
+            return null;
+        const name = e.args[1].name, key = `${name}|${min}`;
+        const at = now.kf + now.tail.filter((m) => m.end <= now.cut).length + 1 - backV;
+        let vals = higherRuns.get(key);
+        if (!vals) {
+            const h = higherCols.get(min);
+            // At the present the last candle is still forming: only the finished ones, as the newest bar knows them.
+            let list = h.c;
+            if (opts.higherLive !== undefined) {
+                h.read.fresh();
+                list = (0, higher_1.finishedBars)(h.c, higherAt(min, n - 1));
+                h.read.fresh();
+            }
+            const r = run((0, htf_1.htfProgram)(p, name, e), list, {
+                inputs: opts.inputs, symbol: opts.symbol, htfRun: true,
+                maxOps: Math.max(1, opsEnd - ops), maxMs: Math.max(1, endAt - Date.now()),
+            });
+            ops += r.ops;
+            if (!r.ok)
+                throw new errors_1.ViaFail(r.error);
+            higherRuns.set(key, (vals = r.collected ?? []));
+            tick(e);
+        }
+        return at >= 0 ? vals[at] ?? null : null;
+    };
     const NO_VIEWS = [];
     const call = (e, scope) => {
         const fname = (0, check_1.resolveFn)(e.name), id = e.id;
@@ -981,6 +1063,10 @@ function run(p, input, opts = {}) {
         if (fname === "htf_eval") {
             const minutes = expr(e.args[0], scope), back = e.args[2] ? expr(e.args[2], scope) : undefined;
             return (fr, path) => { tick(e); return htfEval(e, minutes, back, fr, path); };
+        }
+        if (fname === "htf_run") {
+            const minutes = expr(e.args[0], scope), back = e.args[2] ? expr(e.args[2], scope) : undefined;
+            return (fr, path) => { tick(e); return htfRun(e, minutes, back, fr, path); };
         }
         const user = fns.get(e.name), count = e.args.length;
         if (user) {
@@ -1082,7 +1168,7 @@ function run(p, input, opts = {}) {
     // never runs script code, so two calls never overlap.
     let ctxCall, ctxVals, ctxViews;
     const ctx = {
-        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
+        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, htfBars, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
         arg: (k) => {
             const vals = ctxVals;
             return ctxViews[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) };
@@ -1345,7 +1431,8 @@ function run(p, input, opts = {}) {
     };
     const unload = () => { bars.time.pop(); bars.open.pop(); bars.high.pop(); bars.low.pop(); bars.close.pop(); bars.volume.pop(); n--; fresh(); };
     /** What was worked out for the bars as they were. */
-    const fresh = () => { otherIdx.clear(); feedIdx.clear(); htfRuns.clear(); };
+    const fresh = () => { otherIdx.clear(); feedIdx.clear(); htfRuns.clear(); for (const h of higherCols.values())
+        h.read.fresh(); };
     const grow = () => { for (const pl of plots)
         while (pl.values.length < n) {
             pl.values.push(null);

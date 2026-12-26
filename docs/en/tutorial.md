@@ -195,6 +195,30 @@ if london and not prev(london) then mark below "London" color sky
 - `in_session(800, 1700, 0)` is `yes` from 08:00 to 17:00 at UTC+0. `hour(2)`, `weekday(2)` read the bar's
   time at UTC+2 (weekday 1 = Monday).
 
+### Another timeframe from its own history
+
+```via
+indicator "Daily trend on any chart" overlay
+
+fn trend()
+  let m = ema(close, 50)
+  if m == none then return 0
+  return close > m ? 1 : -1
+end
+
+let t = htf_run(1440, trend)
+let hours = htf_bars("high", 240, 6, true)
+
+paint t == 1 ? fade(blue, 0.15) : fade(rose, 0.1)
+draw len(hours) > 0 ? list_max(hours) : none name "High of the last six 4-hour candles" as steps
+```
+
+- `htf_run(1440, trend)` runs your function on the real daily candles, about 1,000 of them, even on a 5-minute chart that
+  shows only a few days. It gives the value on the last finished candle.
+- `htf_bars("high", 240, 6, true)` is a list of the highs of the last six finished 4-hour candles, oldest first. Without
+  `true` the last item is the candle still forming.
+- Minutes: 5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440, up to 7 timeframes in one script.
+
 ### The smaller candles inside each candle
 
 ```via

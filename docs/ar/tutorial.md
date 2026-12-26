@@ -228,6 +228,34 @@ if london and not prev(london) then mark below "London" color sky
 - تكون `in_session(800, 1700, 0)` بقيمة `yes` من 8 صباحًا حتى 5 مساءً بتوقيت UTC+0. و`hour(2)` و`weekday(2)` يقرآن وقت
   الشمعة بتوقيت UTC+2 (يبدأ الأسبوع بالاثنين = 1).
 
+### إطار زمني آخر من تاريخه هو
+
+</div>
+
+```via
+indicator "Daily trend on any chart" overlay
+
+fn trend()
+  let m = ema(close, 50)
+  if m == none then return 0
+  return close > m ? 1 : -1
+end
+
+let t = htf_run(1440, trend)
+let hours = htf_bars("high", 240, 6, true)
+
+paint t == 1 ? fade(blue, 0.15) : fade(rose, 0.1)
+draw len(hours) > 0 ? list_max(hours) : none name "High of the last six 4-hour candles" as steps
+```
+
+<div dir="rtl">
+
+- تشغّل `htf_run(1440, trend)` دالتك على الشموع اليومية الحقيقية، نحو 1,000 شمعة، حتى على شارت 5 دقائق لا يعرض إلا أيامًا
+  قليلة. وتعطي القيمة عند آخر شمعة مكتملة.
+- `htf_bars("high", 240, 6, true)` قائمة بأعلى أسعار آخر ست شموع مكتملة على 4 ساعات، من الأقدم إلى الأحدث. ودون `true`
+  يكون آخر عنصر هو الشمعة التي ما زالت تتكوّن.
+- الدقائق: 5 أو 10 أو 15 أو 30 أو 60 أو 120 أو 180 أو 240 أو 360 أو 720 أو 1440، وحتى 7 أطر زمنية في السكربت الواحد.
+
 ### الشموع الأصغر داخل كل شمعة
 
 </div>
