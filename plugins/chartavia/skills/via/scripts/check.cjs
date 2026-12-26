@@ -141,9 +141,9 @@ for (const name of scriptFeeds(s)) {
   feeds[name] = { fields, points: bars.map((b, i) => ({ time: b.time, v: fields.map((_, j) => +(b.close * (1 + (j % 2 ? -1 : 1) * (0.01 + 0.004 * j) + 0.002 * Math.sin(i / 9))).toFixed(5)) })) };
 }
 // The same work limits as Store products and the chart (src/lib/via/store-bars.ts): 40 million operations and 4 s per
-// 5,000 candles, growing with more candles.
+// 5,000 candles, growing with more candles; scripts that read smaller candles may use 160 million in the same time.
 const f = Math.max(1, bars.length / 5000);
-const r = execute(s, bars, { inputs: placed, others, feeds, lower, maxOps: Math.round(40_000_000 * f), maxMs: Math.round(4000 * f) });
+const r = execute(s, bars, { inputs: placed, others, feeds, lower, maxOps: Math.max(Object.keys(lower ?? {}).length ? 160_000_000 : 0, Math.round(40_000_000 * f)), maxMs: Math.round(4000 * f) });
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]; return null; };
 const firstIdx = (arr) => arr.findIndex((v) => v !== null);
 const summary = {
