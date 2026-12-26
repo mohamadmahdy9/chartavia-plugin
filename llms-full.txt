@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.7.1)
+# Via for AI assistants: complete kit (Via 0.8.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -38,6 +38,7 @@ Rules that are easy to get wrong:
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
 - Via 0.7: `htf_eval(240, my_fn)` runs your function `my_fn` (no arguments, only inputs/candle values/functions inside) on 4-hour bars built from the chart's bars and gives its value on the last finished 4-hour bar (`back` 1, 2...; never the forming bar). `htf_count(240)` = finished 4-hour bars so far (hide a timeframe with too little history).
+- Via 0.8: `ltf("close", 1)` is a LIST of the smaller candles inside the bar, oldest first (Pine's `request.security_lower_tf`): fields time/open/high/low/close/volume, minutes 1/3/5/15/30/60 as a literal or a plain number input, at most 2 timeframes, smaller than the chart's. It is empty where there is no smaller history or it does not fit: always test `len(list) > 0` before `get`, never assume a fixed count. `ltf("close", 1, 1)` = the bar before. Chart symbol only; not in tools.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`).
 
@@ -303,7 +304,7 @@ let (line, signal, hist) = macd(close, 12, 26, 9)
 #### 8. Drawing (indicators and experts)
 
 ```via
-draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4]
+draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4] [glow 1..40]
 level <number> [name "<label>"] [color <color>] [dashed]
 mark above|below "<text>" [color <color>]
 paint <color>                          # colors this bar's whole candle (body and wick)
@@ -312,6 +313,7 @@ paint <color>                          # colors this bar's whole candle (body an
 - `draw` may appear only at the top level (not inside `if`); use a conditional value
   (`cond ? x : none`) to draw only on some bars. `color` can be an expression, so the
   color may change bar by bar.
+- `glow 12` (Arabic `توهج`) puts a soft halo in the line's own color around a `line`, that many pixels on each side.
 - `mark` and `paint` may appear anywhere, usually inside an `if`.
 - Up to 32 `draw` and 32 `level` per script (16 and 8 before v0.7.1); more is an error. The chart's legend shows the
   values of the first 16 `draw`. For many levels or trend lines use `hline`, `new_line` and `new_label`: they never stop
@@ -714,6 +716,49 @@ a timeframe that has too little history (on a 15-minute chart of 5,000 bars ther
 `htf_eval` runs once per run for each function and timeframe, and its work counts toward the script's limits.
 Arabic: `دالة_فريم_أعلى`, `عدد_فريم_أعلى`.
 
+##### The smaller candles inside each bar (v0.8)
+`ltf(field, minutes, back = 0)` gives a **list** with one value for each smaller candle inside the bar, oldest first:
+on a 15-minute chart `ltf("close", 1)` holds the closes of its fifteen 1-minute candles. It is Via's
+`request.security_lower_tf`. `field` is `"time"`, `"open"`, `"high"`, `"low"`, `"close"` or `"volume"`, and the lists of
+one bar line up: item `k` of each belongs to the same small candle. `back = 1` is the bar before, and so on.
+
+```via
+indicator "Buying and selling inside each candle"
+input minutes = 5 "Smaller candles (minutes)"
+
+let o = ltf("open", minutes)
+let c = ltf("close", minutes)
+let v = ltf("volume", minutes)
+
+let delta = none
+if len(c) > 0 then
+  delta := 0
+  repeat k from 0 to len(c) - 1
+    if get(c, k) > get(o, k) then delta := delta + get(v, k)
+    if get(c, k) < get(o, k) then delta := delta - get(v, k)
+  end
+end
+draw delta name "Delta" as columns color delta >= 0 ? blue : rose
+```
+
+- **Minutes:** 1, 3, 5, 15, 30 or 60, written as a number or as a number input (`input minutes = 5`), because the
+  chart fetches those candles before the script runs. A script reads up to 2 smaller timeframes, as many fields as it likes.
+- **It has to fit inside the chart's bar:** 5 fits a 15-minute chart, 30 and 60 do not. The chart's own timeframe
+  gives a list of one. Otherwise the list is empty, with a warning. Charts in seconds have nothing smaller to read.
+- **Empty means unknown.** The list is empty (`len(...)` is 0) on bars older than the smaller candles there are, never
+  a part of a bar shown as if it were whole. The chart gives the newest 20,000 smaller candles of each timeframe at
+  most (about two weeks of 1-minute candles in a market open all day; fewer where the market has less), so larger
+  minutes reach further back. Always check `len` first; `get` of a missing item is an error.
+- **Quiet minutes have no candle.** A 15-minute bar may hold 13 one-minute candles, so go by `len`, or by `ltf("time", 1)`,
+  not by a fixed count.
+- **The newest bar is still forming:** its list grows as small candles open, and the last item changes until it closes.
+  Use `back = 1` for a finished bar. Alerts once per close see the closed bar's full list.
+- Works on the chart, in bar replay, in alerts, in Store products, in backtests of your own indicators and in deep backtests
+  of experts. Not in drawing tools or the market scanner, and only for the chart's own symbol (not with `other()`).
+  Inside a function run by `htf_eval` it reads the candles inside the higher-timeframe bar.
+
+Arabic: `فريم_أصغر`.
+
 ##### Other symbols (v0.4)
 `other(symbol, field, back = 0)` reads another symbol's candles on the chart's timeframe: `field` is `"open"`, `"high"`,
 `"low"`, `"close"`, `"volume"` or `"time"`. On each bar it gives that symbol's newest candle that opened at or before this
@@ -1080,6 +1125,7 @@ end
 | `trading_day(ms, start_hour = 17, tz = "America/New_York")` | The trading day a time belongs to, as a number yyyymmdd (v0.6.2). A session that opens at start_hour 12 or later belongs to the next date (futures style); an earlier open belongs to the same date. Daylight saving is followed. <br>يوم التداول الذي ينتمي إليه وقت، رقمًا بالشكل yyyymmdd (الإصدار 0.6.2). الجلسة التي تبدأ في الساعة 12 أو بعدها تنتمي إلى التاريخ التالي (كالعقود الآجلة)، والأبكر تنتمي إلى التاريخ نفسه، مع مراعاة التوقيت الصيفي. | `let day = trading_day(time)` |
 | `htf_eval(minutes, fn, back = 1)` | Runs one of your functions (no arguments) on higher-timeframe bars built from the chart's bars (v0.7), so its averages, prev() and pivots work on that timeframe. Gives its value on the last finished higher-timeframe bar (back 1), never the one forming. The function may use inputs, candle values and functions only. <br>تشغّل دالة من دوالك (بلا مُعطيات) على شموع إطار زمني أعلى مبنية من شموع الشارت (الإصدار 0.7)، فتعمل متوسطاتها وprev() والقمم والقيعان على ذلك الإطار. تعطي قيمتها عند آخر شمعة مكتملة في الإطار الأعلى (back = 1)، لا الشمعة التي تتكوّن. ولا تستخدم الدالة إلا المدخلات وقيم الشموع والدوال. | `htf_eval(240, h4_trend)` |
 | `htf_count(minutes)` | How many finished higher-timeframe bars the chart's bars make so far (v0.7), to hide a timeframe that has too little history. <br>عدد شموع الإطار الأعلى المكتملة التي تكوّنها شموع الشارت حتى الآن (الإصدار 0.7)، لإخفاء إطار ليس له تاريخ كافٍ. | `htf_count(1440) >= 20` |
+| `ltf(field, minutes, back = 0)` | A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script. <br>قائمة بالشموع الأصغر داخل كل شمعة (الإصدار 0.8)، من الأقدم إلى الأحدث: "time" أو "open" أو "high" أو "low" أو "close" أو "volume" لشموع 1 أو 3 أو 5 أو 15 أو 30 أو 60 دقيقة. فعلى شارت 15 دقيقة تعطي 1 حتى خمس عشرة قيمة. وتكون القائمة فارغة حيث لا تتوفر شموع أصغر، فافحص len() أولًا. حتى إطارين أصغر في السكربت. | `let c = ltf("close", 1)` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
 #### Math · الرياضيات
@@ -1188,6 +1234,7 @@ end
 - `طبقة` = `layer`
 - `نص_اختيار` = `option_text`
 - `عدد_فريم_أعلى` = `htf_count`
+- `فريم_أصغر` = `ltf`
 - `طور_القمر` = `moon_phase`
 - `القمر_التالي` = `next_moon`
 - `كوكب` = `planet`
@@ -1359,6 +1406,16 @@ let (adxValue, plusDi, minusDi) = adx(14)             # adx first
 the window that ends one bar earlier: `close > prev(highest(high, 20))`. `htf(field, minutes, 1)`
 is the last finished higher-timeframe bar; `htf(field, minutes)` is the bar still forming.
 
+#### Reading the smaller candles inside a bar
+
+`ltf("close", 1)` is a list, not a number, and it can be empty (old bars, or a timeframe that does not fit the chart).
+`get(ltf("close", 1), 14)` stops the script when a quiet bar holds fewer candles. Go by the length:
+
+```via
+let c = ltf("close", 1)
+let first = len(c) > 0 ? get(c, 0) : none
+```
+
 #### Experts
 
 - Orders fill at the **next bar's open**, not at this bar's close.
@@ -1440,6 +1497,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `dayofweek` (Sunday = 1) | `weekday(tz)` (**Monday = 1** ... Sunday = 7) |
 | `time(timeframe.period, "0700-0800")` | `in_session(700, 800, tz)` |
 | `request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)` | `htf("high", 1440, 1)` (same symbol, open/high/low/close only) |
+| `request.security_lower_tf(syminfo.tickerid, "1", close)` | `ltf("close", 1)` (a list, oldest first; minutes 1, 3, 5, 15, 30 or 60; empty where there are no smaller candles) |
 | `request.security("CME_MINI:ES1!", timeframe.period, high)` | `other("US500", "high")` (another symbol on the chart's timeframe; Chartavia's tickers or common names such as `ES`, `NQ`, `YM`) |
 | `input.symbol("OANDA:GBPUSD", "Compare with")` | `input pair = symbol "GBPUSD" "Compare with"` then `other(pair, "close")` |
 
@@ -1532,7 +1590,7 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 
 #### Not available in Via (yet)
 
-Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
+Another symbol on a different timeframe than the chart (`other()` reads the chart's timeframe, `ltf()` the chart's symbol), tick data, `bgcolor`/`fill`, plot offsets, polylines, matrices and maps,
 user-defined types and methods, libraries/imports, recursion (a function calling itself), and changing a past bar's plot.
 Write around them or keep the idea simpler.
 
@@ -2180,6 +2238,34 @@ if position == 0 and crossup(r, entry) then
 end
 
 if position == 1 and r > 70 then exit
+```
+
+### inside-each-candle
+
+Buying and selling inside each candle
+
+الشراء والبيع داخل كل شمعة
+
+```via
+# en: Buying and selling inside each candle
+# ar: الشراء والبيع داخل كل شمعة
+
+indicator "Buying and selling inside each candle"
+input minutes = 5 "Smaller candles (minutes)"
+
+let o = ltf("open", minutes)
+let c = ltf("close", minutes)
+let v = ltf("volume", minutes)
+
+let delta = none
+if len(c) > 0 then
+  delta := 0
+  repeat k from 0 to len(c) - 1
+    if get(c, k) > get(o, k) then delta := delta + get(v, k)
+    if get(c, k) < get(o, k) then delta := delta - get(v, k)
+  end
+end
+draw delta name "Delta" as columns color delta >= 0 ? blue : rose
 ```
 
 ### expert-breakout
@@ -2970,6 +3056,34 @@ let flippedUp = haUp and not prev(haUp)
 let flippedDown = not haUp and prev(haUp)
 if flippedUp then alert "Heikin Ashi turned up at {close}"
 if flippedDown then alert "Heikin Ashi turned down at {close}"
+```
+
+### inside-each-candle
+
+Buying and selling volume from the smaller candles inside each candle
+
+حجم الشراء والبيع من الشموع الأصغر داخل كل شمعة
+
+```via
+# en: Buying and selling volume from the smaller candles inside each candle
+# ar: حجم الشراء والبيع من الشموع الأصغر داخل كل شمعة
+# shows: ltf() lists, len() before get(), a repeat loop over the smaller candles
+indicator "Buying and selling inside each candle"
+input minutes = 5 "Smaller candles (minutes)"
+
+let o = ltf("open", minutes)
+let c = ltf("close", minutes)
+let v = ltf("volume", minutes)
+
+let delta = none
+if len(c) > 0 then
+  delta := 0
+  repeat k from 0 to len(c) - 1
+    if get(c, k) > get(o, k) then delta := delta + get(v, k)
+    if get(c, k) < get(o, k) then delta := delta - get(v, k)
+  end
+end
+draw delta name "Delta" as columns color delta >= 0 ? blue : rose
 ```
 
 ### market-dashboard
@@ -4407,6 +4521,232 @@ if trend == -1 and prev(trend) == 1 then
 end
 ```
 
+### rmi-trend
+
+RMI Trend: Follows momentum from RSI and money flow together: a glowing line under price while buyers lead and above it while sellers lead, coloured candles, and a buy or sell mark when the side changes.
+
+اتجاه الزخم RMI: يتابع الزخم من RSI وتدفق الأموال معًا: خط متوهج تحت السعر حين تكون الغلبة للمشترين وفوقه حين تكون للبائعين، وشموع ملوّنة، وعلامة شراء أو بيع عند تبدّل الاتجاه.
+
+```via
+indicator "RMI Trend" overlay
+info id "library.rmi-trend"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "TZack88"
+info source "https://www.tradingview.com/script/rtD9lc5D-RMI-Trend-Sniper/"
+info license "MIT"
+info description "Follows momentum from RSI and money flow together: a glowing line under price while buyers lead and above it while sellers lead, coloured candles, and a buy or sell mark when the side changes."
+
+input momentumLength = 14 "Momentum length" 2..200 group "Momentum"
+input upperLevel = 65 "Upper level" 50..95 group "Momentum"
+input lowerLevel = 30 "Lower level" 5..50 group "Momentum"
+
+input averageLength = 20 "Average length" 2..300 group "Trend line"
+input atrLength = 50 "ATR length" 1..300 group "Trend line"
+input bandWidth = 2 "Band width (ATRs)" 0.1..10 group "Trend line"
+input showLine = yes "Show line" group "Trend line"
+input lineUp = #22d3ee "Line colour, up" group "Trend line"
+input lineDown = #ff4d6d "Line colour, down" group "Trend line"
+
+input colourCandles = yes "Colour candles" group "Candles and marks"
+input candleUp = #26a65b "Up colour (candles and BUY)" group "Candles and marks"
+input candleDown = #e03c3c "Down colour (candles and SELL)" group "Candles and marks"
+
+# Momentum: the middle of RSI and money flow, or RSI alone when there is no volume
+let strength = rsi(close, momentumLength)
+let flow = mfi(momentumLength)
+let windowVolume = sum(volume, momentumLength)
+let momentumNow = windowVolume > 0 ? (strength + flow) / 2 : strength
+
+# Average of candle middles, where a wide candle counts more than a narrow one
+let range = high - low
+let rangeTotal = sum(range, averageLength)
+let weightedTotal = sum(median * range, averageLength)
+let plainAverage = avg(median, averageLength)
+let base = rangeTotal > 0 ? weightedTotal / rangeTotal : plainAverage
+let noise = atr(atrLength)
+
+# Side: 1 up, -1 down, 0 before the first turn.
+# It waits until the average and the ATR have enough candles.
+let ready = noise >= 0 and abs(base) >= 0
+let fast = ema(close, 5)
+let fastStep = change(fast)
+let brokeUp = crossup(momentumNow, upperLevel)
+keep side = 0
+if ready and brokeUp and fastStep > 0 then
+  side := 1
+elif ready and momentumNow < lowerLevel and fastStep < 0 then
+  side := -1
+end
+let sideBefore = either(prev(side), 0)
+let turnedUp = side == 1 and sideBefore != 1
+let turnedDown = side == -1 and sideBefore != -1
+
+# The line sits a band away from the average: below it when up, above it when down
+let trendLine = side == 0 ? none : base - side * bandWidth * noise
+let lineColour = side == 1 ? lineUp : lineDown
+draw showLine ? trendLine : none name "RMI Trend" color lineColour width 2 glow 12
+
+if colourCandles and side != 0 then paint side == 1 ? candleUp : candleDown
+
+# One mark and one alert at each turn, half an ATR outside the line
+if turnedUp then
+  marker(bar, trendLine - noise / 2, "up", 12, candleUp, "BUY", true)
+  alert "RMI Trend turned up at {close}"
+end
+if turnedDown then
+  marker(bar, trendLine + noise / 2, "down", 12, candleDown, "SELL", true)
+  alert "RMI Trend turned down at {close}"
+end
+```
+
+### atr-fibonacci-trend
+
+ATR Fibonacci Trend: A trend channel of a moving average and ATR, with a Fibonacci pullback zone inside it (0.618 to 0.786), a forward projection and a panel of four timeframes.
+
+اتجاه فيبوناتشي مع ATR: قناة اتجاه من متوسط متحرك وATR، وبداخلها منطقة ارتداد فيبوناتشي (من 0.618 إلى 0.786)، مع امتداد للأمام ولوحة لأربعة أطر زمنية.
+
+```via
+indicator "ATR Fibonacci Trend" overlay
+info id "library.atr-fibonacci-trend"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "BigBeluga"
+info source "https://www.tradingview.com/script/16toJPAD-ATR-Fibonacci-Trend-Envelopes-BigBeluga/"
+info license "MIT"
+info description "A trend channel of a moving average and ATR, with a Fibonacci pullback zone inside it (0.618 to 0.786), a forward projection and a panel of four timeframes."
+
+input ma_type = "EMA" "Average type" options "EMA|SMA|WMA|Hull|Wilder" group "Trend"
+input length = 50 "Average length" 2..300 group "Trend"
+input atr_len = 50 "ATR length" 2..300 group "Trend"
+input mult = 2 "ATR multiple" 0.2..10 group "Trend"
+input near = 0.618 "Zone starts at" 0..1 group "Fibonacci zone"
+input far = 0.786 "Zone ends at" 0..1 group "Fibonacci zone"
+input ahead = 5 "Projection, bars" 0..100 group "Projection"
+input slope_len = 10 "Projection slope, bars" 1..100 group "Projection"
+input show_panel = yes "Show the panel" group "Panel"
+input place = "Top right" "Panel place" options "Top right|Top left|Bottom right|Bottom left" group "Panel"
+input tf2 = 0 "Timeframe 2, minutes (0 = automatic)" 0..43200 group "Panel"
+input tf3 = 0 "Timeframe 3, minutes (0 = automatic)" 0..43200 group "Panel"
+input tf4 = 0 "Timeframe 4, minutes (0 = automatic)" 0..43200 group "Panel"
+
+fn base_line()
+  let e = ema(close, length)
+  let s = avg(close, length)
+  let w = wma(close, length)
+  let h = hull(close, length)
+  let r = smooth(close, length)
+  return ma_type == "EMA" ? e : ma_type == "SMA" ? s : ma_type == "WMA" ? w : ma_type == "Hull" ? h : r
+end
+
+# 1 = up, -1 = down; 2 or -2 when the close is also inside the zone; 0 = no trend yet
+fn state()
+  let b = base_line()
+  let w = mult * atr(atr_len)
+  let up = either(bars_since(close > b + w), 1000000)
+  let dn = either(bars_since(close < b - w), 1000000)
+  if up == dn then
+    return 0
+  end
+  let d = up < dn ? 1 : -1
+  let p1 = b + d * w * (1 - 2 * near)
+  let p2 = b + d * w * (1 - 2 * far)
+  return close <= max(p1, p2) and close >= min(p1, p2) ? 2 * d : d
+end
+
+let st = state()
+let base = base_line()
+let wide = mult * atr(atr_len)
+let dir = sign(st)
+let on = dir != 0
+# 0 is the envelope on the trend's side, 1 is the opposite envelope, where the trend ends
+let l50 = on ? base : none
+let l618 = on ? base + dir * wide * (1 - 2 * near) : none
+let l786 = on ? base + dir * wide * (1 - 2 * far) : none
+let l100 = on ? base - dir * wide : none
+let l0 = on ? base + dir * wide : none
+let tint = dir == 1 ? blue : rose
+let turned = on and prev(dir) != dir
+
+draw l100 name "Trend line 1.0" color turned ? none : tint width 2
+draw l0 name "Outer edge" color turned ? none : fade(tint, 0.35)
+draw l50 name "Middle 0.5" color turned ? none : fade(tint, 0.5)
+
+# The zone gets stronger as the price comes closer to its middle
+if on then
+  let mid = (l618 + l786) / 2
+  let closeness = clamp(1 - abs(close - mid) / (2 * wide), 0, 1)
+  heat(bar, min(l618, l786), max(l618, l786), 0.08 + 0.3 * closeness, 1, tint)
+end
+
+let first = turned and either(prev(dir), 0) != 0
+if first and dir == 1 then
+  mark below "▲" color blue
+  alert "ATR Fibonacci Trend turned up at {close}"
+end
+if first and dir == -1 then
+  mark above "▼" color rose
+  alert "ATR Fibonacci Trend turned down at {close}"
+end
+let in_zone = abs(st) == 2
+let entered = in_zone and not either(prev(in_zone), no) and not turned
+if entered then
+  alert "Price entered the Fibonacci zone at {close}"
+end
+
+# Projection: each level carried forward at the average's recent slope
+let slope = either(change(base, slope_len), 0) / slope_len
+keep parts = list()
+if last then
+  erase(parts)
+  if on and ahead > 0 then
+    let go = slope * ahead
+    push(parts, new_line(bar, l50, bar + ahead, l50 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l618, bar + ahead, l618 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l786, bar + ahead, l786 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l100, bar + ahead, l100 + go, tint, 2, "dotted"))
+    push(parts, new_label(bar + ahead, l50 + go, "0.5", none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l618 + go, to_text(near), none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l786 + go, to_text(far), none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l100 + go, "1.0", none, "above", tint, "small"))
+  end
+end
+
+fn tf_name(m)
+  if m >= 1440 then
+    return to_text(round(m / 1440, 1)) + "D"
+  elif m >= 60 then
+    return to_text(round(m / 60, 1)) + "h"
+  end
+  return to_text(m) + "m"
+end
+
+# The chart's timeframe, then three higher ones on their last finished bar
+let m1 = bar_minutes()
+let m2 = max(m1, tf2 > 0 ? tf2 : m1 * 2)
+let m3 = max(m1, tf3 > 0 ? tf3 : m1 * 4)
+let m4 = max(m1, tf4 > 0 ? tf4 : m1 * 8)
+if show_panel then
+  panel(place == "Top right" ? "top_right" : place == "Top left" ? "top_left" : place == "Bottom right" ? "bottom_right" : "bottom_left", "small")
+  let s2 = htf_eval(m2, state)
+  let s3 = htf_eval(m3, state)
+  let s4 = htf_eval(m4, state)
+  if last then
+    let names = list(m1, m2, m3, m4)
+    let states = list(st, s2, s3, s4)
+    cell(0, 0, "Timeframe", gray)
+    cell(0, 1, "Trend", gray)
+    cell(0, 2, "Zone", gray)
+    repeat i from 0 to 3
+      let v = either(get(states, i), 0)
+      cell(i + 1, 0, tf_name(get(names, i)), white)
+      cell(i + 1, 1, v > 0 ? "Up" : v < 0 ? "Down" : "-", v > 0 ? blue : v < 0 ? rose : gray)
+      cell(i + 1, 2, abs(v) == 2 ? "Inside" : "-", abs(v) == 2 ? gold : gray)
+    end
+  end
+end
+```
+
 ### ichimoku
 
 Ichimoku Cloud: Conversion and base lines plus the cloud, drawn where it lands after the forward shift.
@@ -5105,6 +5445,349 @@ draw volume name "Volume" as columns color volume > va ? fade(white, 0.6) : fade
 draw va name "Average" color gold
 ```
 
+### vwma
+
+Volume Weighted Moving Average: Moving average where bars with more volume count more.
+
+المتوسط المتحرك الموزون بالحجم (VWMA): متوسط متحرك يزيد فيه وزن الشمعة كلما زاد حجم تداولها.
+
+```via
+indicator "Volume Weighted Moving Average" overlay
+info id "library.vwma"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Classic study (public domain)"
+info source "https://ta-lib.org/functions/vwma.html"
+info license "MIT"
+info description "Moving average where bars with more volume count more."
+
+input length = 20 "Length" 1..500
+let v = sum(volume, length)
+draw v > 0 ? sum(close * volume, length) / v : none name "VWMA" color blue width 2
+```
+
+### mcginley
+
+McGinley Dynamic: A moving line that speeds up or slows down with the market, so it hugs price better than a fixed average.
+
+متوسط ماكغينلي الديناميكي: خط متحرك يسرع ويبطئ مع حركة السوق، فيلتصق بالسعر أكثر من المتوسط الثابت.
+
+```via
+indicator "McGinley Dynamic" overlay
+info id "library.mcginley"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "John R. McGinley"
+info source "https://ta-lib.org/functions/mcgd.html"
+info license "MIT"
+info description "A moving line that speeds up or slows down with the market, so it hugs price better than a fixed average."
+
+input length = 14 "Length" 1..500
+keep md = none
+if either(md, 0) == 0 then
+  md := close
+else
+  md := md + (close - md) / max(length * pow(close / md, 4), 1)
+end
+draw md name "McGinley" color blue width 2
+```
+
+### t3-average
+
+T3 Moving Average: Six chained EMAs combined into a very smooth line with little lag.
+
+متوسط T3: ستة متوسطات أسية متتابعة تُدمج في خط شديد النعومة قليل التأخر.
+
+```via
+indicator "T3 Moving Average" overlay
+info id "library.t3-average"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Tim Tillson"
+info source "https://ta-lib.org/functions/t3.html"
+info license "MIT"
+info description "Six chained EMAs combined into a very smooth line with little lag."
+
+input length = 5 "Length" 1..200
+input v = 0.7 "Volume factor" 0..1
+let e1 = ema(close, length)
+let e2 = ema(e1, length)
+let e3 = ema(e2, length)
+let e4 = ema(e3, length)
+let e5 = ema(e4, length)
+let e6 = ema(e5, length)
+let c1 = -v * v * v
+let c2 = 3 * v * v + 3 * v * v * v
+let c3 = -6 * v * v - 3 * v - 3 * v * v * v
+let c4 = 1 + 3 * v + v * v * v + 3 * v * v
+draw c1 * e6 + c2 * e5 + c3 * e4 + c4 * e3 name "T3" color blue width 2
+```
+
+### linear-regression
+
+Linear Regression Channel: The end of the best-fit straight line through the last N closes, with bands at a chosen distance from the fit.
+
+قناة الانحدار الخطي: نهاية أفضل خط مستقيم يمر بآخر N إغلاق، مع نطاقين على بُعد تختاره من الخط.
+
+```via
+indicator "Linear Regression Channel" overlay
+info id "library.linear-regression"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Classic statistics (public domain)"
+info source "https://ta-lib.org/functions/linearreg.html"
+info license "MIT"
+info description "The end of the best-fit straight line through the last N closes, with bands at a chosen distance from the fit."
+
+input length = 50 "Length" 3..500
+input k = 2 "Deviations" 0.1..10
+let a = avg(close, length)
+let w = wma(close, length)
+let sd = stdev(close, length)
+let slope = (w - a) * 6 / (length - 1)
+let mid = 3 * w - 2 * a
+let err = sqrt(max(sd * sd - slope * slope * (length * length - 1) / 12, 0))
+draw mid + k * err name "Upper" color blue
+draw mid name "Regression" color gray
+draw mid - k * err name "Lower" color blue
+```
+
+### alligator
+
+Alligator: Three smoothed averages shifted forward: jaw, teeth and lips. Tangled lines mean no trend; spread lines mean a trend.
+
+التمساح (Alligator): ثلاثة متوسطات منعّمة مزاحة إلى الأمام: الفك والأسنان والشفاه. تشابكها يعني غياب الاتجاه، وتباعدها يعني وجود اتجاه.
+
+```via
+indicator "Alligator" overlay
+info id "library.alligator"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Bill Williams"
+info source "https://ta-lib.org/functions/alligator.html"
+info license "MIT"
+info description "Three smoothed averages shifted forward: jaw, teeth and lips. Tangled lines mean no trend; spread lines mean a trend."
+
+input jaw = 13 "Jaw" 1..200
+input teeth = 8 "Teeth" 1..200
+input lips = 5 "Lips" 1..200
+draw prev(smooth(median, jaw), 8) name "Jaw" color blue width 2
+draw prev(smooth(median, teeth), 5) name "Teeth" color rose
+draw prev(smooth(median, lips), 3) name "Lips" color mint
+```
+
+### chande-kroll
+
+Chande Kroll Stop: Two trailing lines set an ATR distance from recent highs and lows, often used to place stops.
+
+وقف تشاندي وكرول: خطان متحركان على مسافة من ATR عن أحدث القمم والقيعان، يُستعملان كثيرًا لتحديد مكان الوقف.
+
+```via
+indicator "Chande Kroll Stop" overlay
+info id "library.chande-kroll"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Tushar Chande and Stanley Kroll"
+info source "https://ta-lib.org/functions/cksp.html"
+info license "MIT"
+info description "Two trailing lines set an ATR distance from recent highs and lows, often used to place stops."
+
+input length = 10 "ATR length" 1..200
+input mult = 1 "ATR multiple" 0.1..20
+input smoothing = 9 "Stop length" 1..200
+let a = atr(length)
+draw highest(highest(high, length) - mult * a, smoothing) name "High stop" color blue
+draw lowest(lowest(low, length) + mult * a, smoothing) name "Low stop" color rose
+```
+
+### fisher
+
+Fisher Transform: Turns the place of price inside its recent range into a sharp curve, so turning points stand out.
+
+تحويل فيشر: يحوّل موضع السعر داخل مداه الأخير إلى منحنى حاد، فتظهر نقاط الانعطاف بوضوح.
+
+```via
+indicator "Fisher Transform"
+info id "library.fisher"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "John F. Ehlers"
+info source "https://www.mesasoftware.com/papers/UsingTheFisherTransform.pdf"
+info license "MIT"
+info description "Turns the place of price inside its recent range into a sharp curve, so turning points stand out."
+
+input length = 10 "Length" 2..200
+keep v = 0
+keep f = 0
+keep trig = none
+let hh = highest(median, length)
+let ll = lowest(median, length)
+if hh >= ll then
+  v := 0.66 * ((hh > ll ? (median - ll) / (hh - ll) : 0.5) - 0.5) + 0.67 * v
+  v := v > 0.99 ? 0.999 : v < -0.99 ? -0.999 : v
+  trig := f
+  f := 0.5 * log((1 + v) / (1 - v)) + 0.5 * f
+end
+draw hh >= ll ? f : none name "Fisher" color blue width 2
+draw trig name "Trigger" color rose
+level 0 color fade(gray, 0.5)
+```
+
+### schaff
+
+Schaff Trend Cycle: MACD passed twice through a stochastic: a fast 0 to 100 cycle that shows trend turns early.
+
+دورة شاف للاتجاه (STC): ماكد يمر مرتين في معادلة ستوكاستيك: دورة سريعة من 0 إلى 100 تُظهر تحوّل الاتجاه مبكرًا.
+
+```via
+indicator "Schaff Trend Cycle"
+info id "library.schaff"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Doug Schaff"
+info source "https://ta-lib.org/functions/stc.html"
+info license "MIT"
+info description "MACD passed twice through a stochastic: a fast 0 to 100 cycle that shows trend turns early."
+
+input fast = 23 "Fast" 2..200
+input slow = 50 "Slow" 3..400
+input cycle = 10 "Cycle" 2..100
+keep k1 = 0
+keep d1 = none
+keep k2 = 0
+keep d2 = none
+let m = ema(close, fast) - ema(close, slow)
+let lo1 = lowest(m, cycle)
+let hi1 = highest(m, cycle)
+if hi1 >= lo1 then
+  if hi1 > lo1 then k1 := (m - lo1) / (hi1 - lo1) * 100
+  d1 := either(d1, k1) + 0.5 * (k1 - either(d1, k1))
+end
+let lo2 = lowest(d1, cycle)
+let hi2 = highest(d1, cycle)
+if hi2 >= lo2 then
+  if hi2 > lo2 then k2 := (d1 - lo2) / (hi2 - lo2) * 100
+  d2 := either(d2, k2) + 0.5 * (k2 - either(d2, k2))
+end
+draw d2 name "STC" color blue width 2
+level 75 color fade(gray, 0.5)
+level 25 color fade(gray, 0.5)
+```
+
+### kst
+
+Know Sure Thing (KST): Four smoothed rates of change, short to long, added with growing weights into one momentum line.
+
+مؤشر KST: أربعة معدلات تغيّر منعّمة من القصير إلى الطويل، تُجمع بأوزان متزايدة في خط زخم واحد.
+
+```via
+indicator "Know Sure Thing (KST)"
+info id "library.kst"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Martin Pring"
+info source "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/prings-know-sure-thing-kst"
+info license "MIT"
+info description "Four smoothed rates of change, short to long, added with growing weights into one momentum line."
+
+input signal = 9 "Signal length" 1..100
+let k = avg(pct(close, 10), 10) + 2 * avg(pct(close, 15), 10) + 3 * avg(pct(close, 20), 10) + 4 * avg(pct(close, 30), 15)
+draw k name "KST" color blue width 2
+draw avg(k, signal) name "Signal" color rose
+level 0 color fade(gray, 0.5)
+```
+
+### squeeze
+
+Volatility Squeeze: Shows when Bollinger bands sit inside a Keltner channel (a quiet market), with a momentum histogram for the move that follows.
+
+انضغاط التذبذب: يُظهر دخول نطاقات بولينجر داخل قناة كيلتنر، أي هدوء السوق، مع أعمدة زخم للحركة التي تليه.
+
+```via
+indicator "Volatility Squeeze"
+info id "library.squeeze"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "John Carter"
+info source "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/ttm-squeeze"
+info license "MIT"
+info description "Shows when Bollinger bands sit inside a Keltner channel (a quiet market), with a momentum histogram for the move that follows."
+
+input length = 20 "Length" 5..200
+input bb = 2 "Bollinger deviations" 0.5..5
+input kc = 1.5 "Channel ATR multiple" 0.5..5
+let (upper, mid, lower) = bands(close, length, bb)
+let r = avg(true_range(), length) * kc
+let on = upper < mid + r and lower > mid - r
+let x = close - ((highest(high, length) + lowest(low, length)) / 2 + mid) / 2
+let mom = 3 * wma(x, length) - 2 * avg(x, length)
+draw mom name "Momentum" as columns color mom >= 0 ? fade(blue, 0.3) : fade(rose, 0.3)
+draw mid > 0 ? 0 : none name "Squeeze" as dots color on ? gold : fade(gray, 0.5)
+```
+
+### vix-fix
+
+Williams Vix Fix: How far the low has dropped below the highest recent close. Tall columns mark fear, which often shows near bottoms.
+
+مؤشر الخوف لويليامز (Vix Fix): مقدار هبوط القاع عن أعلى إغلاق حديث. الأعمدة العالية علامة خوف، وتظهر كثيرًا قرب القيعان.
+
+```via
+indicator "Williams Vix Fix"
+info id "library.vix-fix"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Larry Williams"
+info source "https://easylanguagemastery.com/indicators/will-a-synthetic-vix-help-your-trading/"
+info license "MIT"
+info description "How far the low has dropped below the highest recent close. Tall columns mark fear, which often shows near bottoms."
+
+input length = 22 "Length" 2..200
+input band = 20 "Band length" 5..200
+input dev = 2 "Band deviations" 0.5..5
+let top = highest(close, length)
+let v = top > 0 ? (top - low) / top * 100 : none
+let (upper, mid, lower) = bands(v, band, dev)
+draw v name "Vix Fix" as columns color v >= upper ? gold : fade(blue, 0.5)
+draw upper name "Upper band" color rose
+```
+
+### fractals
+
+Fractals: Marks a high with lower highs on both sides and a low with higher lows on both sides, and keeps the last two as levels. A mark appears once the bars after it have closed.
+
+الفراكتلات (Fractals): يعلّم القمة التي على جانبيها قمم أدنى منها والقاع الذي على جانبيه قيعان أعلى منه، ويُبقي آخر قمة وقاع مستويين. وتظهر العلامة بعد إغلاق الشموع التي تليها.
+
+```via
+indicator "Fractals" overlay
+info id "library.fractals"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Bill Williams"
+info source "https://ta-lib.org/functions/fractal.html"
+info license "MIT"
+info description "Marks a high with lower highs on both sides and a low with higher lows on both sides, and keeps the last two as levels. A mark appears once the bars after it have closed."
+
+input side = 2 "Bars each side" 1..20
+let hi = prev(high, side)
+let lo = prev(low, side)
+let after_hi = highest(high, side)
+let after_lo = lowest(low, side)
+let before_hi = prev(after_hi, side + 1)
+let before_lo = prev(after_lo, side + 1)
+keep top = none
+keep bottom = none
+if hi > after_hi and hi > before_hi then
+  top := hi
+  marker(bar - side, hi, "down", 9, blue, "Fractal high")
+end
+if lo < after_lo and lo < before_lo then
+  bottom := lo
+  marker(bar - side, lo, "up", 9, rose, "Fractal low")
+end
+draw top name "Last high" color fade(blue, 0.4)
+draw bottom name "Last low" color fade(rose, 0.4)
+```
+
 ## Part 7. Error messages
 
 ### Via error messages (generated)
@@ -5139,6 +5822,7 @@ Values in quotes below are examples.
 | `bad_option` | unknown option "clse" (use capital, fee, size or shorts) | خيار غير معروف "clse" (المتاح: capital, fee, size, shorts) |
 | `bad_info` | unknown info field "clse" (use version, author, description, license, homepage, id, credit or source) | حقل معلومات غير معروف "clse" (المتاح: version, author, description, license, homepage, id, credit, source) |
 | `bad_style` | unknown style "clse" (use line, columns, dots, area or steps) | شكل غير معروف "clse" (المتاح: line, columns, dots, area, steps) |
+| `bad_glow` | glow must be a whole number from 1 to 40 | يجب أن يكون التوهج عددًا صحيحًا من 1 إلى 40 |
 | `bad_width` | width must be a whole number from 1 to 4 | يجب أن يكون السُمك عددًا صحيحًا من 1 إلى 4 |
 | `too_many` | too many a value (max 16) | عدد كبير جدًا من a value (الحد 16) |
 | `fn_order` | function "clse" must be defined before it is used | الدالة "clse" يجب تعريفها قبل استخدامها |
@@ -5172,6 +5856,10 @@ Values in quotes below are examples.
 | `other_symbol` | the first value of other() must be a symbol in quotes, other("US30", "close"), or a symbol input (input pair = symbol "US30") | القيمة الأولى في other() يجب أن تكون رمزًا بين علامتي تنصيص، مثل other("US30", "close")، أو مدخل رمز (input pair = symbol "US30") |
 | `bad_other_field` | unknown field "3" (use "open", "high", "low", "close", "volume" or "time") | حقل غير معروف "3" (المتاح: "open", "high", "low", "close", "volume", "time") |
 | `other_missing` | no candles for "clse" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia) | لا توجد شموع للرمز "clse" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا) |
+| `ltf_minutes` | the minutes of ltf() must be one of undefined, or a number input holding one of them: ltf("close", 1) | دقائق ltf() يجب أن تكون واحدة من undefined، أو مدخلًا رقميًا يحمل واحدة منها: ltf("close", 1) |
+| `ltf_not_lower` | undefined-minute candles do not fit inside this chart's candles, so ltf() gives empty lists; open a bigger timeframe that undefined minutes divide evenly | شموع undefined دقيقة لا تنقسم عليها شموع هذا الشارت، لذا تعيد ltf() قوائم فارغة؛ افتح إطارًا زمنيًا أكبر يقبل القسمة على undefined دقيقة |
+| `ltf_missing` | no undefined-minute candles for this symbol here, so ltf() gives empty lists | لا توجد شموع undefined دقيقة لهذا الرمز هنا، لذا تعيد ltf() قوائم فارغة |
+| `ltf_too_many` | one candle of this chart holds more than 16 candles of undefined minutes, so ltf() gives an empty list; read bigger ones | شمعة واحدة من هذا الشارت تحوي أكثر من 16 شمعة undefined دقيقة، لذا تعيد ltf() قائمة فارغة؛ اقرأ شموعًا أكبر |
 | `feed_name` | the first value of feed() must be the feed's name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall") | القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall") |
 | `bad_feed_field` | feed "clse" has no field "3" (it has: undefined; a levels feed is read with feed_levels()) | مصدر البيانات "clse" ليس فيه الحقل "3" (المتاح: undefined) |
 | `feed_not_levels` | feed "clse" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events) | المصدر "clse" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث) |

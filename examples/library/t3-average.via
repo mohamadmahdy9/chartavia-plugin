@@ -1,0 +1,22 @@
+indicator "T3 Moving Average" overlay
+info id "library.t3-average"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Tim Tillson"
+info source "https://ta-lib.org/functions/t3.html"
+info license "MIT"
+info description "Six chained EMAs combined into a very smooth line with little lag."
+
+input length = 5 "Length" 1..200
+input v = 0.7 "Volume factor" 0..1
+let e1 = ema(close, length)
+let e2 = ema(e1, length)
+let e3 = ema(e2, length)
+let e4 = ema(e3, length)
+let e5 = ema(e4, length)
+let e6 = ema(e5, length)
+let c1 = -v * v * v
+let c2 = 3 * v * v + 3 * v * v * v
+let c3 = -6 * v * v - 3 * v - 3 * v * v * v
+let c4 = 1 + 3 * v + v * v * v + 3 * v * v
+draw c1 * e6 + c2 * e5 + c3 * e4 + c4 * e3 name "T3" color blue width 2

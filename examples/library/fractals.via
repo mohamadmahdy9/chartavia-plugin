@@ -1,0 +1,28 @@
+indicator "Fractals" overlay
+info id "library.fractals"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Bill Williams"
+info source "https://ta-lib.org/functions/fractal.html"
+info license "MIT"
+info description "Marks a high with lower highs on both sides and a low with higher lows on both sides, and keeps the last two as levels. A mark appears once the bars after it have closed."
+
+input side = 2 "Bars each side" 1..20
+let hi = prev(high, side)
+let lo = prev(low, side)
+let after_hi = highest(high, side)
+let after_lo = lowest(low, side)
+let before_hi = prev(after_hi, side + 1)
+let before_lo = prev(after_lo, side + 1)
+keep top = none
+keep bottom = none
+if hi > after_hi and hi > before_hi then
+  top := hi
+  marker(bar - side, hi, "down", 9, blue, "Fractal high")
+end
+if lo < after_lo and lo < before_lo then
+  bottom := lo
+  marker(bar - side, lo, "up", 9, rose, "Fractal low")
+end
+draw top name "Last high" color fade(blue, 0.4)
+draw bottom name "Last low" color fade(rose, 0.4)

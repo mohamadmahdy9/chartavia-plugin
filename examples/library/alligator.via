@@ -1,0 +1,15 @@
+indicator "Alligator" overlay
+info id "library.alligator"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Bill Williams"
+info source "https://ta-lib.org/functions/alligator.html"
+info license "MIT"
+info description "Three smoothed averages shifted forward: jaw, teeth and lips. Tangled lines mean no trend; spread lines mean a trend."
+
+input jaw = 13 "Jaw" 1..200
+input teeth = 8 "Teeth" 1..200
+input lips = 5 "Lips" 1..200
+draw prev(smooth(median, jaw), 8) name "Jaw" color blue width 2
+draw prev(smooth(median, teeth), 5) name "Teeth" color rose
+draw prev(smooth(median, lips), 3) name "Lips" color mint

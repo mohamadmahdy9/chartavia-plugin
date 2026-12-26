@@ -59,6 +59,7 @@ const M = {
     bad_option: (p) => ({ en: `unknown option "${p.name}" (use capital, fee, size or shorts)`, ar: `خيار غير معروف "${p.name}" (المتاح: capital, fee, size, shorts)` }),
     bad_info: (p) => ({ en: `unknown info field "${p.name}" (use version, author, description, license, homepage, id, credit or source)`, ar: `حقل معلومات غير معروف "${p.name}" (المتاح: version, author, description, license, homepage, id, credit, source)` }),
     bad_style: (p) => ({ en: `unknown style "${p.name}" (use line, columns, dots, area or steps)`, ar: `شكل غير معروف "${p.name}" (المتاح: line, columns, dots, area, steps)` }),
+    bad_glow: () => ({ en: "glow must be a whole number from 1 to 40", ar: "يجب أن يكون التوهج عددًا صحيحًا من 1 إلى 40" }),
     bad_width: () => ({ en: "width must be a whole number from 1 to 4", ar: "يجب أن يكون السُمك عددًا صحيحًا من 1 إلى 4" }),
     too_many: (p) => {
         // The way out for lines and texts: chart objects never stop a script, the oldest one is removed instead.
@@ -129,6 +130,22 @@ const M = {
     other_missing: (p) => ({
         en: `no candles for "${p.name}" on this timeframe, so other() gives none for it; check the ticker (it must be a symbol listed on Chartavia)`,
         ar: `لا توجد شموع للرمز "${p.name}" على هذا الإطار الزمني، لذا تعيد other() القيمة none له؛ تأكد من اسم الرمز (يجب أن يكون من الرموز المتاحة على شارتاڤيا)`,
+    }),
+    ltf_minutes: (p) => ({
+        en: `the minutes of ltf() must be one of ${p.list}, or a number input holding one of them: ltf("close", 1)`,
+        ar: `دقائق ltf() يجب أن تكون واحدة من ${p.list}، أو مدخلًا رقميًا يحمل واحدة منها: ltf("close", 1)`,
+    }),
+    ltf_not_lower: (p) => ({
+        en: `${p.min}-minute candles do not fit inside this chart's candles, so ltf() gives empty lists; open a bigger timeframe that ${p.min} minutes divide evenly`,
+        ar: `شموع ${p.min} دقيقة لا تنقسم عليها شموع هذا الشارت، لذا تعيد ltf() قوائم فارغة؛ افتح إطارًا زمنيًا أكبر يقبل القسمة على ${p.min} دقيقة`,
+    }),
+    ltf_missing: (p) => ({
+        en: `no ${p.min}-minute candles for this symbol here, so ltf() gives empty lists`,
+        ar: `لا توجد شموع ${p.min} دقيقة لهذا الرمز هنا، لذا تعيد ltf() قوائم فارغة`,
+    }),
+    ltf_too_many: (p) => ({
+        en: `one candle of this chart holds more than ${p.max} candles of ${p.min} minutes, so ltf() gives an empty list; read bigger ones`,
+        ar: `شمعة واحدة من هذا الشارت تحوي أكثر من ${p.max} شمعة ${p.min} دقيقة، لذا تعيد ltf() قائمة فارغة؛ اقرأ شموعًا أكبر`,
     }),
     feed_name: () => ({
         en: 'the first value of feed() must be the feed\'s name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall")',

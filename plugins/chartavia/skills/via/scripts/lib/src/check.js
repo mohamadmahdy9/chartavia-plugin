@@ -9,6 +9,7 @@ const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
 const objects_1 = require("./objects");
 const other_1 = require("./other");
+const lower_1 = require("./lower");
 const feed_1 = require("./feed");
 const htf_1 = require("./htf");
 exports.OPTIONS = ["capital", "fee", "size", "shorts"];
@@ -43,6 +44,9 @@ function check(p) {
     const optionInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.options ? [s.name] : [])));
     const symbolInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.symbol ? [s.name] : [])));
     const otherSyms = new Set();
+    // ltf(): the smaller timeframe must be known before the run too: a number, or a plain number input.
+    const numberInputs = new Set(p.body.flatMap((s) => (s.k === "input" && typeof s.def === "number" && !s.options && !s.time && !s.point ? [s.name] : [])));
+    const lowerTfs = new Set();
     // feed(): the feed's name is written in quotes, so the host knows which feeds to load before the run.
     const feedSet = new Set();
     // htf_eval(minutes, fn): the functions it runs on the higher timeframe, checked once the whole script is read.
@@ -126,6 +130,19 @@ function check(p) {
                             err("other_symbol", a);
                         if (otherSyms.size > other_1.MAX_OTHERS)
                             err("too_many", e, { what: "other symbols", max: other_1.MAX_OTHERS });
+                    }
+                    if (fname === "ltf" && p.kind === "tool")
+                        err("not_in_tool", e, { what: e.name });
+                    else if (fname === "ltf" && e.args.length > 1) {
+                        const a = e.args[1];
+                        if (a.k === "num" && (0, lower_1.isLowerMinutes)(a.v))
+                            lowerTfs.add(String(a.v));
+                        else if (a.k === "name" && numberInputs.has(a.name) && !locals.has(a.name))
+                            lowerTfs.add(`input:${a.name}`);
+                        else
+                            err("ltf_minutes", a, { list: lower_1.LOWER_MINUTES.join(", ") });
+                        if (lowerTfs.size > lower_1.MAX_LOWER)
+                            err("too_many", e, { what: "smaller timeframes", max: lower_1.MAX_LOWER });
                     }
                     if ((fname === "feed" || fname === "feed_levels" || fname === "feed_events") && e.args.length) {
                         const a = e.args[0];

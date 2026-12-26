@@ -112,6 +112,16 @@ let (adxValue, plusDi, minusDi) = adx(14)             # adx first
 the window that ends one bar earlier: `close > prev(highest(high, 20))`. `htf(field, minutes, 1)`
 is the last finished higher-timeframe bar; `htf(field, minutes)` is the bar still forming.
 
+## Reading the smaller candles inside a bar
+
+`ltf("close", 1)` is a list, not a number, and it can be empty (old bars, or a timeframe that does not fit the chart).
+`get(ltf("close", 1), 14)` stops the script when a quiet bar holds fewer candles. Go by the length:
+
+```via
+let c = ltf("close", 1)
+let first = len(c) > 0 ? get(c, 0) : none
+```
+
 ## Experts
 
 - Orders fill at the **next bar's open**, not at this bar's close.

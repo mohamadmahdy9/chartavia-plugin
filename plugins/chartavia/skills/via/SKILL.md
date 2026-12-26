@@ -28,7 +28,8 @@ check `reference/functions.md`; if it is not there, build it from the primitives
    ```
    (`-` reads from stdin; add `--ar` for Arabic messages, `--json` for structured
    output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` data,
-   `--other US500=us500.csv` for a symbol the script reads with `other()`.)
+   `--other US500=us500.csv` for a symbol the script reads with `other()`,
+   `--lower 1=1m.csv` for the smaller candles it reads with `ltf()`.)
    Fix every problem it reports and run it again until it prints `ran OK`. Check
    that each `draw` has values ("starts at bar N") and, for experts, that trades happen.
    If Node or a shell is not available (for example in a chat app), re-read the rules
@@ -99,6 +100,8 @@ target close * 1.05   # take-profit
   `cell_in`, `merge_cells`, `panel_frame` for up to 8 styled panels.
 - **Time, symbol, higher timeframes** (§14): `to_text`, `hour(tz)`, `weekday`,
   `in_session`, `symbol()`, `symbol_has("XAU")`, `bar_minutes()`, `htf("high", 240, 1)`.
+- **Smaller candles inside each bar** (§14): `ltf("close", 1)` is a list, oldest first, empty where
+  there are none: check `len` before `get`.
 - **Other symbols** (§14): `other("US500", "high")` or from a symbol input, up to 4,
   kept in a top-level `let`.
 - **Drawing tools** (§15): a `tool "Name"` script with 1–8 `point` inputs that draws

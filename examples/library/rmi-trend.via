@@ -1,0 +1,70 @@
+indicator "RMI Trend" overlay
+info id "library.rmi-trend"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "TZack88"
+info source "https://www.tradingview.com/script/rtD9lc5D-RMI-Trend-Sniper/"
+info license "MIT"
+info description "Follows momentum from RSI and money flow together: a glowing line under price while buyers lead and above it while sellers lead, coloured candles, and a buy or sell mark when the side changes."
+
+input momentumLength = 14 "Momentum length" 2..200 group "Momentum"
+input upperLevel = 65 "Upper level" 50..95 group "Momentum"
+input lowerLevel = 30 "Lower level" 5..50 group "Momentum"
+
+input averageLength = 20 "Average length" 2..300 group "Trend line"
+input atrLength = 50 "ATR length" 1..300 group "Trend line"
+input bandWidth = 2 "Band width (ATRs)" 0.1..10 group "Trend line"
+input showLine = yes "Show line" group "Trend line"
+input lineUp = #22d3ee "Line colour, up" group "Trend line"
+input lineDown = #ff4d6d "Line colour, down" group "Trend line"
+
+input colourCandles = yes "Colour candles" group "Candles and marks"
+input candleUp = #26a65b "Up colour (candles and BUY)" group "Candles and marks"
+input candleDown = #e03c3c "Down colour (candles and SELL)" group "Candles and marks"
+
+# Momentum: the middle of RSI and money flow, or RSI alone when there is no volume
+let strength = rsi(close, momentumLength)
+let flow = mfi(momentumLength)
+let windowVolume = sum(volume, momentumLength)
+let momentumNow = windowVolume > 0 ? (strength + flow) / 2 : strength
+
+# Average of candle middles, where a wide candle counts more than a narrow one
+let range = high - low
+let rangeTotal = sum(range, averageLength)
+let weightedTotal = sum(median * range, averageLength)
+let plainAverage = avg(median, averageLength)
+let base = rangeTotal > 0 ? weightedTotal / rangeTotal : plainAverage
+let noise = atr(atrLength)
+
+# Side: 1 up, -1 down, 0 before the first turn.
+# It waits until the average and the ATR have enough candles.
+let ready = noise >= 0 and abs(base) >= 0
+let fast = ema(close, 5)
+let fastStep = change(fast)
+let brokeUp = crossup(momentumNow, upperLevel)
+keep side = 0
+if ready and brokeUp and fastStep > 0 then
+  side := 1
+elif ready and momentumNow < lowerLevel and fastStep < 0 then
+  side := -1
+end
+let sideBefore = either(prev(side), 0)
+let turnedUp = side == 1 and sideBefore != 1
+let turnedDown = side == -1 and sideBefore != -1
+
+# The line sits a band away from the average: below it when up, above it when down
+let trendLine = side == 0 ? none : base - side * bandWidth * noise
+let lineColour = side == 1 ? lineUp : lineDown
+draw showLine ? trendLine : none name "RMI Trend" color lineColour width 2 glow 12
+
+if colourCandles and side != 0 then paint side == 1 ? candleUp : candleDown
+
+# One mark and one alert at each turn, half an ATR outside the line
+if turnedUp then
+  marker(bar, trendLine - noise / 2, "up", 12, candleUp, "BUY", true)
+  alert "RMI Trend turned up at {close}"
+end
+if turnedDown then
+  marker(bar, trendLine + noise / 2, "down", 12, candleDown, "SELL", true)
+  alert "RMI Trend turned down at {close}"
+end

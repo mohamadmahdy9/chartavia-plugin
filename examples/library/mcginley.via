@@ -1,0 +1,17 @@
+indicator "McGinley Dynamic" overlay
+info id "library.mcginley"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "John R. McGinley"
+info source "https://ta-lib.org/functions/mcgd.html"
+info license "MIT"
+info description "A moving line that speeds up or slows down with the market, so it hugs price better than a fixed average."
+
+input length = 14 "Length" 1..500
+keep md = none
+if either(md, 0) == 0 then
+  md := close
+else
+  md := md + (close - md) / max(length * pow(close / md, 4), 1)
+end
+draw md name "McGinley" color blue width 2

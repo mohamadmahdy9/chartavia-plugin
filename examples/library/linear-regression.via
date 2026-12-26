@@ -1,0 +1,20 @@
+indicator "Linear Regression Channel" overlay
+info id "library.linear-regression"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Classic statistics (public domain)"
+info source "https://ta-lib.org/functions/linearreg.html"
+info license "MIT"
+info description "The end of the best-fit straight line through the last N closes, with bands at a chosen distance from the fit."
+
+input length = 50 "Length" 3..500
+input k = 2 "Deviations" 0.1..10
+let a = avg(close, length)
+let w = wma(close, length)
+let sd = stdev(close, length)
+let slope = (w - a) * 6 / (length - 1)
+let mid = 3 * w - 2 * a
+let err = sqrt(max(sd * sd - slope * slope * (length * length - 1) / 12, 0))
+draw mid + k * err name "Upper" color blue
+draw mid name "Regression" color gray
+draw mid - k * err name "Lower" color blue
