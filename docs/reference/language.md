@@ -433,7 +433,7 @@ seconds. A row with a time before 2000 or more than a minute ahead is skipped an
   (America/New_York, America/Chicago, Europe/London, Europe/Berlin, Africa/Cairo, Asia/Riyadh, Asia/Dubai,
   Asia/Kolkata, Asia/Singapore, Asia/Hong_Kong, Asia/Tokyo, Australia/Sydney). `trading_day(ms, start_hour, tz)` gives
   the trading day as `yyyymmdd`: a session opening at 12:00 or later belongs to the next date.
-- A script's source can be up to 200,000 characters; the editor shows the size and the limit.
+- A script's source can be up to 300,000 characters; the editor shows the size and the limit.
 - A developer may make up to 32 feeds, and a script reads up to 12 (64 and 16 since v0.6.3). The storage limits for all
   feeds together stay the same, and the Data feeds tab shows how much is used.
 
