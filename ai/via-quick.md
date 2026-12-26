@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.8.0)
+# Via for AI assistants: quick version (Via 0.9.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -40,6 +40,7 @@ Rules that are easy to get wrong:
 - Via 0.7: `htf_eval(240, my_fn)` runs your function `my_fn` (no arguments, only inputs/candle values/functions inside) on 4-hour bars built from the chart's bars and gives its value on the last finished 4-hour bar (`back` 1, 2...; never the forming bar). `htf_count(240)` = finished 4-hour bars so far (hide a timeframe with too little history).
 - Via 0.8: `ltf("close", 1)` is a LIST of the smaller candles inside the bar, oldest first (Pine's `request.security_lower_tf`): fields time/open/high/low/close/volume, minutes 1/3/5/15/30/60 as a literal or a plain number input, at most 2 timeframes, smaller than the chart's. It is empty where there is no smaller history or it does not fit: always test `len(list) > 0` before `get`, never assume a fixed count. `ltf("close", 1, 1)` = the bar before. Chart symbol only; not in tools.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
+- Via 0.9: hover text: `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show the text while the pointer is on the object (a tap on phones), up to 40 lines and 3,000 characters; update it each candle with `retip(id, text)`. `show_on_hover = zone` (an id, or a list of ids, of boxes or labels) in `new_line`, `new_label`, `new_box` draws the object only while the pointer is on that box. Optional values of these three functions (only these) may be given by name after the positional ones: `size = "small"`. Not in tools.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`), or 160 million for scripts that read `ltf()` (240 million on the member's own chart).
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
@@ -473,6 +474,30 @@ Tip: functions that read past bars (`prev`, `ema`, `highest`, …) remember only
 they ran. Inside an `if`, read a `let` defined at the top level (`let bodyLow = prev(min(open, close), 5)`)
 instead of calling them there.
 
+##### Text and lines on hover (v0.9)
+A box or a label can carry a text that shows only while the pointer is on it (a tap on a phone; another tap closes it):
+
+```via
+keep zone = none
+if crossup(close, ema(close, 50)) then
+  zone := new_box(bar, high, bar + 10, low, blue, fade(blue, 0.15), tooltip = "Long\nStop " + to_text(low, 2))
+  new_line(bar, high + 2 * atr(14), bar + 10, high + 2 * atr(14), blue, 2, show_on_hover = zone)
+end
+if exists(zone) then retip(zone, "Long\nPrice now " + to_text(close, 2))
+```
+
+- `tooltip = "..."` in `new_box` and `new_label`: `\n` starts a new line; up to 40 lines and 3,000 characters (longer texts are
+  cut with "…"). Arabic lines run right to left, with their numbers and emoji. All the texts of a script together keep to
+  600,000 characters: past that the oldest objects lose theirs.
+- `retip(id, text)` changes the text later, for example on every candle; `none` removes it.
+- `show_on_hover = zone` in `new_line`, `new_label` and `new_box`: the object is drawn only while the pointer is on that box or
+  label. It also takes a list of ids (up to 20), so several boxes of one trade open the same lines. With `none` the object is
+  always drawn; once its box is erased it is not drawn any more, so erase it too.
+- These are the last values of the three functions. Any optional value of `new_line`, `new_box` and `new_label` may be given by
+  its name after the values given by place: `new_label(bar, high, "Buy", size = "small", tooltip = "Why")`. Other functions
+  take values by place only.
+- Works on the chart, in bar replay and in Store products. Not in a drawing tool (`tool`).
+
 ##### Panel
 `cell(row, col, text, color?, background?)` writes a small table pinned to a corner of the pane
 (`panel("top_left")` moves it, and `panel("top_left", "large")` also makes its text bigger: `"small"`, `"medium"`, `"large"`
@@ -815,8 +840,8 @@ end
 - `map_size(m)`: How many keys the map has.
 - `map_clear(m)`: Empty the map.
 - `copy(xs)`: A new list or map with the same items (one level deep), to change without touching the first (v0.7).
-- `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)`: Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 1,500 lines; the oldest goes first.
-- `new_box(bar1, top, bar2, bottom, color?, fill?, text?, border_width?, border_style?, text_align?, text_valign?, text_color?, text_size?)`: Draw a filled rectangle and return its id (zones, order blocks, gaps). v0.7: border_width 0 hides the border; text_align "left", "center", "right" and text_valign "top", "middle", "bottom" place its text, so the box needs no separate label.
+- `new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?, show_on_hover?)`: Draw a line between two points and return its id. style: "solid", "dashed", "dotted"; extend: "none", "right", "left", "both". Both points may be after the last bar (bar + 10); the same bar twice gives a vertical line between two prices. At most 3,000 lines; the oldest goes first. show_on_hover = zone (v0.9): drawn only while the pointer is on that box or label.
+- `new_box(bar1, top, bar2, bottom, color?, fill?, text?, border_width?, border_style?, text_align?, text_valign?, text_color?, text_size?, tooltip?, show_on_hover?)`: Draw a filled rectangle and return its id (zones, order blocks, gaps). v0.7: border_width 0 hides the border; text_align "left", "center", "right" and text_valign "top", "middle", "bottom" place its text, so the box needs no separate label. v0.9: tooltip = "First line\nSecond line" shows that text while the pointer is on the box (a tap on phones), up to 40 lines and 3,000 characters.
 - `layer(id, n)`: Draw an object above those with a lower layer (-5..5, 0 without it), v0.7. On the same layer: boxes, then lines, then labels.
 - `heat(bar, price_low, price_high, value, max, color?, opacity?)`: One cell of a heatmap (v0.6): a block one bar wide from price_low to price_high, stronger the closer value is to max (none at 0). No border; it sits behind the candles and other objects. Up to 40,000 cells (v0.6.3); the oldest go first. opacity (v0.6.2, 0 to 1) sets the strongest cell's opacity, from fully clear to fully solid
 - `hbar(price_low, price_high, size, color?, side?, text?)`: One bar of a horizontal histogram on price levels (v0.6), such as a volume or liquidity profile: from the chart's right edge (side "right") or left edge ("left"), size 0 to 1 of the histogram's width (a quarter of the chart). Up to 6,000 histogram bars (v0.6.3); draw them on the last bar.
@@ -824,10 +849,11 @@ end
 - `marker(bar, price, shape?, size?, color?, tip?, show_text?)`: A small marker at a bar and price (v0.6.1): shape "circle", "up", "down", "diamond" or "square", size 3 to 44 pixels; show_text = true (v0.6.2) also writes the tip beside the marker all the time. Its tip (up to 80 characters) shows in the script's legend when the cursor is on its bar. Up to 3,000 markers.
 - `hbar_px(price_low, price_high, right_px, width_px, color?, text?)`: A horizontal histogram bar placed in pixels (v0.6.2): its right end right_px pixels (0 to 2,000) from the chart's right edge and width_px pixels wide (0 to 1,000), so a profile keeps its place and size at any zoom or scroll.
 - `text_px(right_px, price, text, color?, size?, mono?)`: A text at a price whose right end sits right_px pixels from the chart's right edge (v0.6.2), for labels next to a pixel-placed profile. size: "tiny" to "huge" or 0..4; mono = true (v0.6.3) uses a fixed-width font.
-- `new_label(bar, price, text, color?, where?, text_color?, size?, mono?)`: Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono = true (v0.6.3): a fixed-width font, so columns of numbers or letters line up.
+- `new_label(bar, price, text, color?, where?, text_color?, size?, mono?, tooltip?, show_on_hover?)`: Write text at a point; where is "above", "below", "center", "right" or "left". A see-through color (none) shows the text alone. size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono = true (v0.6.3): a fixed-width font, so columns of numbers or letters line up. tooltip and show_on_hover (v0.9) work as in new_box and new_line.
 - `move(id, bar1, price1, bar2?, price2?)`: Move an object's points.
 - `stretch(id, bar2)`: Move only the right end, e.g. keep a box running to the current bar.
 - `retext(id, text)`: Change a label's or box's text.
+- `retip(id, text)`: Change the hover text (tooltip) of a box or a label (v0.9), for example on every candle while a trade is open; none removes it.
 - `recolor(id, color, fill?)`: Change an object's colors.
 - `restyle(id, width?, style?, extend?, text_size?)`: Change a line's width (1-4), style or extend, or a label's text size, after it was drawn (Via 0.5). none leaves that part as it was.
 - `erase(id or list)`: Delete an object. Given a list of ids (Via 0.5), deletes every object in it and empties the list: the way to redraw a set of lines on the last bar.

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.TIME_ZONES = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_LIST_ARGS = exports.MAX_LIST = exports.MAX_MARKER_PX = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.TIME_ZONES = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_HOVER_OWNERS = exports.MAX_TIPS_TOTAL = exports.MAX_TIP_CHARS = exports.MAX_TIP_LINES = exports.MAX_LIST_ARGS = exports.MAX_LIST = exports.MAX_MARKER_PX = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
 exports.barOfTime = barOfTime;
@@ -9,7 +9,7 @@ exports.barOfTime = barOfTime;
 const builtins_1 = require("./builtins");
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
-exports.DRAW_FNS = new Set(["layer", "new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
+exports.DRAW_FNS = new Set(["layer", "new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "retip", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
     "new_panel", "cell_in", "cell_style", "merge_cells", "panel_frame", "panel_clear"]);
 exports.MAX_OBJECTS = 3000; // per type; the oldest is removed when a script makes more (500 before Via 0.6, 1,500 before 0.7.1)
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
@@ -19,6 +19,10 @@ exports.MAX_MARKER_PX = 44;
 exports.MAX_LIST = 10_000;
 /** Values written in one list(...) or map(...) (Via 0.7; was 32). */
 exports.MAX_LIST_ARGS = 1000;
+/** Hover text (Via 0.9): lines and characters per object, and characters for the whole script (the newest objects keep theirs). */
+exports.MAX_TIP_LINES = 40, exports.MAX_TIP_CHARS = 3000, exports.MAX_TIPS_TOTAL = 600_000;
+/** Boxes and labels one object may wait for with show_on_hover. */
+exports.MAX_HOVER_OWNERS = 20;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
 /** Panels per script, counting the one cell() writes to. */
 exports.MAX_PANELS = 8;
@@ -166,6 +170,37 @@ function between(c, a, hi) {
     r = r - (1 << k) + 1;
     return hi ? Math.max(t.hi[k][l], t.hi[k][r]) : Math.min(t.lo[k][l], t.lo[k][r]);
 }
+/** The hover text of an object, cut to its limits; undefined for none or an empty text. */
+function tipOf(v) {
+    if (v === undefined || v === null)
+        return undefined;
+    let s = toText(v).replace(/\r\n?/g, "\n");
+    if (!s.trim())
+        return undefined;
+    const lines = s.split("\n");
+    if (lines.length > exports.MAX_TIP_LINES)
+        s = [...lines.slice(0, exports.MAX_TIP_LINES - 1), "…"].join("\n");
+    if (s.length > exports.MAX_TIP_CHARS)
+        s = s.slice(0, exports.MAX_TIP_CHARS - 1).replace(/[\ud800-\udbff]$/, "") + "…"; // never half an emoji
+    return s;
+}
+/** show_on_hover: the box or label (or a list of them) the object waits for; none = always shown. */
+function ownersOf(c, v) {
+    if (v === undefined || v === null)
+        return undefined;
+    const ids = (isList(v) ? v : [v]).filter((x) => x !== null);
+    for (const id of ids) {
+        const d = isNum(id) ? c.fx.get(id) : undefined;
+        if (!isNum(id) || (d && d.type !== "box" && d.type !== "label"))
+            c.fx.fail("hover_owner");
+    }
+    return ids.length ? ids.slice(-exports.MAX_HOVER_OWNERS) : undefined;
+}
+/** The parts tooltip and show_on_hover add to an object; nothing when the script gives neither. */
+function hoverParts(c, tip, on) {
+    const t = tipOf(tip), o = ownersOf(c, on);
+    return { ...(t ? { tip: t } : {}), ...(o ? { on: o } : {}) };
+}
 const effect = (min, max, f) => ({ min, max, effect: true, f });
 const pure = (min, max, f) => ({ min, max, pure: true, f });
 function where(c, v) {
@@ -297,19 +332,21 @@ exports.OBJECT_FUNCS = {
     // copy(list or map) (Via 0.7): a new list or map with the same values (one level deep), to change without touching the first.
     copy: { min: 1, max: 1, f: (a, c) => (isList(a[0]) ? [...a[0]] : a[0] instanceof builtins_1.ViaMap ? new builtins_1.ViaMap(a[0]) : c.fx.fail("type_list", { fn: "copy" })) },
     // ---------- chart objects ----------
-    // new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?)
-    new_line: effect(4, 8, (a, c) => {
+    // new_line(bar1, price1, bar2, price2, color?, width?, style?, extend?, show_on_hover?)
+    // Via 0.9: the optional values of new_line, new_box and new_label can be given by name (./named.ts), tooltip and
+    // show_on_hover above all.
+    new_line: effect(4, 9, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_line"), [x2, y2] = point(c, a, 2, "new_line");
         const w = isNum(a[5]) ? Math.max(1, Math.min(4, Math.round(a[5]))) : 1;
         const style = STYLES.includes(a[6]) ? a[6] : "solid";
         const extend = EXTENDS.includes(a[7]) ? a[7] : "none";
-        return c.fx.add({ type: "line", x1, y1, x2, y2, color: str(a[4]) ?? "#7480ff", width: w, style, extend });
+        return c.fx.add({ type: "line", x1, y1, x2, y2, color: str(a[4]) ?? "#7480ff", width: w, style, extend, ...hoverParts(c, undefined, a[8]) });
     }),
     // new_box(bar1, top, bar2, bottom, color?, fill?, text?)
     // border_width (1..4) and border_style ("solid", "dashed", "dotted") (Via 0.6.2). Via 0.7: border_width 0 = no border, then
     // text_align ("left", "center", "right"), text_valign ("top", "middle", "bottom"), text_color and text_size, so a box
     // writes its own name in its middle without a second object.
-    new_box: effect(4, 13, (a, c) => {
+    new_box: effect(4, 15, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_box"), [x2, y2] = point(c, a, 2, "new_box");
         const color = str(a[4]) ?? "#7480ff";
         const width = a[7] === undefined || a[7] === null ? 1 : isNum(a[7]) && a[7] <= 0 ? 0 : lineWidth(a[7]);
@@ -318,7 +355,7 @@ exports.OBJECT_FUNCS = {
         const size = textSize(a[12]);
         return c.fx.add({ type: "box", x1, y1, x2, y2, color, fill: str(a[5]) ?? color + "33", width, style: lineStyle(a[8] ?? "solid"), extend: "none", text: str(a[6]),
             ...(align && align !== "left" ? { align } : {}), ...(valign && valign !== "top" ? { valign } : {}), ...(str(a[11]) ? { textColor: str(a[11]) } : {}),
-            ...(size && size !== "normal" ? { size } : {}) });
+            ...(size && size !== "normal" ? { size } : {}), ...hoverParts(c, a[13], a[14]) });
     }),
     // layer(id, n) (Via 0.7): draws the object above those with a lower layer (-5..5; 0 without it), e.g. key lines over zones.
     layer: effect(2, 2, (a, c) => { const d = c.fx.get(a[0]); if (!d || !isNum(a[1]))
@@ -395,12 +432,12 @@ exports.OBJECT_FUNCS = {
     }),
     // new_label(bar, price, text, color?, where?, text_color?, size?). A see-through color (none, or alpha 00) shows the text alone.
     // size (Via 0.5): "tiny", "small", "normal", "large", "huge" or 0..4. mono (Via 0.6.3, 8th): fixed-width font.
-    new_label: effect(3, 8, (a, c) => {
+    new_label: effect(3, 10, (a, c) => {
         const [x1, y1] = point(c, a, 0, "new_label");
         const where = ["above", "below", "center", "right", "left"].find((w) => w === a[4]) ?? "center";
         const size = textSize(a[6]);
         return c.fx.add({ type: "label", x1, y1, x2: x1, y2: y1, color: a[3] === null ? "#00000000" : str(a[3]) ?? "#7480ff", width: 1, style: "solid",
-            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}), ...(a[7] === true ? { mono: true } : {}) });
+            extend: "none", text: toText(a[2]), where, textColor: str(a[5]), ...(size && size !== "normal" ? { size } : {}), ...(a[7] === true ? { mono: true } : {}), ...hoverParts(c, a[8], a[9]) });
     }),
     // vline(bar, text?, color?, style?, width?): a vertical line with its text at the top; bars past the last one are fine
     vline: effect(1, 5, (a, c) => {
@@ -450,6 +487,18 @@ exports.OBJECT_FUNCS = {
         return null; d.x2 = Math.round(a[1]); return d.id; }),
     retext: effect(2, 2, (a, c) => { const d = c.fx.get(a[0]); if (!d)
         return null; d.text = toText(a[1]); return d.id; }),
+    // retip(id, text) (Via 0.9): changes the hover text of a box or a label; none removes it.
+    retip: effect(2, 2, (a, c) => {
+        const d = c.fx.get(a[0]);
+        if (!d || (d.type !== "box" && d.type !== "label"))
+            return null;
+        const t = tipOf(a[1]);
+        if (t)
+            d.tip = t;
+        else
+            delete d.tip;
+        return d.id;
+    }),
     recolor: effect(2, 3, (a, c) => {
         const d = c.fx.get(a[0]);
         if (!d)
@@ -739,7 +788,7 @@ exports.OBJECT_FUNCS = {
 exports.OBJECT_FUNC_AR = {
     "قائمة": "list", "أضف": "push", "اسحب": "pop", "عنصر": "get", "عدد": "len",
     "خط_جديد": "new_line", "خط_رأسي": "vline", "خط_أفقي": "hline", "دائرة_جديدة": "new_circle", "تاريخ_شمعة": "bar_date",
-    "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle",
+    "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle", "غيّر_التلميح": "retip",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
     "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "فريم_أصغر": "ltf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events", "أحداث_محذوفة": "events_dropped", "مجموع_أحداث": "feed_events_sum", "توزيع_أحداث": "feed_events_hist", "عمليات_مستخدمة": "ops_used", "عمليات_متبقية": "ops_left", "صيغة_وقت": "fmt_time", "يوم_تداول": "trading_day", "عمود_بكسل": "hbar_px", "نص_بكسل": "text_px",
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",

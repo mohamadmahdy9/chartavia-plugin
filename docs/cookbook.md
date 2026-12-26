@@ -24,6 +24,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [smt-divergence](../examples/basics/smt-divergence.via) | SMT divergence against another symbol (other()) | دايفرجنس SMT مقارنة برمز آخر (other()) |  |
 | [expert-average-cross](../examples/basics/expert-average-cross.via) | Expert: trade the average cross | خبير: تداول تقاطع المتوسطات |  |
 | [expert-rsi-reversion](../examples/basics/expert-rsi-reversion.via) | Expert: RSI mean reversion with stop and target | خبير: الارتداد بمؤشر القوة النسبية مع وقف وهدف |  |
+| [trade-report-on-hover](../examples/basics/trade-report-on-hover.via) | Trade report on hover | تقرير الصفقة عند المرور عليها |  |
 | [inside-each-candle](../examples/basics/inside-each-candle.via) | Buying and selling inside each candle | الشراء والبيع داخل كل شمعة |  |
 | [expert-breakout](../examples/basics/expert-breakout.via) | Expert: channel breakout with ATR stop | خبير: اختراق القناة مع وقف بالـ ATR |  |
 | [expert-macd-cross](../examples/basics/expert-macd-cross.via) | Expert: MACD signal-line cross | خبير: تقاطع MACD مع خط الإشارة |  |
@@ -64,6 +65,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [supply-demand-zones](../examples/indicators/supply-demand-zones.via) | Supply and demand zones: the candle before a strong move, kept until price closes through it | مناطق العرض والطلب: الشمعة التي تسبق حركة قوية، وتبقى حتى يُغلق السعر متجاوزًا إياها | impulse detection with ATR, boxes with text, removing broken zones, alerts on touch |
 | [support-resistance-lines](../examples/indicators/support-resistance-lines.via) | Support and resistance lines from recent swings, extended to the right | خطوط دعم ومقاومة من آخر القمم والقيعان، ممتدة لليمين | new_line() with extend "right", capping how many objects you keep, recolor() on the newest bar |
 | [swing-labels](../examples/indicators/swing-labels.via) | Swing highs and lows labelled HH, LH, HL and LL | القمم والقيعان مكتوب عليها HH و LH و HL و LL | pivot detection with prev() + highest(), new_label(), keep to remember the last swing |
+| [trade-report-on-hover](../examples/indicators/trade-report-on-hover.via) | Each trade in one box: its report on hover, its targets only while the pointer is on it | كل صفقة في صندوق واحد: تقريرها عند المرور عليه، وأهدافها تظهر ما دام المؤشر فوقه | tooltip, retip() on every candle, show_on_hover, values given by name |
 | [trend-pullback-alerts](../examples/indicators/trend-pullback-alerts.via) | Alerts for pullbacks inside a trend: RSI dips and recovers while the 50 average is above the 200 | تنبيهات للتصحيح داخل الاتجاه: RSI ينخفض ثم يعود والمتوسط 50 فوق الـ 200 | combining conditions, alert messages with {placeholders}, marks |
 | [volume-spikes](../examples/indicators/volume-spikes.via) | Volume columns with unusual spikes highlighted | أعمدة الحجم مع إبراز الأحجام غير العادية | draw as columns with a colour per bar, a separate pane (no overlay), alerts with values |
 

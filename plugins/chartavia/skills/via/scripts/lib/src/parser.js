@@ -5,6 +5,7 @@ exports.parse = parse;
 exports.choiceIndex = choiceIndex;
 const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
+const named_1 = require("./named");
 const other_1 = require("./other");
 const GROUP_WORDS = ["group", "قسم"];
 const TIME_WORDS = ["time", "وقت"];
@@ -560,6 +561,38 @@ class Parser {
         }
         return a;
     }
+    /** One value of a call: by place, or by name (`tooltip = "text"`, Via 0.9; `color` and `width` are keywords elsewhere). */
+    arg(fn, args, named) {
+        const t = this.cur;
+        if ((t.type === "name" || t.type === "kw") && this.isOp("=", this.peek())) {
+            const f = Object.hasOwn(named_1.NAMED, fn.value) ? named_1.NAMED[fn.value] : undefined;
+            if (!f)
+                (0, errors_1.fail)("named_fn", t, { fn: fn.raw, name: t.raw });
+            const name = Object.hasOwn(named_1.NAMED_AR, t.value) ? named_1.NAMED_AR[t.value] : t.value, at = f.names.indexOf(name);
+            if (at < 0)
+                (0, errors_1.fail)("named_unknown", t, { fn: fn.raw, name: t.raw, list: f.names.join(", ") });
+            if (named.has(name) || at < args.length)
+                (0, errors_1.fail)("named_twice", t, { fn: fn.raw, name: t.raw });
+            this.next();
+            this.next();
+            named.set(name, this.expr());
+            return;
+        }
+        if (named.size)
+            (0, errors_1.fail)("named_order", t, { fn: fn.raw });
+        args.push(this.expr());
+    }
+    placeNamed(fn, args, named) {
+        const f = named_1.NAMED[fn.value];
+        const last = Math.max(...[...named.keys()].map((n) => f.names.indexOf(n)));
+        for (let k = args.length; k <= Math.max(last, f.min - 1); k++) {
+            const name = f.names[k], given = named.get(name), pos = { line: fn.line, col: fn.col };
+            if (!given && k < f.min)
+                (0, errors_1.fail)("named_missing", fn, { fn: fn.raw, name });
+            const skipped = f.skipped?.[name];
+            args.push(given ?? (skipped ? { k: "str", v: skipped, ...pos } : { k: "none", ...pos }));
+        }
+    }
     primary() {
         const t = this.cur;
         const pos = { line: t.line, col: t.col };
@@ -598,14 +631,17 @@ class Parser {
             if (this.isOp("(")) {
                 this.next();
                 const args = [];
+                const named = new Map();
                 if (!this.isOp(")")) {
-                    args.push(this.expr());
+                    this.arg(t, args, named);
                     while (this.isOp(",")) {
                         this.next();
-                        args.push(this.expr());
+                        this.arg(t, args, named);
                     }
                 }
                 this.op(")");
+                if (named.size)
+                    this.placeNamed(t, args, named);
                 return { k: "call", name: t.value, args, id: this.callId++, ...pos };
             }
             return { k: "name", name: t.value, ...pos };

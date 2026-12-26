@@ -17,6 +17,12 @@ Values in quotes below are examples.
 | `unknown_fn` | unknown function "clse". Did you mean "close"? | دالة غير معروفة "clse". هل تقصد "close"؟ |
 | `not_fn` | "clse" is not a function | "clse" ليست دالة |
 | `arity` | "clse" takes 2 argument(s), got 3 | "clse" تأخذ 2 مُعطى، وتم تمرير 3 |
+| `named_fn` | "push" does not take values by name ("clse = ..."); only new_line, new_box and new_label do | "push" لا تقبل القيم بأسمائها ("clse = ...")؛ تقبلها new_line وnew_box وnew_label فقط |
+| `named_unknown` | "push" has no value named "clse" (it has: undefined) | ليس في "push" قيمة باسم "clse" (المتاح: undefined) |
+| `named_twice` | "clse" is given twice in "push" | "clse" مكتوبة مرتين في "push" |
+| `named_order` | in "push", values given by name come after all the others | في "push" تُكتب القيم ذات الأسماء بعد القيم الأخرى كلها |
+| `named_missing` | "push" needs "clse" | "push" تحتاج "clse" |
+| `hover_owner` | show_on_hover takes the number of a box or a label (what new_box or new_label returned), or a list of them | يأخذ show_on_hover رقم صندوق أو لافتة (ما تعيده new_box أو new_label) أو قائمة بهذه الأرقام |
 | `redefined` | "clse" is already defined | "clse" معرّف بالفعل |
 | `reserved` | "clse" is a built-in name and cannot be redefined | "clse" اسم محجوز ولا يمكن إعادة تعريفه |
 | `not_keep` | "clse" cannot be changed with :=; only names made with let or keep can | لا يمكن تغيير "clse" بـ :=؛ يتغيّر بها فقط ما عُرّف بـ let أو keep |

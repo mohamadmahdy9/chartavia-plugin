@@ -513,6 +513,47 @@ if position == 1 and r > 70 then exit
 `,
     },
     {
+        id: "trade-report-on-hover",
+        en: "Trade report on hover",
+        ar: "تقرير الصفقة عند المرور عليها",
+        source: `indicator "Trade report on hover" overlay
+
+input fast = 10 "Fast average" 2..200
+input slow = 30 "Slow average" 3..400
+input stopAtr = 1.5 "Stop (x ATR)" 0.5..10
+
+let risk = atr(14) * stopAtr
+let signal = crossup(ema(close, fast), ema(close, slow))
+
+keep zone = none
+keep entry = 0
+keep r = 0
+keep best = 0
+keep open_trade = no
+
+if signal and risk > 0 and not open_trade then
+  entry := close
+  r := risk
+  best := 0
+  open_trade := yes
+  zone := new_box(bar, entry, bar + 1, entry - r, blue, fade(blue, 0.18), tooltip = "Long")
+  repeat k from 1 to 3
+    new_line(bar, entry + k * r, bar + 20, entry + k * r, blue, 2, show_on_hover = zone)
+    new_label(bar + 20, entry + k * r, "Target " + k, blue, "right", show_on_hover = zone)
+  end
+end
+
+if open_trade then
+  best := max(best, (high - entry) / r)
+  let stopped = low <= entry - r
+  let done = best >= 3
+  stretch(zone, bar + 1)
+  retip(zone, "Long, " + bar_date(x1_of(zone)) + "\\nEntry " + to_text(entry, 2) + ", stop " + to_text(entry - r, 2) + "\\nBest so far: " + to_text(best, 2) + "R\\n" + (stopped ? "🔴 Stopped" : done ? "🟢 All targets reached" : "🟡 Still open"))
+  if stopped or done then open_trade := no
+end
+`,
+    },
+    {
         id: "inside-each-candle",
         en: "Buying and selling inside each candle",
         ar: "الشراء والبيع داخل كل شمعة",

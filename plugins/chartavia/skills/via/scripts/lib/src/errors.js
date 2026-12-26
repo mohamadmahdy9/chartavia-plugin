@@ -37,6 +37,18 @@ const M = {
         en: `"${p.name}" takes ${p.want} argument(s), got ${p.got}`,
         ar: `"${p.name}" تأخذ ${p.want} مُعطى، وتم تمرير ${p.got}`,
     }),
+    named_fn: (p) => ({
+        en: `"${p.fn}" does not take values by name ("${p.name} = ..."); only new_line, new_box and new_label do`,
+        ar: `"${p.fn}" لا تقبل القيم بأسمائها ("${p.name} = ...")؛ تقبلها new_line وnew_box وnew_label فقط`,
+    }),
+    named_unknown: (p) => ({ en: `"${p.fn}" has no value named "${p.name}" (it has: ${p.list})`, ar: `ليس في "${p.fn}" قيمة باسم "${p.name}" (المتاح: ${p.list})` }),
+    named_twice: (p) => ({ en: `"${p.name}" is given twice in "${p.fn}"`, ar: `"${p.name}" مكتوبة مرتين في "${p.fn}"` }),
+    named_order: (p) => ({ en: `in "${p.fn}", values given by name come after all the others`, ar: `في "${p.fn}" تُكتب القيم ذات الأسماء بعد القيم الأخرى كلها` }),
+    named_missing: (p) => ({ en: `"${p.fn}" needs "${p.name}"`, ar: `"${p.fn}" تحتاج "${p.name}"` }),
+    hover_owner: () => ({
+        en: "show_on_hover takes the number of a box or a label (what new_box or new_label returned), or a list of them",
+        ar: "يأخذ show_on_hover رقم صندوق أو لافتة (ما تعيده new_box أو new_label) أو قائمة بهذه الأرقام",
+    }),
     redefined: (p) => ({ en: `"${p.name}" is already defined`, ar: `"${p.name}" معرّف بالفعل` }),
     reserved: (p) => ({ en: `"${p.name}" is a built-in name and cannot be redefined`, ar: `"${p.name}" اسم محجوز ولا يمكن إعادة تعريفه` }),
     not_keep: (p) => ({

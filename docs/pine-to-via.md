@@ -99,6 +99,8 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `barcolor(c)` | `paint c` |
 | `color.new(c, 80)` (80 = transparency) | `fade(c, 0.2)` (0.2 = opacity) |
 | `line.new(x1, y1, x2, y2)` with `bar_index` | `new_line(bar1, price1, bar2, price2, color, width, style, extend)` |
+| `label.new(..., tooltip = "text")`, `label.set_tooltip(id, "text")` | `new_label(..., tooltip = "text")`, `retip(id, "text")`; boxes take `tooltip` too |
+| (nothing like it) | `new_line(..., show_on_hover = zone)`: drawn only while the pointer is on that box |
 | `box.new(left, top, right, bottom)` | `new_box(bar1, top, bar2, bottom, color, fill, text)` |
 | `label.new(bar_index, high, "T")` | `new_label(bar, high, "T", color, "above", textColor)` |
 | `label.new(..., style=label.style_none, size=size.small)` (text only) | `new_label(bar, high, "T", none, "right", textColor, "small")` (`none` colour = no box; sizes `"tiny"`..`"huge"`) |

@@ -76,7 +76,7 @@ Object.defineProperty(exports, "sampleLower", { enumerable: true, get: function 
 Object.defineProperty(exports, "LOWER_MAX_BARS", { enumerable: true, get: function () { return lower_2.LOWER_MAX_BARS; } });
 Object.defineProperty(exports, "LOWER_MINUTES", { enumerable: true, get: function () { return lower_2.LOWER_MINUTES; } });
 Object.defineProperty(exports, "MAX_LOWER", { enumerable: true, get: function () { return lower_2.MAX_LOWER; } });
-exports.VIA_VERSION = "0.8.0";
+exports.VIA_VERSION = "0.9.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;
