@@ -206,6 +206,35 @@ function copyOf(v, seen) {
     }
     return out;
 }
+/** The names a script reads back in time: written plainly where a function takes a series. */
+const pastNames = new WeakMap();
+function readBack(p) {
+    const known = pastNames.get(p);
+    if (known)
+        return known;
+    const out = new Set([htf_1.HTF_VALUE]);
+    const walk = (x) => {
+        if (!x || typeof x !== "object")
+            return;
+        if (Array.isArray(x)) {
+            x.forEach(walk);
+            return;
+        }
+        const e = x;
+        if (e.k === "call")
+            for (const k of builtins_1.FUNCS[(0, check_1.resolveFn)(e.name)]?.series ?? []) {
+                const a = e.args[k];
+                if (a?.k === "name")
+                    out.add(a.name);
+            }
+        for (const v of Object.values(x))
+            if (v && typeof v === "object")
+                walk(v);
+    };
+    walk(p.body);
+    pastNames.set(p, out);
+    return out;
+}
 function run(p, input, opts = {}) {
     const bars = Array.isArray(input) ? toColumns(input) : input;
     let n = bars.time.length; // grows with `ahead`
@@ -218,7 +247,16 @@ function run(p, input, opts = {}) {
     let ops = 0;
     let warnings = [];
     // ---------- setup ----------
-    let env = new Map();
+    // The script's own names, each at its place; undefined = not given yet.
+    let env = [];
+    const places = new Map();
+    const placeOf = (name) => {
+        let at = places.get(name);
+        if (at === undefined)
+            places.set(name, (at = places.size));
+        return at;
+    };
+    /** The values of a name at every bar so far, only for names read back in time. */
     const hist = new Map();
     const keeps = new Set();
     const lets = [];
@@ -270,15 +308,15 @@ function run(p, input, opts = {}) {
                 if (s.max !== undefined)
                     v = Math.min(s.max, v);
             }
-            env.set(s.name, v);
+            env[placeOf(s.name)] = v;
             if (s.point) {
                 const gp = opts.inputs?.[`${s.name}_price`];
                 const t = typeof v === "number" ? v : 0;
                 const b = barOfPoint(bars.time, t);
                 const price = typeof gp === "number" && Number.isFinite(gp) ? gp : s.point.price;
                 // No price given (0): the close of the point's bar.
-                env.set(`${s.name}_price`, !t ? null : price !== 0 ? price : b !== null && b < n ? bars.close[b] : null);
-                env.set(`${s.name}_bar`, b);
+                env[placeOf(`${s.name}_price`)] = !t ? null : price !== 0 ? price : b !== null && b < n ? bars.close[b] : null;
+                env[placeOf(`${s.name}_bar`)] = b;
             }
         }
         else if (s.k === "option")
@@ -286,17 +324,20 @@ function run(p, input, opts = {}) {
         else if (s.k === "fn")
             fns.set(s.name, s);
     }
+    const past = readBack(p);
     const collect = (list) => {
         for (const s of list) {
             if (s.k === "let")
                 for (const nm of s.names) {
                     if (!lets.includes(nm))
                         lets.push(nm);
-                    hist.set(nm, []);
+                    if (past.has(nm))
+                        hist.set(nm, []);
                 }
             if (s.k === "keep") {
                 keeps.add(s.name);
-                hist.set(s.name, []);
+                if (past.has(s.name))
+                    hist.set(s.name, []);
             }
             if (s.k === "if") {
                 s.branches.forEach((b) => collect(b.body));
@@ -463,8 +504,10 @@ function run(p, input, opts = {}) {
         name: d.label ?? `plot ${k + 1}`, style: d.style, width: d.width, ...(d.glow ? { glow: d.glow } : {}), color: DEFAULT_COLORS[k % DEFAULT_COLORS.length],
         values: new Array(opts.reportOnly ? 0 : n).fill(null), colors: new Array(opts.reportOnly ? 0 : n).fill(null),
     }));
-    // per-call-site state, keyed by call path
-    let state = new Map();
+    let state = [];
+    const newPath = () => ({ calls: new Map(), slots: new Map() });
+    const ROOT = newPath();
+    let slotCount = 0;
     // ---------- other symbols (other()) ----------
     const otherData = new Map();
     for (const [k, list] of Object.entries(opts.others ?? {}))
@@ -790,11 +833,7 @@ function run(p, input, opts = {}) {
         }
         return null;
     };
-    const lookup = (name, locals, pos) => {
-        if (locals?.has(name))
-            return locals.get(name);
-        if (env.has(name))
-            return env.get(name);
+    const builtinName = (name, pos) => {
         const sn = (0, check_1.resolveSeries)(name);
         if (builtins_1.BAR_SERIES.includes(sn))
             return seriesValue(sn, 0);
@@ -813,68 +852,81 @@ function run(p, input, opts = {}) {
             return Number.isFinite(v) ? v : null;
         (0, errors_1.fail)("type_num", pos, { op, got: kindOf(v) });
     };
-    const evalE = (e, locals, path) => {
-        tick(e);
+    const expr = (e, scope) => {
         switch (e.k) {
-            case "num": return e.v;
-            case "bool": return e.v;
-            case "str": return e.v;
-            case "none": return null;
-            case "name": return lookup(e.name, locals, e);
+            case "num":
+            case "bool":
+            case "str": {
+                const v = e.v;
+                return () => { tick(e); return v; };
+            }
+            case "none": return () => { tick(e); return null; };
+            case "name": {
+                const name = e.name, own = scope.at.get(name);
+                if (own !== undefined)
+                    return (fr) => { tick(e); return fr[own]; };
+                const at = placeOf(name), sn = (0, check_1.resolveSeries)(name);
+                if (!builtins_1.BAR_SERIES.includes(sn))
+                    return () => { tick(e); const v = env[at]; return v !== undefined ? v : builtinName(name, e); };
+                return () => { tick(e); const v = env[at]; return v !== undefined ? v : seriesValue(sn, 0); };
+            }
             case "un": {
-                const v = evalE(e.e, locals, path);
+                const x = expr(e.e, scope);
                 if (e.op === "not")
-                    return !truthy(v);
-                const x = numOp(v, "-", e);
-                return x === null ? null : -x;
+                    return (fr, path) => { tick(e); return !truthy(x(fr, path)); };
+                return (fr, path) => { tick(e); const v = numOp(x(fr, path), "-", e); return v === null ? null : -v; };
             }
-            case "cond": return truthy(evalE(e.c, locals, path)) ? evalE(e.a, locals, path) : evalE(e.b, locals, path);
-            case "bin": {
-                if (e.op === "and")
-                    return truthy(evalE(e.a, locals, path)) && truthy(evalE(e.b, locals, path));
-                if (e.op === "or")
-                    return truthy(evalE(e.a, locals, path)) || truthy(evalE(e.b, locals, path));
-                const a = evalE(e.a, locals, path), b = evalE(e.b, locals, path);
-                if (e.op === "+" && (typeof a === "string" || typeof b === "string"))
-                    return (0, objects_1.toText)(a) + (0, objects_1.toText)(b);
-                if (e.op === "==" || e.op === "!=") {
-                    if (a === null || b === null)
-                        return false;
-                    return e.op === "==" ? a === b : a !== b;
-                }
-                const x = numOp(a, e.op, e), y = numOp(b, e.op, e);
-                if (x === null || y === null)
-                    return e.op === "<" || e.op === ">" || e.op === "<=" || e.op === ">=" ? false : null;
-                switch (e.op) {
-                    case "+": return x + y;
-                    case "-": return x - y;
-                    case "*": return x * y;
-                    case "/": return y === 0 ? null : x / y;
-                    case "%": return y === 0 ? null : x % y;
-                    case "^": {
-                        const r = x ** y;
-                        return Number.isFinite(r) ? r : null;
-                    }
-                    case "<": return x < y;
-                    case "<=": return x <= y;
-                    case ">": return x > y;
-                    case ">=": return x >= y;
-                }
-                return null;
+            case "cond": {
+                const c = expr(e.c, scope), a = expr(e.a, scope), b = expr(e.b, scope);
+                return (fr, path) => { tick(e); return truthy(c(fr, path)) ? a(fr, path) : b(fr, path); };
             }
-            case "call": return call(e, locals, path);
+            case "bin": return binary(e, scope);
+            case "call": return call(e, scope);
         }
+    };
+    const binary = (e, scope) => {
+        const a = expr(e.a, scope), b = expr(e.b, scope), op = e.op;
+        /** A sum of two numbers; none when either is missing. */
+        const calc = (f) => (fr, path) => {
+            tick(e);
+            const va = a(fr, path), vb = b(fr, path), x = numOp(va, op, e), y = numOp(vb, op, e);
+            return x === null || y === null ? null : f(x, y);
+        };
+        switch (op) {
+            case "and": return (fr, path) => { tick(e); return truthy(a(fr, path)) && truthy(b(fr, path)); };
+            case "or": return (fr, path) => { tick(e); return truthy(a(fr, path)) || truthy(b(fr, path)); };
+            case "==": return (fr, path) => { tick(e); const x = a(fr, path), y = b(fr, path); return x === null || y === null ? false : x === y; };
+            case "!=": return (fr, path) => { tick(e); const x = a(fr, path), y = b(fr, path); return x === null || y === null ? false : x !== y; };
+            case "+": return (fr, path) => {
+                tick(e);
+                const va = a(fr, path), vb = b(fr, path);
+                if (typeof va === "string" || typeof vb === "string")
+                    return (0, objects_1.toText)(va) + (0, objects_1.toText)(vb);
+                const x = numOp(va, op, e), y = numOp(vb, op, e);
+                return x === null || y === null ? null : x + y;
+            };
+            case "<": return (fr, path) => { tick(e); const va = a(fr, path), vb = b(fr, path), x = numOp(va, op, e), y = numOp(vb, op, e); return x === null || y === null ? false : x < y; };
+            case "<=": return (fr, path) => { tick(e); const va = a(fr, path), vb = b(fr, path), x = numOp(va, op, e), y = numOp(vb, op, e); return x === null || y === null ? false : x <= y; };
+            case ">": return (fr, path) => { tick(e); const va = a(fr, path), vb = b(fr, path), x = numOp(va, op, e), y = numOp(vb, op, e); return x === null || y === null ? false : x > y; };
+            case ">=": return (fr, path) => { tick(e); const va = a(fr, path), vb = b(fr, path), x = numOp(va, op, e), y = numOp(vb, op, e); return x === null || y === null ? false : x >= y; };
+            case "-": return calc((x, y) => x - y);
+            case "*": return calc((x, y) => x * y);
+            case "/": return calc((x, y) => (y === 0 ? null : x / y));
+            case "%": return calc((x, y) => (y === 0 ? null : x % y));
+            case "^": return calc((x, y) => { const v = x ** y; return Number.isFinite(v) ? v : null; });
+        }
+        return calc(() => null);
     };
     // ---------- htf_eval (Via 0.7) ----------
     // Each (function, minutes) runs once per run, over every higher-timeframe bar the chart's bars make; a chart bar then
     // reads the value of a finished higher-timeframe bar before the one it sits in.
     const optionLists = new Map(p.body.flatMap((s) => (s.k === "input" && s.options ? [[s.name, s.options]] : [])));
     const htfRuns = new Map();
-    const htfEval = (e, locals, path) => {
+    const htfEval = (e, minutes, back, fr, path) => {
         if (opts.htfRun)
             (0, errors_1.fail)("htf_nested", e);
-        const minsV = evalE(e.args[0], locals, path);
-        const backV = e.args[2] ? evalE(e.args[2], locals, path) : 1;
+        const minsV = minutes(fr, path);
+        const backV = back ? back(fr, path) : 1;
         if (!isNum(minsV) || minsV < 1)
             (0, errors_1.fail)("bad_length", e, { name: "htf_eval", got: (0, objects_1.toText)(minsV) });
         if (!isNum(backV) || backV < 1 || Math.floor(backV) !== backV)
@@ -918,290 +970,369 @@ function run(p, input, opts = {}) {
         const k = h.at[i] - backV;
         return k >= 0 ? h.vals[k] ?? null : null;
     };
-    const call = (e, locals, path) => {
-        const key = path + e.id;
-        if ((0, check_1.resolveFn)(e.name) === "htf_eval")
-            return htfEval(e, locals, path);
-        if ((0, check_1.resolveFn)(e.name) === "option_text") {
+    const NO_VIEWS = [];
+    const call = (e, scope) => {
+        const fname = (0, check_1.resolveFn)(e.name), id = e.id;
+        if (fname === "option_text") {
             // The check made sure the argument names an options input.
-            const nm = e.args[0].name, v = env.get(nm);
-            const opt = optionLists.get(nm);
-            return opt && v !== undefined && isNum(v) ? opt[Math.trunc(v)] ?? null : null;
+            const nm = e.args[0].name, opt = optionLists.get(nm), at = placeOf(nm);
+            return () => { tick(e); const v = env[at]; return opt && v !== undefined && isNum(v) ? opt[Math.trunc(v)] ?? null : null; };
         }
-        const user = fns.get(e.name);
+        if (fname === "htf_eval") {
+            const minutes = expr(e.args[0], scope), back = e.args[2] ? expr(e.args[2], scope) : undefined;
+            return (fr, path) => { tick(e); return htfEval(e, minutes, back, fr, path); };
+        }
+        const user = fns.get(e.name), count = e.args.length;
         if (user) {
-            const scope = new Map();
-            user.params.forEach((pn, k) => scope.set(pn, evalE(e.args[k], locals, path)));
-            if (!user.block)
-                return evalE(user.body, scope, key + "/");
-            // Via 0.5: a function of several lines. Its own let names start empty on every call.
-            for (const nm of fnLets(user))
-                if (!scope.has(nm))
-                    scope.set(nm, null);
-            const saved = ret;
-            ret = null;
-            exec(user.block, scope, key + "/", true);
-            const out = ret;
-            ret = saved;
-            return out;
+            const args = user.params.map((_, k) => expr(e.args[k], scope));
+            return (fr, path) => {
+                tick(e);
+                // Its own let names start empty on every call.
+                const code = bodyOf(user), own = new Array(code.frame.size).fill(null);
+                for (let k = 0; k < args.length; k++)
+                    own[code.params[k]] = args[k](fr, path);
+                let inner = path.calls.get(id);
+                if (!inner)
+                    path.calls.set(id, (inner = newPath()));
+                if (code.value)
+                    return code.value(own, inner);
+                // Via 0.5: a function of several lines.
+                const saved = ret;
+                ret = null;
+                code.block(own, inner);
+                const out = ret;
+                ret = saved;
+                return out;
+            };
         }
-        const f = builtins_1.FUNCS[(0, check_1.resolveFn)(e.name)];
+        const f = builtins_1.FUNCS[fname];
         if (!f)
-            (0, errors_1.fail)("unknown_fn", e, { name: e.name, hint: "" });
+            return () => { tick(e); (0, errors_1.fail)("unknown_fn", e, { name: e.name, hint: "" }); };
         // A drawing tool draws on the newest bar only: before it, drawing calls do nothing (and their values may not exist yet).
-        if (tool && i < n - 1 && objects_1.DRAW_FNS.has((0, check_1.resolveFn)(e.name)))
-            return 0;
-        let slot = state.get(key);
-        if (!slot) {
-            slot = { st: {}, bufs: [] };
-            state.set(key, slot);
-        }
-        const s = slot;
-        const vals = [];
-        const views = [];
-        e.args.forEach((a, k) => {
-            if (f.series?.includes(k)) {
-                // history-backed view for plain names, buffered view for expressions
-                if (a.k === "name" && !locals?.has(a.name)) {
-                    const nm = a.name, sn = (0, check_1.resolveSeries)(nm);
-                    if (builtins_1.BAR_SERIES.includes(sn)) {
-                        views[k] = { full: true, at: (q) => seriesValue(sn, q) };
-                        vals[k] = seriesValue(sn, 0);
-                        return;
+        const lastOnly = tool && objects_1.DRAW_FNS.has(fname);
+        const args = e.args.map((a) => expr(a, scope));
+        // Arguments read back in time: the name they are written as, when they are a plain name.
+        const past = e.args.map((a, k) => !!f.series?.includes(k)), anyPast = past.includes(true);
+        const names = e.args.map((a) => (a.k === "name" && !scope.at.has(a.name) ? { at: placeOf(a.name), nm: a.name, sn: (0, check_1.resolveSeries)(a.name), bar: builtins_1.BAR_SERIES.includes((0, check_1.resolveSeries)(a.name)) } : null));
+        return (fr, path) => {
+            tick(e);
+            if (lastOnly && i < n - 1)
+                return 0;
+            let at = path.slots.get(id);
+            if (at === undefined)
+                path.slots.set(id, (at = slotCount++));
+            const s = (state[at] ??= { st: {}, bufs: [] });
+            const vals = [];
+            let views = NO_VIEWS;
+            if (!anyPast)
+                for (let k = 0; k < count; k++)
+                    vals.push(args[k](fr, path));
+            else {
+                views = [];
+                for (let k = 0; k < count; k++) {
+                    if (!past[k]) {
+                        vals.push(args[k](fr, path));
+                        continue;
                     }
-                    const h = hist.get(nm);
-                    if (h) {
-                        const cur = env.get(nm) ?? null;
-                        views[k] = { full: true, at: (q) => (q === 0 ? cur : i - q >= 0 ? h[i - q] ?? null : null) };
-                        vals[k] = cur;
-                        return;
+                    // history-backed view for plain names, buffered view for expressions
+                    const a = names[k];
+                    if (a) {
+                        const { nm, sn } = a;
+                        if (a.bar) {
+                            views[k] = { full: true, at: (q) => seriesValue(sn, q) };
+                            vals.push(seriesValue(sn, 0));
+                            continue;
+                        }
+                        const h = hist.get(nm), c = env[a.at];
+                        if (h) {
+                            const cur = c ?? null;
+                            views[k] = { full: true, at: (q) => (q === 0 ? cur : i - q >= 0 ? h[i - q] ?? null : null) };
+                            vals.push(cur);
+                            continue;
+                        }
+                        if (c !== undefined) {
+                            views[k] = { full: true, at: () => c };
+                            vals.push(c);
+                            continue;
+                        }
                     }
-                    if (env.has(nm)) {
-                        const c = env.get(nm);
-                        views[k] = { full: true, at: () => c };
-                        vals[k] = c;
-                        return;
+                    const v = args[k](fr, path);
+                    const buf = (s.bufs[k] ??= { bar: -1, vals: [] });
+                    if (buf.bar === i)
+                        buf.vals[buf.vals.length - 1] = v;
+                    else {
+                        buf.vals.push(v);
+                        buf.bar = i;
                     }
+                    const arr = buf.vals;
+                    views[k] = { full: false, at: (q) => (q < arr.length ? arr[arr.length - 1 - q] : null) };
+                    vals.push(v);
                 }
-                const v = evalE(a, locals, path);
-                const buf = (s.bufs[k] ??= { bar: -1, vals: [] });
-                if (buf.bar === i)
-                    buf.vals[buf.vals.length - 1] = v;
-                else {
-                    buf.vals.push(v);
-                    buf.bar = i;
-                }
-                const arr = buf.vals;
-                views[k] = { full: false, at: (q) => (q < arr.length ? arr[arr.length - 1 - q] : null) };
-                vals[k] = v;
             }
-            else
-                vals[k] = evalE(a, locals, path);
-        });
-        callPos = e;
-        const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue, ltf: ltfValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
-            arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
-            num: (v, what) => { if (v === null)
-                return null; if (typeof v !== "number")
-                (0, errors_1.fail)("type_num", e, { op: what, got: kindOf(v) }); return v; },
-            len: (v, name) => {
-                if (!isNum(v) || v < 1 || Math.floor(v) !== v || v > 5000)
-                    (0, errors_1.fail)("bad_length", e, { name: e.name || name, got: v === null ? "none" : String(v) });
-                return v;
-            },
+            callPos = e;
+            ctxCall = e;
+            ctxVals = vals;
+            ctxViews = views;
+            ctx.i = i;
+            ctx.st = s.st;
+            return f.f(vals, ctx);
         };
-        return f.f(vals, ctx);
     };
-    const interp = (msg, locals) => msg.replace(/\{([^{}]+)\}/g, (m, nm) => {
-        const name = nm.trim();
-        try {
-            const v = lookup(name, locals, { line: 0, col: 0 });
-            return v === null ? "—" : typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : String(v);
-        }
-        catch {
-            return m;
-        }
-    });
-    const color = (e, locals, fallback) => {
-        if (!e)
-            return fallback;
-        const v = evalE(e, locals, "");
-        return typeof v === "string" ? v : fallback;
+    // What a built-in function is given. One for the whole run: its arguments are worked out before it is called, and it
+    // never runs script code, so two calls never overlap.
+    let ctxCall, ctxVals, ctxViews;
+    const ctx = {
+        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
+        arg: (k) => {
+            const vals = ctxVals;
+            return ctxViews[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) };
+        },
+        num: (v, what) => { if (v === null)
+            return null; if (typeof v !== "number")
+            (0, errors_1.fail)("type_num", ctxCall, { op: what, got: kindOf(v) }); return v; },
+        len: (v, name) => {
+            if (!isNum(v) || v < 1 || Math.floor(v) !== v || v > 5000)
+                (0, errors_1.fail)("bad_length", ctxCall, { name: ctxCall.name || name, got: v === null ? "none" : String(v) });
+            return v;
+        },
+    };
+    /** A message with its {names} filled in. */
+    const interp = (msg, scope) => {
+        const at = new Map([...msg.matchAll(/\{([^{}]+)\}/g)].map((m) => { const nm = m[1].trim(); return [nm, { own: scope.at.get(nm), env: placeOf(nm) }]; }));
+        return (fr) => msg.replace(/\{([^{}]+)\}/g, (m, name) => {
+            const nm = name.trim(), a = at.get(nm);
+            try {
+                const v = a.own !== undefined ? fr[a.own] : env[a.env];
+                const x = v !== undefined ? v : builtinName(nm, { line: 0, col: 0 });
+                return x === null ? "—" : typeof x === "number" ? String(Math.round(x * 1e6) / 1e6) : String(x);
+            }
+            catch {
+                return m;
+            }
+        });
     };
     // Via 0.5: what a statement list ended with, so break, continue and return reach their loop or function.
     const NEXT = 0, BREAK = 1, CONTINUE = 2, RETURN = 3;
-    /** `inFn`: running a function of several lines, whose `let` names live in `locals`. */
-    const exec = (list, locals, path = "", inFn = false) => {
-        for (const s of list) {
-            tick(s);
-            switch (s.k) {
-                case "input":
-                case "option":
-                case "info":
-                case "fn": break;
-                case "let": {
-                    const v = evalE(s.e, locals, path);
-                    const put = (nm, x) => { if (inFn && locals)
-                        locals.set(nm, x);
+    /** `inFn`: in a function of several lines, whose `let` names live in its frame. */
+    const block = (list, scope, inFn = false) => {
+        const steps = list.map((s) => step(s, scope, inFn)), count = steps.length;
+        return (fr, path) => {
+            for (let k = 0; k < count; k++) {
+                const f = steps[k](fr, path);
+                if (f !== NEXT)
+                    return f;
+            }
+            return NEXT;
+        };
+    };
+    const color = (e, fallback, scope) => {
+        if (!e)
+            return () => fallback;
+        const c = expr(e, scope);
+        return (fr) => { const v = c(fr, ROOT); return typeof v === "string" ? v : fallback; };
+    };
+    const step = (s, scope, inFn) => {
+        switch (s.k) {
+            case "input":
+            case "option":
+            case "info":
+            case "fn": return () => { tick(s); return NEXT; };
+            case "let": {
+                // In a function of several lines a let name is the function's own; elsewhere it is the script's.
+                const e = expr(s.e, scope), at = s.names.map((nm) => (inFn ? scope.at.get(nm) : placeOf(nm))), one = at.length === 1 ? at[0] : -1;
+                return (fr, path) => {
+                    tick(s);
+                    const v = e(fr, path), to = inFn ? fr : env;
+                    if (one >= 0)
+                        to[one] = v;
                     else
-                        env.set(nm, x); };
-                    if (s.names.length === 1)
-                        put(s.names[0], v);
-                    else
-                        s.names.forEach((nm, k) => put(nm, Array.isArray(v) ? v[k] ?? null : null));
-                    break;
-                }
-                case "keep":
-                    if (!env.has(s.name))
-                        env.set(s.name, evalE(s.e, locals, path));
-                    break;
-                case "set": {
-                    const v = evalE(s.e, locals, path);
-                    if (locals?.has(s.name))
-                        locals.set(s.name, v);
-                    else
-                        env.set(s.name, v);
-                    break;
-                }
-                case "draw": {
-                    const pl = plots[draws.indexOf(s)];
-                    const v = evalE(s.e, locals, path);
+                        for (let k = 0; k < at.length; k++)
+                            to[at[k]] = Array.isArray(v) ? v[k] ?? null : null;
+                    return NEXT;
+                };
+            }
+            case "keep": {
+                const e = expr(s.e, scope), at = placeOf(s.name);
+                return (fr, path) => { tick(s); if (env[at] === undefined) {
+                    const v = e(fr, path);
+                    env[at] = v;
+                } return NEXT; };
+            }
+            case "set": {
+                const e = expr(s.e, scope), own = scope.at.get(s.name);
+                if (own !== undefined)
+                    return (fr, path) => { tick(s); const v = e(fr, path); fr[own] = v; return NEXT; };
+                const at = placeOf(s.name);
+                return (fr, path) => { tick(s); const v = e(fr, path); env[at] = v; return NEXT; };
+            }
+            case "draw": {
+                const pl = plots[draws.indexOf(s)], e = expr(s.e, scope), col = s.color ? expr(s.color, scope) : null;
+                return (fr, path) => {
+                    tick(s);
+                    const v = e(fr, path);
                     if (opts.reportOnly) {
-                        if (s.color)
-                            evalE(s.color, locals, path);
-                        break;
+                        col?.(fr, path);
+                        return NEXT;
                     }
                     pl.values[i] = isNum(v) ? v : typeof v === "boolean" ? (v ? 1 : 0) : null;
-                    if (s.color) {
-                        const c = evalE(s.color, locals, path);
+                    if (col) {
+                        const c = col(fr, path);
                         pl.colors[i] = typeof c === "string" ? c : null;
                         if (i === n - 1 && typeof c === "string")
                             pl.color = c;
                     }
-                    if (i === 0 && s.color) {
+                    if (i === 0 && col) {
                         const c = pl.colors[0];
                         if (c)
                             pl.color = c;
                     }
-                    break;
-                }
-                case "level":
+                    return NEXT;
+                };
+            }
+            case "level": {
+                const e = expr(s.e, scope), col = color(s.color, "#8c8578", scope);
+                return (fr, path) => {
+                    tick(s);
                     if (i === 0) {
-                        const v = evalE(s.e, locals, path);
+                        const v = e(fr, path);
                         if (isNum(v))
-                            levels.push({ value: v, name: s.label, color: color(s.color, locals, "#8c8578"), dashed: s.dashed });
+                            levels.push({ value: v, name: s.label, color: col(fr), dashed: s.dashed });
                     }
-                    break;
-                case "mark":
-                    if (opts.reportOnly) {
-                        color(s.color, locals, builtins_1.COLORS.blue);
-                        break;
-                    }
-                    marks.push({ bar: i, time: bars.time[i], where: s.where, text: s.text, color: color(s.color, locals, builtins_1.COLORS.blue) });
+                    return NEXT;
+                };
+            }
+            case "mark": {
+                const col = color(s.color, builtins_1.COLORS.blue, scope);
+                return (fr) => {
+                    tick(s);
+                    const c = col(fr);
+                    if (opts.reportOnly)
+                        return NEXT;
+                    marks.push({ bar: i, time: bars.time[i], where: s.where, text: s.text, color: c });
                     if (marks.length > exports.MAX_MARKS && !warnings.some((w) => w.code === "limit_marks"))
                         warnings.push((0, errors_1.makeError)("limit_marks", s));
                     // The oldest go in chunks, so a mark on every bar stays fast; finish() cuts to exactly the limit.
                     if (marks.length > exports.MAX_MARKS + 1024)
                         marks.splice(0, marks.length - exports.MAX_MARKS);
-                    break;
-                case "paint": {
-                    const c = evalE(s.color, locals, path);
-                    if (typeof c === "string" && !opts.reportOnly)
-                        paints.push({ bar: i, color: c });
-                    break;
-                }
-                case "alert":
-                    if (!opts.reportOnly)
-                        alerts.push({ bar: i, time: bars.time[i], message: interp(s.msg, locals), src: s.msg });
-                    break;
-                case "if": {
-                    let f = NEXT, done = false;
-                    for (const b of s.branches)
-                        if (truthy(evalE(b.c, locals, path))) {
-                            f = exec(b.body, locals, path, inFn);
-                            done = true;
-                            break;
-                        }
-                    if (!done && s.other)
-                        f = exec(s.other, locals, path, inFn);
-                    if (f !== NEXT)
-                        return f;
-                    break;
-                }
-                case "repeat": {
-                    const a = numOp(evalE(s.from, locals, path), "repeat", s), b = numOp(evalE(s.to, locals, path), "repeat", s);
+                    return NEXT;
+                };
+            }
+            case "paint": {
+                const e = expr(s.color, scope);
+                return (fr, path) => { tick(s); const c = e(fr, path); if (typeof c === "string" && !opts.reportOnly)
+                    paints.push({ bar: i, color: c }); return NEXT; };
+            }
+            case "alert": {
+                const text = interp(s.msg, scope);
+                return (fr) => { tick(s); if (!opts.reportOnly)
+                    alerts.push({ bar: i, time: bars.time[i], message: text(fr), src: s.msg }); return NEXT; };
+            }
+            case "if": {
+                const tests = s.branches.map((b) => expr(b.c, scope)), count = tests.length;
+                // Each part is made when it first runs: most of a big script waits for the last bar or a setting that is off.
+                const bodies = new Array(count).fill(undefined);
+                let other = null;
+                return (fr, path) => {
+                    tick(s);
+                    for (let k = 0; k < count; k++)
+                        if (truthy(tests[k](fr, path)))
+                            return (bodies[k] ??= block(s.branches[k].body, scope, inFn))(fr, path);
+                    return s.other ? (other ??= block(s.other, scope, inFn))(fr, path) : NEXT;
+                };
+            }
+            case "repeat": {
+                const from = expr(s.from, scope), to = expr(s.to, scope), at = scope.at.get(s.v) ?? scope.frame.size++;
+                const body = block(s.body, { at: new Map(scope.at).set(s.v, at), frame: scope.frame }, inFn);
+                return (fr, path) => {
+                    tick(s);
+                    const a = numOp(from(fr, path), "repeat", s), b = numOp(to(fr, path), "repeat", s);
                     if (a === null || b === null)
-                        break;
-                    const scope = new Map(locals ?? []);
-                    const step = a <= b ? 1 : -1;
+                        return NEXT;
+                    const by = a <= b ? 1 : -1;
                     let count = 0, f = NEXT;
-                    for (let v = a; step > 0 ? v <= b : v >= b; v += step) {
+                    for (let v = a; by > 0 ? v <= b : v >= b; v += by) {
                         if (++count > LOOP_LIMIT)
                             (0, errors_1.fail)("loop_limit", s);
-                        scope.set(s.v, v);
-                        f = exec(s.body, scope, path, inFn);
+                        fr[at] = v;
+                        f = body(fr, path);
                         if (f === BREAK || f === RETURN)
                             break;
                     }
-                    if (locals)
-                        for (const [k, v] of scope)
-                            if (locals.has(k))
-                                locals.set(k, v);
-                    if (f === RETURN)
-                        return f;
-                    break;
-                }
-                case "while": {
+                    return f === RETURN ? f : NEXT;
+                };
+            }
+            case "while": {
+                const test = expr(s.c, scope), body = block(s.body, scope, inFn);
+                return (fr, path) => {
+                    tick(s);
                     let count = 0;
-                    while (truthy(evalE(s.c, locals, path))) {
+                    while (truthy(test(fr, path))) {
                         if (++count > LOOP_LIMIT)
                             (0, errors_1.fail)("loop_limit", s);
-                        const f = exec(s.body, locals, path, inFn);
+                        const f = body(fr, path);
                         if (f === BREAK)
                             break;
                         if (f === RETURN)
                             return f;
                     }
-                    break;
-                }
-                case "break": return BREAK;
-                case "continue": return CONTINUE;
-                case "return":
-                    ret = s.e ? evalE(s.e, locals, path) : null;
-                    return RETURN;
-                case "order": {
-                    const size = s.size ? numOp(evalE(s.size, locals, path), s.side, s) : null;
-                    bt?.order(s.side, size);
-                    break;
-                }
-                case "exit":
-                    bt?.order("exit", null);
-                    break;
-                case "stop":
-                case "target": {
-                    const v = numOp(evalE(s.e, locals, path), s.k, s);
-                    if (v !== null)
-                        bt?.protect(s.k, v);
-                    break;
-                }
-                case "expr":
-                    evalE(s.e, locals, path);
-                    break;
+                    return NEXT;
+                };
+            }
+            case "break": return () => { tick(s); return BREAK; };
+            case "continue": return () => { tick(s); return CONTINUE; };
+            case "return": {
+                const e = s.e ? expr(s.e, scope) : null;
+                return (fr, path) => { tick(s); const v = e ? e(fr, path) : null; ret = v; return RETURN; };
+            }
+            case "order": {
+                const size = s.size ? expr(s.size, scope) : null;
+                return (fr, path) => { tick(s); const v = size ? numOp(size(fr, path), s.side, s) : null; bt?.order(s.side, v); return NEXT; };
+            }
+            case "exit": return () => { tick(s); bt?.order("exit", null); return NEXT; };
+            case "stop":
+            case "target": {
+                const e = expr(s.e, scope), k = s.k;
+                return (fr, path) => { tick(s); const v = numOp(e(fr, path), k, s); if (v !== null)
+                    bt?.protect(k, v); return NEXT; };
+            }
+            case "expr": {
+                const e = expr(s.e, scope);
+                return (fr, path) => { tick(s); e(fr, path); return NEXT; };
             }
         }
-        return NEXT;
     };
+    const bodies = new Map();
+    const bodyOf = (f) => {
+        let b = bodies.get(f.name);
+        if (!b) {
+            const at = new Map(), frame = { size: 0 };
+            for (const nm of [...f.params, ...(f.block ? fnLets(f) : [])])
+                if (!at.has(nm))
+                    at.set(nm, frame.size++);
+            const scope = { at, frame };
+            b = { ...(f.block ? { block: block(f.block, scope, true) } : { value: expr(f.body, scope) }), frame, params: f.params.map((nm) => at.get(nm)) };
+            bodies.set(f.name, b);
+        }
+        return b;
+    };
+    const top = { size: 0 };
+    const script = block(p.body, { at: new Map(), frame: top });
+    while (env.length < places.size)
+        env.push(undefined);
+    const topFrame = new Array(top.size).fill(null);
+    const letsAt = lets.map(placeOf), histAt = [...hist].map(([nm, h]) => [placeOf(nm), h]);
+    const startBar = () => { for (const at of letsAt)
+        env[at] = null; };
+    const endBar = () => { for (const [at, h] of histAt)
+        h[i] = env[at] ?? null; };
     // ---------- replay (`ahead`, `closed`) ----------
     // The script's own run goes on candle by candle. At each one the newest-bar part (`last`) runs on a copy of
     // everything the script holds, its answer is kept, and the copy is thrown away.
     const replay = p.kind === "indicator" && !opts.reportOnly && !opts.htfRun && Array.isArray(input) && n > 0;
     const closed = replay && !!opts.closed && waitsForClose(p);
     const ahead = replay ? opts.ahead ?? [] : [];
-    const barOnce = () => { for (const nm of lets)
-        env.set(nm, null); exec(p.body, null); };
-    const settle = () => { for (const [nm, h] of hist)
-        h[i] = env.get(nm) ?? null; };
+    const barOnce = () => { startBar(); script(topFrame, ROOT); };
+    const settle = endBar;
     const load = (b) => {
         bars.time.push(b.time);
         bars.open.push(b.open);
@@ -1227,10 +1358,12 @@ function run(p, input, opts = {}) {
         const seen = new Map();
         const lens = [];
         env = copyOf(env, seen);
-        state = new Map();
-        for (const [k, s] of kept.state) {
+        state = [];
+        for (let k = 0; k < kept.state.length; k++) {
+            const s = kept.state[k];
             // The buffers only ever grow at their end: shared, and cut back afterwards.
-            state.set(k, { st: copyOf(s.st, seen), bufs: s.bufs.map((b) => { lens.push([b.vals, b.vals.length]); return { bar: b.bar, vals: b.vals }; }) });
+            if (s)
+                state[k] = ({ st: copyOf(s.st, seen), bufs: s.bufs.map((b) => { lens.push([b.vals, b.vals.length]); return { bar: b.bar, vals: b.vals }; }) });
         }
         objects = copyOf(objects, seen);
         perType = copyOf(perType, seen);
@@ -1356,12 +1489,10 @@ function run(p, input, opts = {}) {
             return replayRun();
         // A drawing tool keeps only what the newest bar draws; when nothing needs the bars before, only that bar runs.
         for (i = tool && n > 0 && lastBarOnly(p) ? n - 1 : 0; i < n; i++) {
-            for (const nm of lets)
-                env.set(nm, null);
+            startBar();
             bt?.beforeBar(i, bars);
-            exec(p.body, null);
-            for (const [nm, h] of hist)
-                h[i] = env.get(nm) ?? null;
+            script(topFrame, ROOT);
+            endBar();
             bt?.afterBar(i, bars);
         }
     }

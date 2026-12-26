@@ -503,8 +503,9 @@ end
 Scripts run in a sandbox: no network, no files, no access to the page. Each run is
 limited to 5,000 loop iterations per bar. On the chart, in the editor, for Store products and in `tools/check.cjs`
 (v0.6.3) a run may use 40,000,000 operations and 4 seconds on up to 5,000 bars, growing in step with more bars (for
-example 160,000,000 on 20,000 one-minute bars). Other hosts that do not say otherwise use 5,000,000 operations and 1.5 seconds,
-growing by 1,000 operations and 0.1 ms per bar beyond 5,000, up to 40,000,000 and 6 seconds. A script that exceeds a
+example 160,000,000 on 20,000 one-minute bars). A script that reads smaller candles with `ltf()` may use 160,000,000
+operations in the same time as a Store product and in alerts, and a member's own one 240,000,000 operations and 10
+seconds on their chart and in the editor. Other hosts that do not say otherwise use 5,000,000 operations and 1.5 seconds, growing by 1,000 operations and 0.1 ms per bar beyond 5,000, up to 40,000,000 and 6 seconds. A script that exceeds a
 limit stops with a clear error.
 
 ## 13. Errors
