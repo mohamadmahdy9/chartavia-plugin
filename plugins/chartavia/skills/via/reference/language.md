@@ -557,7 +557,7 @@ if len(highs) > 10 then pop_front(highs)
 ### Chart objects
 `new_line`, `new_box` and `new_label` draw an object and return its id. Points are a bar number
 (the `bar` series, so `bar - 5` is five bars back and `bar + 10` is in the future) and a price.
-`new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4).
+`new_label(bar, price, text, color?, where?, text_color?, size?)` places the label `above`, `below`, `center`, `right` or `left` of its point; a see-through color (`none` or `#rrggbb00`) shows the text alone; `size` (Via 0.5) is `"tiny"`, `"small"`, `"normal"`, `"large"` or `"huge"` (or 0..4), or `"auto"` (v0.10, below).
 Keep the id with `keep` to change the object later with `move`, `stretch`, `retext`, `recolor`, `restyle`
 or `erase`; `exists`, `x1_of`, `y1_of`, `x2_of` and `y2_of` read it back. Each script can have up
 to 3,000 lines, 3,000 boxes and 3,000 labels (1,500 before v0.7.1), 40,000 heatmap cells (`heat`) and 6,000 histogram
@@ -595,6 +595,21 @@ Tip: functions that read past bars (`prev`, `ema`, `highest`, …) remember only
 they ran. Inside an `if`, read a `let` defined at the top level (`let bodyLow = prev(min(open, close), 5)`)
 instead of calling them there.
 
+### Text that follows the zoom (v0.10)
+A fixed size stays the same number of pixels when the member zooms out, and covers the candles. With `"auto"` it follows:
+
+```via
+if crossup(close, ema(close, 50)) then
+  new_label(bar, low, "Buy", blue, "below", size = "auto", max_size = "large")
+  new_box(bar, high, bar + 12, low, blue, fade(blue, 0.15), "Entry zone", text_align = "center", text_valign = "middle", text_size = "auto")
+end
+```
+
+- `size = "auto"` in `new_label`: the text and its background grow and shrink with the width of a candle.
+- `text_size = "auto"` in `new_box`: the text is as large as fits inside the box.
+- `max_size` (`"tiny"` to `"huge"`, or 0..4) is the largest it may grow, `"huge"` without it. When it would be too small to
+  read it is not drawn (a label goes with its background; a box stays). `restyle(id, none, none, none, "auto")` turns it on later.
+
 ### Text and lines on hover (v0.9)
 A box or a label can carry a text that shows only while the pointer is on it (a tap on a phone; another tap closes it):
 
@@ -614,7 +629,7 @@ if exists(zone) then retip(zone, "Long\nPrice now " + to_text(close, 2))
 - `show_on_hover = zone` in `new_line`, `new_label` and `new_box`: the object is drawn only while the pointer is on that box or
   label. It also takes a list of ids (up to 20), so several boxes of one trade open the same lines. With `none` the object is
   always drawn; once its box is erased it is not drawn any more, so erase it too.
-- These are the last values of the three functions. Any optional value of `new_line`, `new_box` and `new_label` may be given by
+- Any optional value of `new_line`, `new_box` and `new_label` may be given by
   its name after the values given by place: `new_label(bar, high, "Buy", size = "small", tooltip = "Why")`. Other functions
   take values by place only.
 - Works on the chart, in bar replay and in Store products. Not in a drawing tool (`tool`).
@@ -692,6 +707,41 @@ let ready = htf_count(240) >= len
 a timeframe that has too little history (on a 15-minute chart of 5,000 bars there are about 52 daily bars). Each
 `htf_eval` runs once per run for each function and timeframe, and its work counts toward the script's limits.
 Arabic: `دالة_فريم_أعلى`, `عدد_فريم_أعلى`.
+
+### A timeframe's own candles (v0.10)
+`htf`, `htf_eval` and `htf_count` build the higher timeframe from the chart's own bars, so a 5-minute chart holds only a
+few of its days. `htf_bars` and `htf_run` read the timeframe's **own history** instead, like Pine's `request.security`:
+
+```via
+indicator "Daily average on any chart" overlay
+input length = 200 "Daily average"
+fn daily_average() = ema(close, length)
+
+let days = htf_bars("close", 1440, 300)     # the newest 300 daily closes, oldest first
+draw htf_run(1440, daily_average) name "Daily average" as steps
+if last and len(days) > 1 then
+  cell(0, 0, "Since yesterday's close")
+  cell(0, 1, to_text(100 * (close / get(days, len(days) - 2) - 1), 2) + "%")
+end
+```
+
+- `htf_bars(field, minutes, count = 1000, closed = false)` gives a **list**, oldest first. `field` is `"time"`, `"open"`,
+  `"high"`, `"low"`, `"close"` or `"volume"`; the lists of one timeframe with the same `count` line up item by item. `count`
+  goes up to 5,000; about 1,000 candles from before the chart's first bar are there, fewer when the symbol's history is shorter.
+- **The last item is the candle still forming** as this bar knows it, so its close is the bar's close. `closed = true`
+  leaves it out and gives finished candles only.
+- `htf_run(minutes, my_fn, back = 1)` runs one of your functions over those candles, as `htf_eval` does over the ones built
+  from the chart (same rules: no arguments, no names of the script other than inputs and functions), and gives its value
+  on the last finished candle. It costs the work of one pass, however many bars the chart has, so prefer it to a loop over a list.
+- **Minutes:** 5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440, written as a number or as a number input. A script
+  reads up to 7 of them. Any of them works on any chart, also a timeframe smaller than the chart's.
+- **Nothing from the future:** each bar sees only what was known when it closed, in history, in bar replay and in backtests.
+- The list is empty (`len(...)` is 0) and `htf_run` is `none` where there are no such candles; `get` of a missing item is
+  an error. Reading long lists on every bar uses up the operations quickly: put loops inside `if last then`.
+- Works on the chart, in bar replay, in alerts, in Store products and in backtests. Not in drawing tools or the market
+  scanner, and only for the chart's own symbol.
+
+Arabic: `شموع_فريم_أعلى`, `تشغيل_فريم_أعلى`.
 
 ### The smaller candles inside each bar (v0.8)
 `ltf(field, minutes, back = 0)` gives a **list** with one value for each smaller candle inside the bar, oldest first:

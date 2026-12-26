@@ -33,6 +33,8 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [expert-rsi-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-reversion.via): Expert: RSI mean reversion with stop and target
 - [trade-report-on-hover](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/trade-report-on-hover.via): Trade report on hover
 - [inside-each-candle](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/inside-each-candle.via): Buying and selling inside each candle
+- [timeframes-dashboard](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/timeframes-dashboard.via): Seven timeframes on one dashboard
+- [text-follows-zoom](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/text-follows-zoom.via): Text that follows the zoom
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
 - [expert-macd-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-macd-cross.via): Expert: MACD signal-line cross
 - [expert-bollinger-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-bollinger-reversion.via): Expert: Bollinger Bands reversion
@@ -67,6 +69,8 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [supply-demand-zones](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/supply-demand-zones.via): Supply and demand zones: the candle before a strong move, kept until price closes through it
 - [support-resistance-lines](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/support-resistance-lines.via): Support and resistance lines from recent swings, extended to the right
 - [swing-labels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/swing-labels.via): Swing highs and lows labelled HH, LH, HL and LL
+- [text-follows-zoom](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/text-follows-zoom.via): Swing labels and boxes whose text grows and shrinks with the zoom, and hides when too small to read
+- [timeframes-dashboard](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/timeframes-dashboard.via): Trend, RSI and the current candle on seven timeframes, each from its own history
 - [trade-report-on-hover](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/trade-report-on-hover.via): Each trade in one box: its report on hover, its targets only while the pointer is on it
 - [trend-pullback-alerts](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/trend-pullback-alerts.via): Alerts for pullbacks inside a trend: RSI dips and recovers while the 50 average is above the 200
 - [volume-spikes](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/volume-spikes.via): Volume columns with unusual spikes highlighted

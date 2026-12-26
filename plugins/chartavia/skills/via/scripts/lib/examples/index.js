@@ -576,6 +576,63 @@ draw delta name "Delta" as columns color delta >= 0 ? blue : rose
 `,
     },
     {
+        id: "timeframes-dashboard",
+        en: "Seven timeframes on one dashboard",
+        ar: "سبعة أطر زمنية في لوحة واحدة",
+        source: `indicator "Seven timeframes dashboard" overlay
+input length = 50 "Average length" 5..300
+
+fn trend()
+  let m = ema(close, length)
+  if m == none then return 0
+  return close > m ? 1 : -1
+end
+fn strength() = rsi(close, 14)
+
+fn show(r, title, t, s, opens)
+  let o = len(opens) > 0 ? get(opens, 0) : none
+  let move = 100 * (close - o) / o
+  cell(r, 0, title, gray)
+  cell(r, 1, t == 1 ? "Up" : t == -1 ? "Down" : "-", t == 1 ? blue : t == -1 ? rose : gray, none, "center")
+  cell(r, 2, to_text(s, 0), white, none, "right")
+  cell(r, 3, to_text(move, 2) + "%", either(move, 0) >= 0 ? blue : rose, none, "right")
+  return r
+end
+
+if last then
+  cell(0, 0, "Timeframe", gray)
+  cell(0, 1, "Trend", gray, none, "center")
+  cell(0, 2, "RSI", gray, none, "right")
+  cell(0, 3, "Candle", gray, none, "right")
+  show(1, "10m", htf_run(10, trend), htf_run(10, strength), htf_bars("open", 10, 1))
+  show(2, "30m", htf_run(30, trend), htf_run(30, strength), htf_bars("open", 30, 1))
+  show(3, "1h", htf_run(60, trend), htf_run(60, strength), htf_bars("open", 60, 1))
+  show(4, "2h", htf_run(120, trend), htf_run(120, strength), htf_bars("open", 120, 1))
+  show(5, "3h", htf_run(180, trend), htf_run(180, strength), htf_bars("open", 180, 1))
+  show(6, "4h", htf_run(240, trend), htf_run(240, strength), htf_bars("open", 240, 1))
+  show(7, "1D", htf_run(1440, trend), htf_run(1440, strength), htf_bars("open", 1440, 1))
+end
+`,
+    },
+    {
+        id: "text-follows-zoom",
+        en: "Text that follows the zoom",
+        ar: "نص يتبع تكبير الشارت",
+        source: `indicator "Text that follows the zoom" overlay
+input side = 5 "Candles on each side" 2..20
+
+let top = prev(high, side)
+let low_point = prev(low, side)
+let size_of = atr(14)
+
+if top == highest(high, 2 * side + 1) then
+  new_label(bar - side, top, "High", blue, "above", size = "auto", max_size = "large")
+  new_box(bar - side, top, bar + side, top - size_of / 2, blue, fade(blue, 0.12), "Supply", text_align = "center", text_valign = "middle", text_size = "auto")
+end
+if low_point == lowest(low, 2 * side + 1) then new_label(bar - side, low_point, "Low", rose, "below", size = "auto", max_size = "large")
+`,
+    },
+    {
         id: "expert-breakout",
         en: "Expert: channel breakout with ATR stop",
         ar: "خبير: اختراق القناة مع وقف بالـ ATR",

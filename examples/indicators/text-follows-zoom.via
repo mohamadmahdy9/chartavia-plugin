@@ -1,0 +1,15 @@
+# en: Swing labels and boxes whose text grows and shrinks with the zoom, and hides when too small to read
+# ar: لافتات القمم والقيعان وصناديق يكبر نصها ويصغر مع تكبير الشارت، ويختفي حين يصعب أن يُقرأ
+# shows: size = "auto" on labels, text_size = "auto" on boxes, max_size
+indicator "Text that follows the zoom" overlay
+input side = 5 "Candles on each side" 2..20
+
+let top = prev(high, side)
+let low_point = prev(low, side)
+let size_of = atr(14)
+
+if top == highest(high, 2 * side + 1) then
+  new_label(bar - side, top, "High", blue, "above", size = "auto", max_size = "large")
+  new_box(bar - side, top, bar + side, top - size_of / 2, blue, fade(blue, 0.12), "Supply", text_align = "center", text_valign = "middle", text_size = "auto")
+end
+if low_point == lowest(low, 2 * side + 1) then new_label(bar - side, low_point, "Low", rose, "below", size = "auto", max_size = "large")

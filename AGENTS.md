@@ -12,7 +12,8 @@ backtest for Chartavia, or works on a `.via` file:
    `node tools/check.cjs path/to/script.via --run` (add `--ar` for Arabic messages, `--json` for
    structured output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` bars, and
    `--other US500=us500.csv` for a symbol the script reads with `other()`, `--lower 1=1m.csv` for the
-   smaller candles it reads with `ltf()`).
+   smaller candles it reads with `ltf()`, `--higher 240=4h.csv` for another timeframe's own candles,
+   read with `htf_bars()` and `htf_run()`).
    Fix every reported problem and run it again until it prints `ran OK`, the `draw` lines have values,
    and experts make trades.
 4. Answer in the user's language (Egyptian Arabic if they write Arabic) with the whole script, what it

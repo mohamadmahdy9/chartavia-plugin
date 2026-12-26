@@ -121,17 +121,17 @@ const M = {
         ar: 'option_text تحتاج اسم مدخل له اختيارات (options)، مكتوبًا كما هو: option_text(kind)',
     }),
     htf_fn: () => ({
-        en: 'htf_eval needs the name of one of your functions with no arguments, written plainly: htf_eval(240, my_trend)',
-        ar: 'htf_eval تحتاج اسم دالة من دوالك بلا مُعطيات، مكتوبًا كما هو: htf_eval(240, my_trend)',
+        en: 'htf_eval and htf_run need the name of one of your functions with no arguments, written plainly: htf_eval(240, my_trend)',
+        ar: 'htf_eval و htf_run تحتاجان اسم دالة من دوالك بلا مُعطيات، مكتوبًا كما هو: htf_eval(240, my_trend)',
     }),
     htf_fn_names: (p) => ({
         en: `function "${p.name}" runs on the higher timeframe by itself, so it may use only inputs, candle values (close, high, …) and functions; it uses "${p.what}"`,
         ar: `الدالة "${p.name}" تعمل وحدها على الفريم الأعلى، فلا تستخدم إلا المدخلات وقيم الشموع (close وhigh وغيرها) والدوال؛ وهي تستخدم "${p.what}"`,
     }),
-    htf_nested: () => ({ en: 'htf_eval cannot be used inside a function that htf_eval runs', ar: 'لا تُستخدم htf_eval داخل دالة تعمل بها htf_eval' }),
+    htf_nested: () => ({ en: 'htf_eval, htf_run and htf_bars cannot be used inside a function that htf_eval or htf_run runs', ar: 'لا تُستخدم htf_eval أو htf_run أو htf_bars داخل دالة تشغّلها htf_eval أو htf_run' }),
     htf_back: (p) => ({
-        en: `htf_eval reads finished higher-timeframe bars only: back must be a whole number ≥ 1, got ${p.got}`,
-        ar: `htf_eval تقرأ شموع الفريم الأعلى المكتملة فقط: يجب أن يكون back عددًا صحيحًا ≥ 1، لكن وُجد ${p.got}`,
+        en: `htf_eval and htf_run read finished higher-timeframe bars only: back must be a whole number ≥ 1, got ${p.got}`,
+        ar: `htf_eval و htf_run تقرآن شموع الفريم الأعلى المكتملة فقط: يجب أن يكون back عددًا صحيحًا ≥ 1، لكن وُجد ${p.got}`,
     }),
     bad_field: (p) => ({ en: `unknown field "${p.got}" (use "open", "high", "low" or "close")`, ar: `حقل غير معروف "${p.got}" (المتاح: "open", "high", "low", "close")` }),
     other_symbol: () => ({
@@ -146,6 +146,14 @@ const M = {
     ltf_minutes: (p) => ({
         en: `the minutes of ltf() must be one of ${p.list}, or a number input holding one of them: ltf("close", 1)`,
         ar: `دقائق ltf() يجب أن تكون واحدة من ${p.list}، أو مدخلًا رقميًا يحمل واحدة منها: ltf("close", 1)`,
+    }),
+    htf_minutes: (p) => ({
+        en: `the minutes of htf_bars() and htf_run() must be one of ${p.list}, or a number input holding one of them: htf_bars("close", 240)`,
+        ar: `دقائق htf_bars() و htf_run() يجب أن تكون واحدة من ${p.list}، أو مدخلًا رقميًا يحمل واحدة منها: htf_bars("close", 240)`,
+    }),
+    htf_missing: (p) => ({
+        en: `no ${p.min}-minute candles for this symbol here, so htf_bars() gives empty lists and htf_run() gives none`,
+        ar: `لا توجد شموع ${p.min} دقيقة لهذا الرمز هنا، لذا تعيد htf_bars() قوائم فارغة وتعيد htf_run() القيمة none`,
     }),
     ltf_not_lower: (p) => ({
         en: `${p.min}-minute candles do not fit inside this chart's candles, so ltf() gives empty lists; open a bigger timeframe that ${p.min} minutes divide evenly`,

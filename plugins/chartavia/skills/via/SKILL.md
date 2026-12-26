@@ -29,7 +29,8 @@ check `reference/functions.md`; if it is not there, build it from the primitives
    (`-` reads from stdin; add `--ar` for Arabic messages, `--json` for structured
    output, `--bars data.csv` for the user's own `time,open,high,low,close,volume` data,
    `--other US500=us500.csv` for a symbol the script reads with `other()`,
-   `--lower 1=1m.csv` for the smaller candles it reads with `ltf()`.)
+   `--lower 1=1m.csv` for the smaller candles it reads with `ltf()`,
+   `--higher 240=4h.csv` for another timeframe's own candles, read with `htf_bars()` and `htf_run()`.)
    Fix every problem it reports and run it again until it prints `ran OK`. Check
    that each `draw` has values ("starts at bar N") and, for experts, that trades happen.
    If Node or a shell is not available (for example in a chat app), re-read the rules
@@ -103,6 +104,9 @@ target close * 1.05   # take-profit
 - **Hover** (v0.9): `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show text under the
   pointer (a tap on phones); `retip(id, text)` updates it; `show_on_hover = zone` on a line or label draws it only while
   the pointer is on that box. Only these three functions take values by name, after the positional ones. Not in tools.
+- **A timeframe's own candles** (§14, v0.10): `htf_run(1440, my_fn)` runs your function over the daily's own history;
+  `htf_bars("close", 240, 200)` is a list, oldest first, the forming candle last. Up to 7 timeframes, no look-ahead.
+- **Text that follows the zoom** (v0.10): `size = "auto"` on labels, `text_size = "auto"` on boxes, `max_size` for the limit.
 - **Smaller candles inside each bar** (§14): `ltf("close", 1)` is a list, oldest first, empty where
   there are none: check `len` before `get`.
 - **Other symbols** (§14): `other("US500", "high")` or from a symbol input, up to 4,
