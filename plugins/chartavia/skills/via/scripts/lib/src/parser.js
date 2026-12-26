@@ -311,6 +311,15 @@ class Parser {
                                 (0, errors_1.fail)("bad_width", w);
                             s.width = v;
                         }
+                        else if (this.cur.type === "name" && (this.cur.value === "glow" || this.cur.value === "توهج")) {
+                            // glow <1..40>: a soft halo in the line's colour, that many pixels on each side. Not a reserved word.
+                            this.next();
+                            const w = this.expect("num", undefined, "a glow size");
+                            const v = Number(w.value);
+                            if (!Number.isInteger(v) || v < 1 || v > 40)
+                                (0, errors_1.fail)("bad_glow", w);
+                            s.glow = v;
+                        }
                         else if (this.isKw("as")) {
                             this.next();
                             const st = this.expect("name", undefined, "a style");

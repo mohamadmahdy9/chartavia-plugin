@@ -31,6 +31,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [smt-divergence](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/smt-divergence.via): SMT divergence against another symbol (other())
 - [expert-average-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-average-cross.via): Expert: trade the average cross
 - [expert-rsi-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-rsi-reversion.via): Expert: RSI mean reversion with stop and target
+- [inside-each-candle](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/inside-each-candle.via): Buying and selling inside each candle
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
 - [expert-macd-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-macd-cross.via): Expert: MACD signal-line cross
 - [expert-bollinger-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-bollinger-reversion.via): Expert: Bollinger Bands reversion
@@ -55,6 +56,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [fair-value-gaps](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/fair-value-gaps.via): Fair value gaps (three-candle imbalances) drawn as boxes that disappear once filled
 - [gann-angles-two-points](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/gann-angles-two-points.via): Gann angles from two points you pick on the chart: the fan, the star and the price box
 - [heikin-ashi-trend](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/heikin-ashi-trend.via): Heikin Ashi trend: colours the normal candles by the smoothed Heikin Ashi direction
+- [inside-each-candle](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/inside-each-candle.via): Buying and selling volume from the smaller candles inside each candle
 - [market-dashboard](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/market-dashboard.via): A small dashboard in the chart corner: trend, RSI, ADX, volatility and today's change
 - [previous-day-levels](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/previous-day-levels.via): Yesterday's high, low and close, today's open and last week's range on any intraday chart
 - [session-ranges](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/session-ranges.via): Asia, London and New York session ranges as boxes
@@ -78,4 +80,4 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 
 ## Optional
 
-- [Community library](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/docs/cookbook.md#community-library-classic-studies-mit--مكتبة-المجتمع-مؤشرات-كلاسيكية-mit): 42 classic studies
+- [Community library](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/docs/cookbook.md#community-library-classic-studies-mit--مكتبة-المجتمع-مؤشرات-كلاسيكية-mit): 56 classic studies

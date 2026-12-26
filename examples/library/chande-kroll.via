@@ -1,0 +1,15 @@
+indicator "Chande Kroll Stop" overlay
+info id "library.chande-kroll"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Tushar Chande and Stanley Kroll"
+info source "https://ta-lib.org/functions/cksp.html"
+info license "MIT"
+info description "Two trailing lines set an ATR distance from recent highs and lows, often used to place stops."
+
+input length = 10 "ATR length" 1..200
+input mult = 1 "ATR multiple" 0.1..20
+input smoothing = 9 "Stop length" 1..200
+let a = atr(length)
+draw highest(highest(high, length) - mult * a, smoothing) name "High stop" color blue
+draw lowest(lowest(low, length) + mult * a, smoothing) name "Low stop" color rose

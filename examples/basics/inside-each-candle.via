@@ -1,0 +1,19 @@
+# en: Buying and selling inside each candle
+# ar: الشراء والبيع داخل كل شمعة
+
+indicator "Buying and selling inside each candle"
+input minutes = 5 "Smaller candles (minutes)"
+
+let o = ltf("open", minutes)
+let c = ltf("close", minutes)
+let v = ltf("volume", minutes)
+
+let delta = none
+if len(c) > 0 then
+  delta := 0
+  repeat k from 0 to len(c) - 1
+    if get(c, k) > get(o, k) then delta := delta + get(v, k)
+    if get(c, k) < get(o, k) then delta := delta - get(v, k)
+  end
+end
+draw delta name "Delta" as columns color delta >= 0 ? blue : rose

@@ -1,7 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FUNC_AR = exports.FUNCS = exports.CONSTANTS = exports.THEME_DARK = exports.THEME_LIGHT = exports.COLORS = exports.POSITION_SERIES = exports.BAR_SERIES = exports.SERIES_AR = exports.ViaMap = void 0;
-exports.themeColor = themeColor;
+exports.FUNC_AR = exports.FUNCS = exports.CONSTANTS = exports.themeColor = exports.THEME_DARK = exports.THEME_LIGHT = exports.COLORS = exports.POSITION_SERIES = exports.BAR_SERIES = exports.SERIES_AR = exports.ViaMap = void 0;
 // Built-in series, colors and functions of the Via language.
 const objects_1 = require("./objects");
 /** A map (Via 0.7): values by text or number keys, in the order they were first put. Records are maps with text keys. */
@@ -22,19 +21,10 @@ exports.COLORS = {
     "أزرق": "#7480ff", "ازرق": "#7480ff", "أبيض": "#f3efe7", "ابيض": "#f3efe7", "حبر": "#17161a", "رمادي": "#8c8578",
     "ذهبي": "#ffb547", "وردي": "#ff6a8c", "بنفسجي": "#a08cff", "سماوي": "#6fa8ff", "أخضر": "#5fc9a8", "اخضر": "#5fc9a8", "رملي": "#c9b48a",
 };
-exports.THEME_LIGHT = {
-    "#7480ff": "#3540d6", "#f3efe7": "#17161a", "#17161a": "#17161a", "#8c8578": "#8f8676", "#6fa8ff": "#2f6fd6",
-    "#ffb547": "#b36b00", "#c9b48a": "#8a7444", "#ff6a8c": "#c2366b", "#5fc9a8": "#1e8a6a", "#a08cff": "#6a4fd6",
-};
-exports.THEME_DARK = { "#17161a": "#f3efe7" };
-/** Maps a script color to the active theme (keeps any alpha suffix). */
-function themeColor(c, theme) {
-    if (!/^#[0-9a-f]{6}/i.test(c))
-        return c;
-    const base = c.slice(0, 7).toLowerCase(), alpha = c.slice(7);
-    const map = theme === "light" ? exports.THEME_LIGHT : exports.THEME_DARK;
-    return (map[base] ?? base) + alpha;
-}
+var theme_color_1 = require("./theme-color");
+Object.defineProperty(exports, "THEME_LIGHT", { enumerable: true, get: function () { return theme_color_1.THEME_LIGHT; } });
+Object.defineProperty(exports, "THEME_DARK", { enumerable: true, get: function () { return theme_color_1.THEME_DARK; } });
+Object.defineProperty(exports, "themeColor", { enumerable: true, get: function () { return theme_color_1.themeColor; } });
 exports.CONSTANTS = { pi: Math.PI };
 // ---------- helpers ----------
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);

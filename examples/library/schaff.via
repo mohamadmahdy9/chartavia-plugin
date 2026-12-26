@@ -1,0 +1,32 @@
+indicator "Schaff Trend Cycle"
+info id "library.schaff"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Doug Schaff"
+info source "https://ta-lib.org/functions/stc.html"
+info license "MIT"
+info description "MACD passed twice through a stochastic: a fast 0 to 100 cycle that shows trend turns early."
+
+input fast = 23 "Fast" 2..200
+input slow = 50 "Slow" 3..400
+input cycle = 10 "Cycle" 2..100
+keep k1 = 0
+keep d1 = none
+keep k2 = 0
+keep d2 = none
+let m = ema(close, fast) - ema(close, slow)
+let lo1 = lowest(m, cycle)
+let hi1 = highest(m, cycle)
+if hi1 >= lo1 then
+  if hi1 > lo1 then k1 := (m - lo1) / (hi1 - lo1) * 100
+  d1 := either(d1, k1) + 0.5 * (k1 - either(d1, k1))
+end
+let lo2 = lowest(d1, cycle)
+let hi2 = highest(d1, cycle)
+if hi2 >= lo2 then
+  if hi2 > lo2 then k2 := (d1 - lo2) / (hi2 - lo2) * 100
+  d2 := either(d2, k2) + 0.5 * (k2 - either(d2, k2))
+end
+draw d2 name "STC" color blue width 2
+level 75 color fade(gray, 0.5)
+level 25 color fade(gray, 0.5)

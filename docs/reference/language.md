@@ -256,7 +256,7 @@ let (line, signal, hist) = macd(close, 12, 26, 9)
 ## 8. Drawing (indicators and experts)
 
 ```via
-draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4]
+draw <expr> [name "<label>"] [as line|columns|dots|area|steps] [color <color>] [width 1..4] [glow 1..40]
 level <number> [name "<label>"] [color <color>] [dashed]
 mark above|below "<text>" [color <color>]
 paint <color>                          # colors this bar's whole candle (body and wick)
@@ -265,6 +265,7 @@ paint <color>                          # colors this bar's whole candle (body an
 - `draw` may appear only at the top level (not inside `if`); use a conditional value
   (`cond ? x : none`) to draw only on some bars. `color` can be an expression, so the
   color may change bar by bar.
+- `glow 12` (Arabic `توهج`) puts a soft halo in the line's own color around a `line`, that many pixels on each side.
 - `mark` and `paint` may appear anywhere, usually inside an `if`.
 - Up to 32 `draw` and 32 `level` per script (16 and 8 before v0.7.1); more is an error. The chart's legend shows the
   values of the first 16 `draw`. For many levels or trend lines use `hline`, `new_line` and `new_label`: they never stop
@@ -666,6 +667,49 @@ let ready = htf_count(240) >= len
 a timeframe that has too little history (on a 15-minute chart of 5,000 bars there are about 52 daily bars). Each
 `htf_eval` runs once per run for each function and timeframe, and its work counts toward the script's limits.
 Arabic: `دالة_فريم_أعلى`, `عدد_فريم_أعلى`.
+
+### The smaller candles inside each bar (v0.8)
+`ltf(field, minutes, back = 0)` gives a **list** with one value for each smaller candle inside the bar, oldest first:
+on a 15-minute chart `ltf("close", 1)` holds the closes of its fifteen 1-minute candles. It is Via's
+`request.security_lower_tf`. `field` is `"time"`, `"open"`, `"high"`, `"low"`, `"close"` or `"volume"`, and the lists of
+one bar line up: item `k` of each belongs to the same small candle. `back = 1` is the bar before, and so on.
+
+```via
+indicator "Buying and selling inside each candle"
+input minutes = 5 "Smaller candles (minutes)"
+
+let o = ltf("open", minutes)
+let c = ltf("close", minutes)
+let v = ltf("volume", minutes)
+
+let delta = none
+if len(c) > 0 then
+  delta := 0
+  repeat k from 0 to len(c) - 1
+    if get(c, k) > get(o, k) then delta := delta + get(v, k)
+    if get(c, k) < get(o, k) then delta := delta - get(v, k)
+  end
+end
+draw delta name "Delta" as columns color delta >= 0 ? blue : rose
+```
+
+- **Minutes:** 1, 3, 5, 15, 30 or 60, written as a number or as a number input (`input minutes = 5`), because the
+  chart fetches those candles before the script runs. A script reads up to 2 smaller timeframes, as many fields as it likes.
+- **It has to fit inside the chart's bar:** 5 fits a 15-minute chart, 30 and 60 do not. The chart's own timeframe
+  gives a list of one. Otherwise the list is empty, with a warning. Charts in seconds have nothing smaller to read.
+- **Empty means unknown.** The list is empty (`len(...)` is 0) on bars older than the smaller candles there are, never
+  a part of a bar shown as if it were whole. The chart gives the newest 20,000 smaller candles of each timeframe at
+  most (about two weeks of 1-minute candles in a market open all day; fewer where the market has less), so larger
+  minutes reach further back. Always check `len` first; `get` of a missing item is an error.
+- **Quiet minutes have no candle.** A 15-minute bar may hold 13 one-minute candles, so go by `len`, or by `ltf("time", 1)`,
+  not by a fixed count.
+- **The newest bar is still forming:** its list grows as small candles open, and the last item changes until it closes.
+  Use `back = 1` for a finished bar. Alerts once per close see the closed bar's full list.
+- Works on the chart, in bar replay, in alerts, in Store products, in backtests of your own indicators and in deep backtests
+  of experts. Not in drawing tools or the market scanner, and only for the chart's own symbol (not with `other()`).
+  Inside a function run by `htf_eval` it reads the candles inside the higher-timeframe bar.
+
+Arabic: `فريم_أصغر`.
 
 ### Other symbols (v0.4)
 `other(symbol, field, back = 0)` reads another symbol's candles on the chart's timeframe: `field` is `"open"`, `"high"`,

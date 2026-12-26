@@ -1,0 +1,12 @@
+indicator "Volume Weighted Moving Average" overlay
+info id "library.vwma"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Classic study (public domain)"
+info source "https://ta-lib.org/functions/vwma.html"
+info license "MIT"
+info description "Moving average where bars with more volume count more."
+
+input length = 20 "Length" 1..500
+let v = sum(volume, length)
+draw v > 0 ? sum(close * volume, length) / v : none name "VWMA" color blue width 2

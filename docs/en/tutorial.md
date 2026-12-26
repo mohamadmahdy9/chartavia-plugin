@@ -177,6 +177,25 @@ if london and not prev(london) then mark below "London" color sky
 - `in_session(800, 1700, 0)` is `yes` from 08:00 to 17:00 at UTC+0. `hour(2)`, `weekday(2)` read the bar's
   time at UTC+2 (weekday 1 = Monday).
 
+### The smaller candles inside each candle
+
+```via
+indicator "Close inside the candle"
+
+let c = ltf("close", 1)
+let ups = 0
+if len(c) > 1 then
+  repeat k from 1 to len(c) - 1
+    if get(c, k) > get(c, k - 1) then ups := ups + 1
+  end
+end
+draw len(c) > 1 ? 100 * ups / (len(c) - 1) : none name "Rising minutes %"
+```
+
+- On a 15-minute chart `ltf("close", 1)` is the list of the closes of the 1-minute candles inside each candle, oldest first.
+  It also reads `"time"`, `"open"`, `"high"`, `"low"` and `"volume"`, and 1, 3, 5, 15, 30 or 60 minutes.
+- The list is empty on old candles that the smaller timeframe does not reach, so check `len(c)` before `get`.
+
 ### Another symbol on the same chart
 
 ```via

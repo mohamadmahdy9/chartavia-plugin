@@ -206,6 +206,29 @@ if london and not prev(london) then mark below "London" color sky
 - تكون `in_session(800, 1700, 0)` بقيمة `yes` من 8 صباحًا حتى 5 مساءً بتوقيت UTC+0. و`hour(2)` و`weekday(2)` يقرآن وقت
   الشمعة بتوقيت UTC+2 (يبدأ الأسبوع بالاثنين = 1).
 
+### الشموع الأصغر داخل كل شمعة
+
+</div>
+
+```via
+indicator "Close inside the candle"
+
+let c = ltf("close", 1)
+let ups = 0
+if len(c) > 1 then
+  repeat k from 1 to len(c) - 1
+    if get(c, k) > get(c, k - 1) then ups := ups + 1
+  end
+end
+draw len(c) > 1 ? 100 * ups / (len(c) - 1) : none name "Rising minutes %"
+```
+
+<div dir="rtl">
+
+- على شارت 15 دقيقة تعطي `ltf("close", 1)` قائمة بإغلاقات شموع الدقيقة داخل كل شمعة، من الأقدم إلى الأحدث. وتقرأ أيضًا
+  `"time"` و`"open"` و`"high"` و`"low"` و`"volume"`، على 1 أو 3 أو 5 أو 15 أو 30 أو 60 دقيقة.
+- تكون القائمة فارغة في الشموع القديمة التي لا يصل إليها الإطار الأصغر، فافحص `len(c)` قبل `get`.
+
 ### رمز آخر على الشارت نفسه
 
 </div>

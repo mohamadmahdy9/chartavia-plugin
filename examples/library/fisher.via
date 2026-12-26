@@ -1,0 +1,24 @@
+indicator "Fisher Transform"
+info id "library.fisher"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "John F. Ehlers"
+info source "https://www.mesasoftware.com/papers/UsingTheFisherTransform.pdf"
+info license "MIT"
+info description "Turns the place of price inside its recent range into a sharp curve, so turning points stand out."
+
+input length = 10 "Length" 2..200
+keep v = 0
+keep f = 0
+keep trig = none
+let hh = highest(median, length)
+let ll = lowest(median, length)
+if hh >= ll then
+  v := 0.66 * ((hh > ll ? (median - ll) / (hh - ll) : 0.5) - 0.5) + 0.67 * v
+  v := v > 0.99 ? 0.999 : v < -0.99 ? -0.999 : v
+  trig := f
+  f := 0.5 * log((1 + v) / (1 - v)) + 0.5 * f
+end
+draw hh >= ll ? f : none name "Fisher" color blue width 2
+draw trig name "Trigger" color rose
+level 0 color fade(gray, 0.5)

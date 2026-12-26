@@ -1,0 +1,17 @@
+indicator "Williams Vix Fix"
+info id "library.vix-fix"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "Larry Williams"
+info source "https://easylanguagemastery.com/indicators/will-a-synthetic-vix-help-your-trading/"
+info license "MIT"
+info description "How far the low has dropped below the highest recent close. Tall columns mark fear, which often shows near bottoms."
+
+input length = 22 "Length" 2..200
+input band = 20 "Band length" 5..200
+input dev = 2 "Band deviations" 0.5..5
+let top = highest(close, length)
+let v = top > 0 ? (top - low) / top * 100 : none
+let (upper, mid, lower) = bands(v, band, dev)
+draw v name "Vix Fix" as columns color v >= upper ? gold : fade(blue, 0.5)
+draw upper name "Upper band" color rose

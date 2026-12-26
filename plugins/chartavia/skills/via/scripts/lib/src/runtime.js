@@ -3,10 +3,12 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.defaultMaxMs = exports.defaultMaxOps = exports.MAX_MARKS = void 0;
 exports.inputsOf = inputsOf;
 exports.barOfPoint = barOfPoint;
+exports.waitsForClose = waitsForClose;
 exports.run = run;
 const builtins_1 = require("./builtins");
 const check_1 = require("./check");
 const errors_1 = require("./errors");
+const lower_1 = require("./lower");
 const other_1 = require("./other");
 const htf_1 = require("./htf");
 const feed_1 = require("./feed");
@@ -144,21 +146,79 @@ exports.defaultMaxOps = defaultMaxOps;
 /** The default time limit (ms) for a run over `n` bars. */
 const defaultMaxMs = (n) => Math.min(6000, Math.max(1500, 1000 + n * 0.1));
 exports.defaultMaxMs = defaultMaxMs;
-function run(p, input, opts = {}) {
-    const n = input.length;
-    const bars = {
-        time: input.map((b) => b.time), open: input.map((b) => b.open), high: input.map((b) => b.high),
-        low: input.map((b) => b.low), close: input.map((b) => b.close), volume: input.map((b) => b.volume ?? 0),
+const toColumns = (input) => ({
+    time: input.map((b) => b.time), open: input.map((b) => b.open), high: input.map((b) => b.high),
+    low: input.map((b) => b.low), close: input.map((b) => b.close), volume: input.map((b) => b.volume ?? 0),
+});
+/** Whether a script holds back on the newest bar because it may still be forming (`not last`). */
+function waitsForClose(p) {
+    let found = false;
+    const walk = (x) => {
+        if (found || !x || typeof x !== "object")
+            return;
+        if (Array.isArray(x)) {
+            x.forEach(walk);
+            return;
+        }
+        const e = x;
+        if (e.k === "un" && e.op === "not" && e.e?.k === "name" && (0, check_1.resolveSeries)(e.e.name ?? "") === "last") {
+            found = true;
+            return;
+        }
+        Object.values(x).forEach(walk);
     };
+    walk(p.body);
+    return found;
+}
+/** A copy of script state (lists, maps, records), keeping two names for one list two names for one list. */
+function copyOf(v, seen) {
+    if (v === null || typeof v !== "object")
+        return v;
+    const had = seen.get(v);
+    if (had)
+        return had;
+    if (Array.isArray(v)) {
+        const out = new Array(v.length);
+        seen.set(v, out);
+        for (let k = 0; k < v.length; k++) {
+            const x = v[k];
+            out[k] = x !== null && typeof x === "object" ? copyOf(x, seen) : x;
+        }
+        return out;
+    }
+    if (v instanceof Map) {
+        const out = v instanceof builtins_1.ViaMap ? new builtins_1.ViaMap() : new Map();
+        seen.set(v, out);
+        for (const [k, x] of v)
+            out.set(k, copyOf(x, seen));
+        return out;
+    }
+    if (v instanceof Set) {
+        const out = new Set(v);
+        seen.set(v, out);
+        return out;
+    }
+    const out = {};
+    seen.set(v, out);
+    for (const k in v) {
+        const x = v[k];
+        out[k] = x !== null && typeof x === "object" ? copyOf(x, seen) : x;
+    }
+    return out;
+}
+function run(p, input, opts = {}) {
+    const bars = Array.isArray(input) ? toColumns(input) : input;
+    let n = bars.time.length; // grows with `ahead`
     const sym = typeof opts.symbol === "string" ? opts.symbol.trim().toUpperCase().slice(0, 40) : "";
     // Default limits grow with the number of bars (deep 1-minute history): 5 million operations and 1.5 s up to 5,000
     // bars, then 1,000 operations and 0.1 ms more per bar, at most 40 million operations and 6 s.
     const maxOps = opts.maxOps ?? (0, exports.defaultMaxOps)(n), maxMs = opts.maxMs ?? (0, exports.defaultMaxMs)(n);
     const started = Date.now();
+    let endAt = started + maxMs, opsEnd = maxOps;
     let ops = 0;
-    const warnings = [];
+    let warnings = [];
     // ---------- setup ----------
-    const env = new Map();
+    let env = new Map();
     const hist = new Map();
     const keeps = new Set();
     const lets = [];
@@ -250,16 +310,16 @@ function run(p, input, opts = {}) {
     collect(p.body);
     const plots = [];
     const levels = [];
-    const marks = [];
-    const paints = [];
-    const alerts = [];
-    const objects = new Map(); // insertion order = creation order
-    const perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [], heat: [], hbar: [], mark: [] };
+    let marks = [];
+    let paints = [];
+    let alerts = [];
+    let objects = new Map(); // insertion order = creation order
+    let perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [], heat: [], hbar: [], mark: [] };
     // A drawing tool keeps only what it draws on the last bar (the bars before it only build up series values).
     const tool = p.kind === "tool";
     let nextId = 1;
     const newState = (where, size) => ({ where, size, cells: new Map(), styles: new Map(), merges: new Map() });
-    const panelStates = [newState("top_right")];
+    let panelStates = [newState("top_right")];
     const MAX_TOTAL_CELLS = objects_1.MAX_CELLS.rows * objects_1.MAX_CELLS.cols;
     // A panel id that new_panel() never returned writes nowhere (fail would stop scripts that skip new_panel on some bars).
     const ps = (id) => panelStates[id];
@@ -400,11 +460,11 @@ function run(p, input, opts = {}) {
     };
     const draws = p.body.filter((s) => s.k === "draw");
     draws.forEach((d, k) => plots.push({
-        name: d.label ?? `plot ${k + 1}`, style: d.style, width: d.width, color: DEFAULT_COLORS[k % DEFAULT_COLORS.length],
-        values: new Array(n).fill(null), colors: new Array(n).fill(null),
+        name: d.label ?? `plot ${k + 1}`, style: d.style, width: d.width, ...(d.glow ? { glow: d.glow } : {}), color: DEFAULT_COLORS[k % DEFAULT_COLORS.length],
+        values: new Array(opts.reportOnly ? 0 : n).fill(null), colors: new Array(opts.reportOnly ? 0 : n).fill(null),
     }));
     // per-call-site state, keyed by call path
-    const state = new Map();
+    let state = new Map();
     // ---------- other symbols (other()) ----------
     const otherData = new Map();
     for (const [k, list] of Object.entries(opts.others ?? {}))
@@ -436,6 +496,62 @@ function run(p, input, opts = {}) {
         const b = list[j];
         const v = field === "volume" ? b.volume ?? 0 : b[field];
         return typeof v === "number" && Number.isFinite(v) ? v : null;
+    };
+    // ---------- smaller candles (ltf()) ----------
+    const lowerCols = new Map();
+    for (const [k, l] of Object.entries(opts.lower ?? {})) {
+        const c = Array.isArray(l) ? toColumns(l) : l;
+        if (c?.time?.length)
+            lowerCols.set(Number(k), c);
+    }
+    const lowerWarned = new Set();
+    const lowerNote = (code, args) => {
+        if (!lowerWarned.has(`${code}${args.min}`)) {
+            lowerWarned.add(`${code}${args.min}`);
+            warnings.push((0, errors_1.makeError)(code, callPos, args));
+        }
+        return [];
+    };
+    let gaps = null;
+    /** The newest loaded bar is only the open of the next one (a finished replay candle): nothing has traded in it yet. */
+    let justOpened = false;
+    const ltfValue = (field, minV, backV) => {
+        if (field !== "open" && field !== "high" && field !== "low" && field !== "close" && field !== "volume" && field !== "time")
+            fx.fail("bad_other_field", { got: (0, objects_1.toText)(field) });
+        if (!(0, lower_1.isLowerMinutes)(minV))
+            fx.fail("ltf_minutes", { list: lower_1.LOWER_MINUTES.join(", ") });
+        const min = minV, name = field;
+        const at = i - (isNum(backV) ? Math.max(0, Math.trunc(backV)) : 0);
+        if (at < 0)
+            return [];
+        gaps ??= (0, lower_1.gapsOf)(bars.time);
+        if (!gaps.short)
+            return [];
+        const fit = (0, lower_1.lowerFit)(gaps.short, min);
+        if (fit === "same")
+            return [bars[name][at]];
+        if (fit === "no")
+            return lowerNote("ltf_not_lower", { min });
+        const c = lowerCols.get(min);
+        if (!c)
+            return lowerNote("ltf_missing", { min });
+        if (justOpened && at === n - 1)
+            return [];
+        const newest = at === n - 1, t = bars.time[at];
+        const [from, to] = (0, lower_1.barSpan)(bars.time, at, gaps, newest ? ahead.find((b) => b.time > t)?.time : undefined);
+        // Not all of this candle's smaller candles are there: none, rather than a part that looks whole.
+        if (c.time[0] > t)
+            return [];
+        const a = (0, lower_1.firstAt)(c.time, from), z = (0, lower_1.firstAt)(c.time, to);
+        if (z - a > objects_1.MAX_LIST)
+            return lowerNote("ltf_too_many", { min, max: objects_1.MAX_LIST.toLocaleString("en-US") });
+        ops += Math.ceil((z - a) / 10);
+        const col = c[name], out = new Array(z - a);
+        for (let k = a; k < z; k++) {
+            const v = col[k];
+            out[k - a] = typeof v === "number" && Number.isFinite(v) ? v : null;
+        }
+        return out;
     };
     // ---------- the developer's own feeds (feed()) ----------
     const feedData = new Map();
@@ -598,7 +714,7 @@ function run(p, input, opts = {}) {
             }
         }
         ops += Math.ceil(seen / 10);
-        if (ops > maxOps)
+        if (ops > opsEnd)
             (0, errors_1.fail)("op_limit", callPos);
     };
     const feedEventsSum = (nameV, backV, minV) => {
@@ -648,10 +764,12 @@ function run(p, input, opts = {}) {
     // ---------- trading ----------
     const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
     let i = 0;
+    /** Replay (`ahead`, `closed`): the newest loaded bar runs as an ordinary one, since more bars follow it. */
+    let holdLast = false;
     const tick = (pos) => {
-        if (++ops > maxOps)
+        if (++ops > opsEnd)
             (0, errors_1.fail)("op_limit", pos);
-        if ((ops & 0x3fff) === 0 && Date.now() - started > maxMs)
+        if ((ops & 0x3fff) === 0 && Date.now() > endAt)
             (0, errors_1.fail)("time_limit", pos);
     };
     const seriesValue = (name, k) => {
@@ -668,7 +786,7 @@ function run(p, input, opts = {}) {
             case "bar": return j;
             case "median": return (bars.high[j] + bars.low[j]) / 2;
             case "typical": return (bars.high[j] + bars.low[j] + bars.close[j]) / 3;
-            case "last": return j === n - 1;
+            case "last": return j === n - 1 && !holdLast;
         }
         return null;
     };
@@ -787,8 +905,8 @@ function run(p, input, opts = {}) {
             }
             // The function's own run shares this run's limits.
             const r = run((0, htf_1.htfProgram)(p, name, e), hb, {
-                inputs: opts.inputs, symbol: opts.symbol, htfRun: true,
-                maxOps: Math.max(1, maxOps - ops), maxMs: Math.max(1, maxMs - (Date.now() - started)),
+                inputs: opts.inputs, symbol: opts.symbol, lower: opts.lower, htfRun: true,
+                maxOps: Math.max(1, opsEnd - ops), maxMs: Math.max(1, endAt - Date.now()),
             });
             ops += r.ops;
             if (!r.ok)
@@ -882,7 +1000,7 @@ function run(p, input, opts = {}) {
         });
         callPos = e;
         const ctx = {
-            i, bars, st: s.st, fx, sym, other: otherValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, maxOps - ops),
+            i, bars, st: s.st, fx, sym, other: otherValue, ltf: ltfValue, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
             arg: (k) => views[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) },
             num: (v, what) => { if (v === null)
                 return null; if (typeof v !== "number")
@@ -949,6 +1067,11 @@ function run(p, input, opts = {}) {
                 case "draw": {
                     const pl = plots[draws.indexOf(s)];
                     const v = evalE(s.e, locals, path);
+                    if (opts.reportOnly) {
+                        if (s.color)
+                            evalE(s.color, locals, path);
+                        break;
+                    }
                     pl.values[i] = isNum(v) ? v : typeof v === "boolean" ? (v ? 1 : 0) : null;
                     if (s.color) {
                         const c = evalE(s.color, locals, path);
@@ -971,6 +1094,10 @@ function run(p, input, opts = {}) {
                     }
                     break;
                 case "mark":
+                    if (opts.reportOnly) {
+                        color(s.color, locals, builtins_1.COLORS.blue);
+                        break;
+                    }
                     marks.push({ bar: i, time: bars.time[i], where: s.where, text: s.text, color: color(s.color, locals, builtins_1.COLORS.blue) });
                     if (marks.length > exports.MAX_MARKS && !warnings.some((w) => w.code === "limit_marks"))
                         warnings.push((0, errors_1.makeError)("limit_marks", s));
@@ -980,12 +1107,13 @@ function run(p, input, opts = {}) {
                     break;
                 case "paint": {
                     const c = evalE(s.color, locals, path);
-                    if (typeof c === "string")
+                    if (typeof c === "string" && !opts.reportOnly)
                         paints.push({ bar: i, color: c });
                     break;
                 }
                 case "alert":
-                    alerts.push({ bar: i, time: bars.time[i], message: interp(s.msg, locals), src: s.msg });
+                    if (!opts.reportOnly)
+                        alerts.push({ bar: i, time: bars.time[i], message: interp(s.msg, locals), src: s.msg });
                     break;
                 case "if": {
                     let f = NEXT, done = false;
@@ -1064,7 +1192,168 @@ function run(p, input, opts = {}) {
         }
         return NEXT;
     };
+    // ---------- replay (`ahead`, `closed`) ----------
+    // The script's own run goes on candle by candle. At each one the newest-bar part (`last`) runs on a copy of
+    // everything the script holds, its answer is kept, and the copy is thrown away.
+    const replay = p.kind === "indicator" && !opts.reportOnly && !opts.htfRun && Array.isArray(input) && n > 0;
+    const closed = replay && !!opts.closed && waitsForClose(p);
+    const ahead = replay ? opts.ahead ?? [] : [];
+    const barOnce = () => { for (const nm of lets)
+        env.set(nm, null); exec(p.body, null); };
+    const settle = () => { for (const [nm, h] of hist)
+        h[i] = env.get(nm) ?? null; };
+    const load = (b) => {
+        bars.time.push(b.time);
+        bars.open.push(b.open);
+        bars.high.push(b.high);
+        bars.low.push(b.low);
+        bars.close.push(b.close);
+        bars.volume.push(b.volume ?? 0);
+        n++;
+        fresh();
+    };
+    const unload = () => { bars.time.pop(); bars.open.pop(); bars.high.pop(); bars.low.pop(); bars.close.pop(); bars.volume.pop(); n--; fresh(); };
+    /** What was worked out for the bars as they were. */
+    const fresh = () => { otherIdx.clear(); feedIdx.clear(); htfRuns.clear(); };
+    const grow = () => { for (const pl of plots)
+        while (pl.values.length < n) {
+            pl.values.push(null);
+            pl.colors.push(null);
+        } };
+    /** Runs bar `i` as the newest on a copy of the script's state and gives its answer; the state is left as it was. */
+    const asNewest = () => {
+        const kept = { env, state, objects, perType, panelStates, nextId, marks, paints, alerts, warnings, ops, ret };
+        const colors = plots.map((pl) => pl.color);
+        const seen = new Map();
+        const lens = [];
+        env = copyOf(env, seen);
+        state = new Map();
+        for (const [k, s] of kept.state) {
+            // The buffers only ever grow at their end: shared, and cut back afterwards.
+            state.set(k, { st: copyOf(s.st, seen), bufs: s.bufs.map((b) => { lens.push([b.vals, b.vals.length]); return { bar: b.bar, vals: b.vals }; }) });
+        }
+        objects = copyOf(objects, seen);
+        perType = copyOf(perType, seen);
+        panelStates = copyOf(panelStates, seen);
+        marks = [];
+        paints = [];
+        alerts = [];
+        warnings = [...warnings];
+        try {
+            barOnce();
+            return { marks, paints, alerts, warnings, colors: plots.map((pl) => pl.color), row: plots.map((pl) => [pl.values[i], pl.colors[i]]), ...finish() };
+        }
+        finally {
+            for (const [vals, len] of lens)
+                vals.length = len;
+            ({ env, state, objects, perType, panelStates, nextId, marks, paints, alerts, warnings, ops, ret } = kept);
+            plots.forEach((pl, k) => { pl.color = colors[k]; pl.values[i] = null; pl.colors[i] = null; });
+        }
+    };
+    const replayRun = () => {
+        holdLast = true;
+        for (i = 0; i < n - 1; i++) {
+            barOnce();
+            settle();
+        }
+        const gap = n > 1 ? Math.max(1, Math.min(...bars.time.slice(-6).map((t, k, a) => (k ? t - a[k - 1] : Infinity)))) : 60_000;
+        const of = (list, bar) => { let k = list.length; while (k && list[k - 1].bar >= bar)
+            k--; return list.slice(k); };
+        const before = (list) => list.filter((m) => m.bar < i);
+        /** The answer with the newest loaded bar as the last one shown; the script's own run then stands after that bar. */
+        const answer = () => {
+            grow();
+            if (!closed) {
+                holdLast = false;
+                let a;
+                try {
+                    a = asNewest();
+                }
+                finally {
+                    holdLast = true;
+                }
+                barOnce();
+                settle();
+                return a;
+            }
+            barOnce();
+            settle();
+            // The bar is finished, so the script reads it as an ordinary one, and the next candle has just opened at its close.
+            const at = i, row = plots.map((pl) => [pl.values[at], pl.colors[at]]);
+            const c = bars.close[at];
+            load({ time: bars.time[at] + gap, open: c, high: c, low: c, close: c, volume: 0 });
+            grow();
+            i = at + 1;
+            holdLast = false;
+            justOpened = true;
+            let a;
+            try {
+                a = asNewest();
+            }
+            finally {
+                holdLast = true;
+                justOpened = false;
+                unload();
+                i = at;
+                for (const pl of plots) {
+                    pl.values.length = n;
+                    pl.colors.length = n;
+                }
+            }
+            return { ...a, row, marks: of(marks, at), paints: of(paints, at), alerts: of(alerts, at) };
+        };
+        const first = answer();
+        const base = {
+            ok: true,
+            plots: plots.map((pl, k) => {
+                const values = pl.values.slice(0, n), colors = pl.colors.slice(0, n);
+                [values[n - 1], colors[n - 1]] = first.row[k];
+                return { ...pl, color: first.colors[k], values, colors };
+            }),
+            levels: [...levels],
+            marks: [...before(marks), ...first.marks].slice(-exports.MAX_MARKS),
+            paints: [...before(paints), ...first.paints], alerts: [...before(alerts), ...first.alerts],
+            drawings: first.drawings, panel: first.panel, ...(first.panels ? { panels: first.panels } : {}), warnings: first.warnings, ops,
+        };
+        if (!ahead.length)
+            return base;
+        const steps = [];
+        let drawn = new Map(first.drawings.map((d) => [d.id, d]));
+        let panelText = JSON.stringify([first.panel, first.panels]);
+        // Time of its own, and for each candle as much work as the whole run may do: a script near its limits still
+        // gives the candles that fit.
+        endAt = Date.now() + (opts.aheadMs ?? 2000);
+        try {
+            for (const b of ahead) {
+                if (Date.now() > endAt)
+                    break;
+                ops = 0;
+                opsEnd = maxOps;
+                const was = i;
+                const prev = { row: plots.map((pl) => [pl.values[was], pl.colors[was]]), marks: of(marks, was), paints: of(paints, was), alerts: of(alerts, was) };
+                load(b);
+                i = n - 1;
+                const a = answer();
+                const now = new Map(a.drawings.map((d) => [d.id, d]));
+                const text = JSON.stringify([a.panel, a.panels]);
+                steps.push({
+                    bar: i, time: b.time, prev, row: a.row, colors: a.colors, marks: a.marks, paints: a.paints, alerts: a.alerts,
+                    set: a.drawings.filter((d) => !same(drawn.get(d.id), d)), del: [...drawn.keys()].filter((id) => !now.has(id)),
+                    ...(text === panelText ? {} : { panel: a.panel, panels: a.panels ?? null }),
+                });
+                drawn = now;
+                panelText = text;
+            }
+        }
+        catch (x) {
+            if (!(x instanceof errors_1.ViaFail))
+                throw x; // out of time or work: the candles so far stand
+        }
+        return { ...base, ahead: steps };
+    };
     try {
+        if (closed || ahead.length)
+            return replayRun();
         // A drawing tool keeps only what the newest bar draws; when nothing needs the bars before, only that bar runs.
         for (i = tool && n > 0 && lastBarOnly(p) ? n - 1 : 0; i < n; i++) {
             for (const nm of lets)
@@ -1084,6 +1373,19 @@ function run(p, input, opts = {}) {
     }
     const collected = opts.htfRun ? { collected: hist.get(htf_1.HTF_VALUE) ?? [] } : {};
     return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars), ...collected };
+}
+/** Whether two drawings are the same in every part. */
+function same(a, b) {
+    if (!a)
+        return false;
+    const x = a, y = b;
+    for (const k in y)
+        if (x[k] !== y[k] && JSON.stringify(x[k]) !== JSON.stringify(y[k]))
+            return false;
+    for (const k in x)
+        if (!(k in y))
+            return false;
+    return true;
 }
 // ---------- backtester ----------
 function newBacktest(o, n, magnify) {

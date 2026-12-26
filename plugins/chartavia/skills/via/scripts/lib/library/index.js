@@ -15,6 +15,7 @@ exports.LIBRARY_AUTHOR = "Chartavia Library";
 exports.LIBRARY_LICENSE = "MIT";
 const CS = "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays";
 const WP = "https://en.wikipedia.org/wiki";
+const TL = "https://ta-lib.org/functions";
 /** The full Via source of a library script, header and `info` lines included. */
 function librarySource(s) {
     const q = (v) => v.replace(/"/g, "'");
@@ -354,6 +355,211 @@ end
 if trend == -1 and prev(trend) == 1 then
   mark above "▼" color blue
   alert "SuperTrend turned down at {close}"
+end
+` },
+    // Ported from the author's own open-source script (MPL-2.0, sent to us by the author); see NOTICE.md
+    { id: "rmi-trend", category: "trend", overlay: true, ...v1,
+        titleEn: "RMI Trend", titleAr: "اتجاه الزخم RMI",
+        summaryEn: "Follows momentum from RSI and money flow together: a glowing line under price while buyers lead and above it while sellers lead, coloured candles, and a buy or sell mark when the side changes.",
+        summaryAr: "يتابع الزخم من RSI وتدفق الأموال معًا: خط متوهج تحت السعر حين تكون الغلبة للمشترين وفوقه حين تكون للبائعين، وشموع ملوّنة، وعلامة شراء أو بيع عند تبدّل الاتجاه.",
+        credit: "TZack88", source: "https://www.tradingview.com/script/rtD9lc5D-RMI-Trend-Sniper/",
+        body: `
+input momentumLength = 14 "Momentum length" 2..200 group "Momentum"
+input upperLevel = 65 "Upper level" 50..95 group "Momentum"
+input lowerLevel = 30 "Lower level" 5..50 group "Momentum"
+
+input averageLength = 20 "Average length" 2..300 group "Trend line"
+input atrLength = 50 "ATR length" 1..300 group "Trend line"
+input bandWidth = 2 "Band width (ATRs)" 0.1..10 group "Trend line"
+input showLine = yes "Show line" group "Trend line"
+input lineUp = #22d3ee "Line colour, up" group "Trend line"
+input lineDown = #ff4d6d "Line colour, down" group "Trend line"
+
+input colourCandles = yes "Colour candles" group "Candles and marks"
+input candleUp = #26a65b "Up colour (candles and BUY)" group "Candles and marks"
+input candleDown = #e03c3c "Down colour (candles and SELL)" group "Candles and marks"
+
+# Momentum: the middle of RSI and money flow, or RSI alone when there is no volume
+let strength = rsi(close, momentumLength)
+let flow = mfi(momentumLength)
+let windowVolume = sum(volume, momentumLength)
+let momentumNow = windowVolume > 0 ? (strength + flow) / 2 : strength
+
+# Average of candle middles, where a wide candle counts more than a narrow one
+let range = high - low
+let rangeTotal = sum(range, averageLength)
+let weightedTotal = sum(median * range, averageLength)
+let plainAverage = avg(median, averageLength)
+let base = rangeTotal > 0 ? weightedTotal / rangeTotal : plainAverage
+let noise = atr(atrLength)
+
+# Side: 1 up, -1 down, 0 before the first turn.
+# It waits until the average and the ATR have enough candles.
+let ready = noise >= 0 and abs(base) >= 0
+let fast = ema(close, 5)
+let fastStep = change(fast)
+let brokeUp = crossup(momentumNow, upperLevel)
+keep side = 0
+if ready and brokeUp and fastStep > 0 then
+  side := 1
+elif ready and momentumNow < lowerLevel and fastStep < 0 then
+  side := -1
+end
+let sideBefore = either(prev(side), 0)
+let turnedUp = side == 1 and sideBefore != 1
+let turnedDown = side == -1 and sideBefore != -1
+
+# The line sits a band away from the average: below it when up, above it when down
+let trendLine = side == 0 ? none : base - side * bandWidth * noise
+let lineColour = side == 1 ? lineUp : lineDown
+draw showLine ? trendLine : none name "RMI Trend" color lineColour width 2 glow 12
+
+if colourCandles and side != 0 then paint side == 1 ? candleUp : candleDown
+
+# One mark and one alert at each turn, half an ATR outside the line
+if turnedUp then
+  marker(bar, trendLine - noise / 2, "up", 12, candleUp, "BUY", true)
+  alert "RMI Trend turned up at {close}"
+end
+if turnedDown then
+  marker(bar, trendLine + noise / 2, "down", 12, candleDown, "SELL", true)
+  alert "RMI Trend turned down at {close}"
+end
+` },
+    { id: "atr-fibonacci-trend", category: "trend", overlay: true, ...v1,
+        titleEn: "ATR Fibonacci Trend", titleAr: "اتجاه فيبوناتشي مع ATR",
+        summaryEn: "A trend channel of a moving average and ATR, with a Fibonacci pullback zone inside it (0.618 to 0.786), a forward projection and a panel of four timeframes.",
+        summaryAr: "قناة اتجاه من متوسط متحرك وATR، وبداخلها منطقة ارتداد فيبوناتشي (من 0.618 إلى 0.786)، مع امتداد للأمام ولوحة لأربعة أطر زمنية.",
+        credit: "BigBeluga", source: "https://www.tradingview.com/script/16toJPAD-ATR-Fibonacci-Trend-Envelopes-BigBeluga/",
+        body: `
+input ma_type = "EMA" "Average type" options "EMA|SMA|WMA|Hull|Wilder" group "Trend"
+input length = 50 "Average length" 2..300 group "Trend"
+input atr_len = 50 "ATR length" 2..300 group "Trend"
+input mult = 2 "ATR multiple" 0.2..10 group "Trend"
+input near = 0.618 "Zone starts at" 0..1 group "Fibonacci zone"
+input far = 0.786 "Zone ends at" 0..1 group "Fibonacci zone"
+input ahead = 5 "Projection, bars" 0..100 group "Projection"
+input slope_len = 10 "Projection slope, bars" 1..100 group "Projection"
+input show_panel = yes "Show the panel" group "Panel"
+input place = "Top right" "Panel place" options "Top right|Top left|Bottom right|Bottom left" group "Panel"
+input tf2 = 0 "Timeframe 2, minutes (0 = automatic)" 0..43200 group "Panel"
+input tf3 = 0 "Timeframe 3, minutes (0 = automatic)" 0..43200 group "Panel"
+input tf4 = 0 "Timeframe 4, minutes (0 = automatic)" 0..43200 group "Panel"
+
+fn base_line()
+  let e = ema(close, length)
+  let s = avg(close, length)
+  let w = wma(close, length)
+  let h = hull(close, length)
+  let r = smooth(close, length)
+  return ma_type == "EMA" ? e : ma_type == "SMA" ? s : ma_type == "WMA" ? w : ma_type == "Hull" ? h : r
+end
+
+# 1 = up, -1 = down; 2 or -2 when the close is also inside the zone; 0 = no trend yet
+fn state()
+  let b = base_line()
+  let w = mult * atr(atr_len)
+  let up = either(bars_since(close > b + w), 1000000)
+  let dn = either(bars_since(close < b - w), 1000000)
+  if up == dn then
+    return 0
+  end
+  let d = up < dn ? 1 : -1
+  let p1 = b + d * w * (1 - 2 * near)
+  let p2 = b + d * w * (1 - 2 * far)
+  return close <= max(p1, p2) and close >= min(p1, p2) ? 2 * d : d
+end
+
+let st = state()
+let base = base_line()
+let wide = mult * atr(atr_len)
+let dir = sign(st)
+let on = dir != 0
+# 0 is the envelope on the trend's side, 1 is the opposite envelope, where the trend ends
+let l50 = on ? base : none
+let l618 = on ? base + dir * wide * (1 - 2 * near) : none
+let l786 = on ? base + dir * wide * (1 - 2 * far) : none
+let l100 = on ? base - dir * wide : none
+let l0 = on ? base + dir * wide : none
+let tint = dir == 1 ? blue : rose
+let turned = on and prev(dir) != dir
+
+draw l100 name "Trend line 1.0" color turned ? none : tint width 2
+draw l0 name "Outer edge" color turned ? none : fade(tint, 0.35)
+draw l50 name "Middle 0.5" color turned ? none : fade(tint, 0.5)
+
+# The zone gets stronger as the price comes closer to its middle
+if on then
+  let mid = (l618 + l786) / 2
+  let closeness = clamp(1 - abs(close - mid) / (2 * wide), 0, 1)
+  heat(bar, min(l618, l786), max(l618, l786), 0.08 + 0.3 * closeness, 1, tint)
+end
+
+let first = turned and either(prev(dir), 0) != 0
+if first and dir == 1 then
+  mark below "▲" color blue
+  alert "ATR Fibonacci Trend turned up at {close}"
+end
+if first and dir == -1 then
+  mark above "▼" color rose
+  alert "ATR Fibonacci Trend turned down at {close}"
+end
+let in_zone = abs(st) == 2
+let entered = in_zone and not either(prev(in_zone), no) and not turned
+if entered then
+  alert "Price entered the Fibonacci zone at {close}"
+end
+
+# Projection: each level carried forward at the average's recent slope
+let slope = either(change(base, slope_len), 0) / slope_len
+keep parts = list()
+if last then
+  erase(parts)
+  if on and ahead > 0 then
+    let go = slope * ahead
+    push(parts, new_line(bar, l50, bar + ahead, l50 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l618, bar + ahead, l618 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l786, bar + ahead, l786 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l100, bar + ahead, l100 + go, tint, 2, "dotted"))
+    push(parts, new_label(bar + ahead, l50 + go, "0.5", none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l618 + go, to_text(near), none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l786 + go, to_text(far), none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l100 + go, "1.0", none, "above", tint, "small"))
+  end
+end
+
+fn tf_name(m)
+  if m >= 1440 then
+    return to_text(round(m / 1440, 1)) + "D"
+  elif m >= 60 then
+    return to_text(round(m / 60, 1)) + "h"
+  end
+  return to_text(m) + "m"
+end
+
+# The chart's timeframe, then three higher ones on their last finished bar
+let m1 = bar_minutes()
+let m2 = max(m1, tf2 > 0 ? tf2 : m1 * 2)
+let m3 = max(m1, tf3 > 0 ? tf3 : m1 * 4)
+let m4 = max(m1, tf4 > 0 ? tf4 : m1 * 8)
+if show_panel then
+  panel(place == "Top right" ? "top_right" : place == "Top left" ? "top_left" : place == "Bottom right" ? "bottom_right" : "bottom_left", "small")
+  let s2 = htf_eval(m2, state)
+  let s3 = htf_eval(m3, state)
+  let s4 = htf_eval(m4, state)
+  if last then
+    let names = list(m1, m2, m3, m4)
+    let states = list(st, s2, s3, s4)
+    cell(0, 0, "Timeframe", gray)
+    cell(0, 1, "Trend", gray)
+    cell(0, 2, "Zone", gray)
+    repeat i from 0 to 3
+      let v = either(get(states, i), 0)
+      cell(i + 1, 0, tf_name(get(names, i)), white)
+      cell(i + 1, 1, v > 0 ? "Up" : v < 0 ? "Down" : "-", v > 0 ? blue : v < 0 ? rose : gray)
+      cell(i + 1, 2, abs(v) == 2 ? "Inside" : "-", abs(v) == 2 ? gold : gray)
+    end
+  end
 end
 ` },
     { id: "ichimoku", category: "trend", overlay: true, ...v1,
@@ -760,5 +966,217 @@ input length = 20 "Average length" 1..500
 let va = avg(volume, length)
 draw volume name "Volume" as columns color volume > va ? fade(white, 0.6) : fade(blue, 0.5)
 draw va name "Average" color gold
+` },
+    // ---------------------------------------------------------------- open library, batch 1 (2026-12-23)
+    { id: "vwma", category: "averages", overlay: true, ...v1,
+        titleEn: "Volume Weighted Moving Average", titleAr: "المتوسط المتحرك الموزون بالحجم (VWMA)",
+        summaryEn: "Moving average where bars with more volume count more.",
+        summaryAr: "متوسط متحرك يزيد فيه وزن الشمعة كلما زاد حجم تداولها.",
+        credit: "Classic study (public domain)", source: `${TL}/vwma.html`,
+        body: `
+input length = 20 "Length" 1..500
+let v = sum(volume, length)
+draw v > 0 ? sum(close * volume, length) / v : none name "VWMA" color blue width 2
+` },
+    { id: "mcginley", category: "averages", overlay: true, ...v1,
+        titleEn: "McGinley Dynamic", titleAr: "متوسط ماكغينلي الديناميكي",
+        summaryEn: "A moving line that speeds up or slows down with the market, so it hugs price better than a fixed average.",
+        summaryAr: "خط متحرك يسرع ويبطئ مع حركة السوق، فيلتصق بالسعر أكثر من المتوسط الثابت.",
+        credit: "John R. McGinley", source: `${TL}/mcgd.html`,
+        body: `
+input length = 14 "Length" 1..500
+keep md = none
+if either(md, 0) == 0 then
+  md := close
+else
+  md := md + (close - md) / max(length * pow(close / md, 4), 1)
+end
+draw md name "McGinley" color blue width 2
+` },
+    { id: "t3-average", category: "averages", overlay: true, ...v1,
+        titleEn: "T3 Moving Average", titleAr: "متوسط T3",
+        summaryEn: "Six chained EMAs combined into a very smooth line with little lag.",
+        summaryAr: "ستة متوسطات أسية متتابعة تُدمج في خط شديد النعومة قليل التأخر.",
+        credit: "Tim Tillson", source: `${TL}/t3.html`,
+        body: `
+input length = 5 "Length" 1..200
+input v = 0.7 "Volume factor" 0..1
+let e1 = ema(close, length)
+let e2 = ema(e1, length)
+let e3 = ema(e2, length)
+let e4 = ema(e3, length)
+let e5 = ema(e4, length)
+let e6 = ema(e5, length)
+let c1 = -v * v * v
+let c2 = 3 * v * v + 3 * v * v * v
+let c3 = -6 * v * v - 3 * v - 3 * v * v * v
+let c4 = 1 + 3 * v + v * v * v + 3 * v * v
+draw c1 * e6 + c2 * e5 + c3 * e4 + c4 * e3 name "T3" color blue width 2
+` },
+    { id: "linear-regression", category: "channels", overlay: true, ...v1,
+        titleEn: "Linear Regression Channel", titleAr: "قناة الانحدار الخطي",
+        summaryEn: "The end of the best-fit straight line through the last N closes, with bands at a chosen distance from the fit.",
+        summaryAr: "نهاية أفضل خط مستقيم يمر بآخر N إغلاق، مع نطاقين على بُعد تختاره من الخط.",
+        credit: "Classic statistics (public domain)", source: `${TL}/linearreg.html`,
+        body: `
+input length = 50 "Length" 3..500
+input k = 2 "Deviations" 0.1..10
+let a = avg(close, length)
+let w = wma(close, length)
+let sd = stdev(close, length)
+let slope = (w - a) * 6 / (length - 1)
+let mid = 3 * w - 2 * a
+let err = sqrt(max(sd * sd - slope * slope * (length * length - 1) / 12, 0))
+draw mid + k * err name "Upper" color blue
+draw mid name "Regression" color gray
+draw mid - k * err name "Lower" color blue
+` },
+    { id: "alligator", category: "trend", overlay: true, ...v1,
+        titleEn: "Alligator", titleAr: "التمساح (Alligator)",
+        summaryEn: "Three smoothed averages shifted forward: jaw, teeth and lips. Tangled lines mean no trend; spread lines mean a trend.",
+        summaryAr: "ثلاثة متوسطات منعّمة مزاحة إلى الأمام: الفك والأسنان والشفاه. تشابكها يعني غياب الاتجاه، وتباعدها يعني وجود اتجاه.",
+        credit: "Bill Williams", source: `${TL}/alligator.html`,
+        body: `
+input jaw = 13 "Jaw" 1..200
+input teeth = 8 "Teeth" 1..200
+input lips = 5 "Lips" 1..200
+draw prev(smooth(median, jaw), 8) name "Jaw" color blue width 2
+draw prev(smooth(median, teeth), 5) name "Teeth" color rose
+draw prev(smooth(median, lips), 3) name "Lips" color mint
+` },
+    { id: "chande-kroll", category: "trend", overlay: true, ...v1,
+        titleEn: "Chande Kroll Stop", titleAr: "وقف تشاندي وكرول",
+        summaryEn: "Two trailing lines set an ATR distance from recent highs and lows, often used to place stops.",
+        summaryAr: "خطان متحركان على مسافة من ATR عن أحدث القمم والقيعان، يُستعملان كثيرًا لتحديد مكان الوقف.",
+        credit: "Tushar Chande and Stanley Kroll", source: `${TL}/cksp.html`,
+        body: `
+input length = 10 "ATR length" 1..200
+input mult = 1 "ATR multiple" 0.1..20
+input smoothing = 9 "Stop length" 1..200
+let a = atr(length)
+draw highest(highest(high, length) - mult * a, smoothing) name "High stop" color blue
+draw lowest(lowest(low, length) + mult * a, smoothing) name "Low stop" color rose
+` },
+    { id: "fisher", category: "momentum", ...v1,
+        titleEn: "Fisher Transform", titleAr: "تحويل فيشر",
+        summaryEn: "Turns the place of price inside its recent range into a sharp curve, so turning points stand out.",
+        summaryAr: "يحوّل موضع السعر داخل مداه الأخير إلى منحنى حاد، فتظهر نقاط الانعطاف بوضوح.",
+        credit: "John F. Ehlers", source: "https://www.mesasoftware.com/papers/UsingTheFisherTransform.pdf",
+        body: `
+input length = 10 "Length" 2..200
+keep v = 0
+keep f = 0
+keep trig = none
+let hh = highest(median, length)
+let ll = lowest(median, length)
+if hh >= ll then
+  v := 0.66 * ((hh > ll ? (median - ll) / (hh - ll) : 0.5) - 0.5) + 0.67 * v
+  v := v > 0.99 ? 0.999 : v < -0.99 ? -0.999 : v
+  trig := f
+  f := 0.5 * log((1 + v) / (1 - v)) + 0.5 * f
+end
+draw hh >= ll ? f : none name "Fisher" color blue width 2
+draw trig name "Trigger" color rose
+level 0 color fade(gray, 0.5)
+` },
+    { id: "schaff", category: "momentum", ...v1,
+        titleEn: "Schaff Trend Cycle", titleAr: "دورة شاف للاتجاه (STC)",
+        summaryEn: "MACD passed twice through a stochastic: a fast 0 to 100 cycle that shows trend turns early.",
+        summaryAr: "ماكد يمر مرتين في معادلة ستوكاستيك: دورة سريعة من 0 إلى 100 تُظهر تحوّل الاتجاه مبكرًا.",
+        credit: "Doug Schaff", source: `${TL}/stc.html`,
+        body: `
+input fast = 23 "Fast" 2..200
+input slow = 50 "Slow" 3..400
+input cycle = 10 "Cycle" 2..100
+keep k1 = 0
+keep d1 = none
+keep k2 = 0
+keep d2 = none
+let m = ema(close, fast) - ema(close, slow)
+let lo1 = lowest(m, cycle)
+let hi1 = highest(m, cycle)
+if hi1 >= lo1 then
+  if hi1 > lo1 then k1 := (m - lo1) / (hi1 - lo1) * 100
+  d1 := either(d1, k1) + 0.5 * (k1 - either(d1, k1))
+end
+let lo2 = lowest(d1, cycle)
+let hi2 = highest(d1, cycle)
+if hi2 >= lo2 then
+  if hi2 > lo2 then k2 := (d1 - lo2) / (hi2 - lo2) * 100
+  d2 := either(d2, k2) + 0.5 * (k2 - either(d2, k2))
+end
+draw d2 name "STC" color blue width 2
+level 75 color fade(gray, 0.5)
+level 25 color fade(gray, 0.5)
+` },
+    { id: "kst", category: "momentum", ...v1,
+        titleEn: "Know Sure Thing (KST)", titleAr: "مؤشر KST",
+        summaryEn: "Four smoothed rates of change, short to long, added with growing weights into one momentum line.",
+        summaryAr: "أربعة معدلات تغيّر منعّمة من القصير إلى الطويل، تُجمع بأوزان متزايدة في خط زخم واحد.",
+        credit: "Martin Pring", source: `${CS}/technical-indicators/prings-know-sure-thing-kst`,
+        body: `
+input signal = 9 "Signal length" 1..100
+let k = avg(pct(close, 10), 10) + 2 * avg(pct(close, 15), 10) + 3 * avg(pct(close, 20), 10) + 4 * avg(pct(close, 30), 15)
+draw k name "KST" color blue width 2
+draw avg(k, signal) name "Signal" color rose
+level 0 color fade(gray, 0.5)
+` },
+    { id: "squeeze", category: "volatility", ...v1,
+        titleEn: "Volatility Squeeze", titleAr: "انضغاط التذبذب",
+        summaryEn: "Shows when Bollinger bands sit inside a Keltner channel (a quiet market), with a momentum histogram for the move that follows.",
+        summaryAr: "يُظهر دخول نطاقات بولينجر داخل قناة كيلتنر، أي هدوء السوق، مع أعمدة زخم للحركة التي تليه.",
+        credit: "John Carter", source: `${CS}/technical-indicators/ttm-squeeze`,
+        body: `
+input length = 20 "Length" 5..200
+input bb = 2 "Bollinger deviations" 0.5..5
+input kc = 1.5 "Channel ATR multiple" 0.5..5
+let (upper, mid, lower) = bands(close, length, bb)
+let r = avg(true_range(), length) * kc
+let on = upper < mid + r and lower > mid - r
+let x = close - ((highest(high, length) + lowest(low, length)) / 2 + mid) / 2
+let mom = 3 * wma(x, length) - 2 * avg(x, length)
+draw mom name "Momentum" as columns color mom >= 0 ? fade(blue, 0.3) : fade(rose, 0.3)
+draw mid > 0 ? 0 : none name "Squeeze" as dots color on ? gold : fade(gray, 0.5)
+` },
+    { id: "vix-fix", category: "volatility", ...v1,
+        titleEn: "Williams Vix Fix", titleAr: "مؤشر الخوف لويليامز (Vix Fix)",
+        summaryEn: "How far the low has dropped below the highest recent close. Tall columns mark fear, which often shows near bottoms.",
+        summaryAr: "مقدار هبوط القاع عن أعلى إغلاق حديث. الأعمدة العالية علامة خوف، وتظهر كثيرًا قرب القيعان.",
+        credit: "Larry Williams", source: "https://easylanguagemastery.com/indicators/will-a-synthetic-vix-help-your-trading/",
+        body: `
+input length = 22 "Length" 2..200
+input band = 20 "Band length" 5..200
+input dev = 2 "Band deviations" 0.5..5
+let top = highest(close, length)
+let v = top > 0 ? (top - low) / top * 100 : none
+let (upper, mid, lower) = bands(v, band, dev)
+draw v name "Vix Fix" as columns color v >= upper ? gold : fade(blue, 0.5)
+draw upper name "Upper band" color rose
+` },
+    { id: "fractals", category: "levels", overlay: true, ...v1,
+        titleEn: "Fractals", titleAr: "الفراكتلات (Fractals)",
+        summaryEn: "Marks a high with lower highs on both sides and a low with higher lows on both sides, and keeps the last two as levels. A mark appears once the bars after it have closed.",
+        summaryAr: "يعلّم القمة التي على جانبيها قمم أدنى منها والقاع الذي على جانبيه قيعان أعلى منه، ويُبقي آخر قمة وقاع مستويين. وتظهر العلامة بعد إغلاق الشموع التي تليها.",
+        credit: "Bill Williams", source: `${TL}/fractal.html`,
+        body: `
+input side = 2 "Bars each side" 1..20
+let hi = prev(high, side)
+let lo = prev(low, side)
+let after_hi = highest(high, side)
+let after_lo = lowest(low, side)
+let before_hi = prev(after_hi, side + 1)
+let before_lo = prev(after_lo, side + 1)
+keep top = none
+keep bottom = none
+if hi > after_hi and hi > before_hi then
+  top := hi
+  marker(bar - side, hi, "down", 9, blue, "Fractal high")
+end
+if lo < after_lo and lo < before_lo then
+  bottom := lo
+  marker(bar - side, lo, "up", 9, rose, "Fractal low")
+end
+draw top name "Last high" color fade(blue, 0.4)
+draw bottom name "Last low" color fade(rose, 0.4)
 ` },
 ];

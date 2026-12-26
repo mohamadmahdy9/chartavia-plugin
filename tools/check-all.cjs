@@ -56,7 +56,8 @@ function check(label, source) {
   count++;
   const c = compile(source);
   if (!c.ok) { failed++; console.log(`FAIL ${label}\n  ` + c.errors.map((e) => formatError(e)).join("\n  ")); return; }
-  const r = execute(c.script, data, { inputs: placePoints(c.script, data), feeds: sampleFeeds(c.script, source) });
+  const inputs = placePoints(c.script, data), lower = Object.fromEntries(lib.lowerTimeframes(c.script, inputs).map((m) => [m, lib.sampleLower(data, m)]));
+  const r = execute(c.script, data, { inputs, feeds: sampleFeeds(c.script, source), lower });
   const visible = r.plots.some((p) => p.values.some((v) => v !== null)) || r.drawings.length || r.marks.length || r.paints.length || (r.panel && r.panel.cells.length);
   const problem = !r.ok ? formatError(r.error) : !visible ? "shows nothing on the chart" : c.script.kind === "expert" && !(r.report && r.report.trades) ? "made no trades" : "";
   if (problem) { failed++; console.log(`FAIL ${label}: ${problem}`); }

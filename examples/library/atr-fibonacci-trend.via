@@ -1,0 +1,138 @@
+indicator "ATR Fibonacci Trend" overlay
+info id "library.atr-fibonacci-trend"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "BigBeluga"
+info source "https://www.tradingview.com/script/16toJPAD-ATR-Fibonacci-Trend-Envelopes-BigBeluga/"
+info license "MIT"
+info description "A trend channel of a moving average and ATR, with a Fibonacci pullback zone inside it (0.618 to 0.786), a forward projection and a panel of four timeframes."
+
+input ma_type = "EMA" "Average type" options "EMA|SMA|WMA|Hull|Wilder" group "Trend"
+input length = 50 "Average length" 2..300 group "Trend"
+input atr_len = 50 "ATR length" 2..300 group "Trend"
+input mult = 2 "ATR multiple" 0.2..10 group "Trend"
+input near = 0.618 "Zone starts at" 0..1 group "Fibonacci zone"
+input far = 0.786 "Zone ends at" 0..1 group "Fibonacci zone"
+input ahead = 5 "Projection, bars" 0..100 group "Projection"
+input slope_len = 10 "Projection slope, bars" 1..100 group "Projection"
+input show_panel = yes "Show the panel" group "Panel"
+input place = "Top right" "Panel place" options "Top right|Top left|Bottom right|Bottom left" group "Panel"
+input tf2 = 0 "Timeframe 2, minutes (0 = automatic)" 0..43200 group "Panel"
+input tf3 = 0 "Timeframe 3, minutes (0 = automatic)" 0..43200 group "Panel"
+input tf4 = 0 "Timeframe 4, minutes (0 = automatic)" 0..43200 group "Panel"
+
+fn base_line()
+  let e = ema(close, length)
+  let s = avg(close, length)
+  let w = wma(close, length)
+  let h = hull(close, length)
+  let r = smooth(close, length)
+  return ma_type == "EMA" ? e : ma_type == "SMA" ? s : ma_type == "WMA" ? w : ma_type == "Hull" ? h : r
+end
+
+# 1 = up, -1 = down; 2 or -2 when the close is also inside the zone; 0 = no trend yet
+fn state()
+  let b = base_line()
+  let w = mult * atr(atr_len)
+  let up = either(bars_since(close > b + w), 1000000)
+  let dn = either(bars_since(close < b - w), 1000000)
+  if up == dn then
+    return 0
+  end
+  let d = up < dn ? 1 : -1
+  let p1 = b + d * w * (1 - 2 * near)
+  let p2 = b + d * w * (1 - 2 * far)
+  return close <= max(p1, p2) and close >= min(p1, p2) ? 2 * d : d
+end
+
+let st = state()
+let base = base_line()
+let wide = mult * atr(atr_len)
+let dir = sign(st)
+let on = dir != 0
+# 0 is the envelope on the trend's side, 1 is the opposite envelope, where the trend ends
+let l50 = on ? base : none
+let l618 = on ? base + dir * wide * (1 - 2 * near) : none
+let l786 = on ? base + dir * wide * (1 - 2 * far) : none
+let l100 = on ? base - dir * wide : none
+let l0 = on ? base + dir * wide : none
+let tint = dir == 1 ? blue : rose
+let turned = on and prev(dir) != dir
+
+draw l100 name "Trend line 1.0" color turned ? none : tint width 2
+draw l0 name "Outer edge" color turned ? none : fade(tint, 0.35)
+draw l50 name "Middle 0.5" color turned ? none : fade(tint, 0.5)
+
+# The zone gets stronger as the price comes closer to its middle
+if on then
+  let mid = (l618 + l786) / 2
+  let closeness = clamp(1 - abs(close - mid) / (2 * wide), 0, 1)
+  heat(bar, min(l618, l786), max(l618, l786), 0.08 + 0.3 * closeness, 1, tint)
+end
+
+let first = turned and either(prev(dir), 0) != 0
+if first and dir == 1 then
+  mark below "▲" color blue
+  alert "ATR Fibonacci Trend turned up at {close}"
+end
+if first and dir == -1 then
+  mark above "▼" color rose
+  alert "ATR Fibonacci Trend turned down at {close}"
+end
+let in_zone = abs(st) == 2
+let entered = in_zone and not either(prev(in_zone), no) and not turned
+if entered then
+  alert "Price entered the Fibonacci zone at {close}"
+end
+
+# Projection: each level carried forward at the average's recent slope
+let slope = either(change(base, slope_len), 0) / slope_len
+keep parts = list()
+if last then
+  erase(parts)
+  if on and ahead > 0 then
+    let go = slope * ahead
+    push(parts, new_line(bar, l50, bar + ahead, l50 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l618, bar + ahead, l618 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l786, bar + ahead, l786 + go, fade(tint, 0.6), 1, "dotted"))
+    push(parts, new_line(bar, l100, bar + ahead, l100 + go, tint, 2, "dotted"))
+    push(parts, new_label(bar + ahead, l50 + go, "0.5", none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l618 + go, to_text(near), none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l786 + go, to_text(far), none, "above", tint, "small"))
+    push(parts, new_label(bar + ahead, l100 + go, "1.0", none, "above", tint, "small"))
+  end
+end
+
+fn tf_name(m)
+  if m >= 1440 then
+    return to_text(round(m / 1440, 1)) + "D"
+  elif m >= 60 then
+    return to_text(round(m / 60, 1)) + "h"
+  end
+  return to_text(m) + "m"
+end
+
+# The chart's timeframe, then three higher ones on their last finished bar
+let m1 = bar_minutes()
+let m2 = max(m1, tf2 > 0 ? tf2 : m1 * 2)
+let m3 = max(m1, tf3 > 0 ? tf3 : m1 * 4)
+let m4 = max(m1, tf4 > 0 ? tf4 : m1 * 8)
+if show_panel then
+  panel(place == "Top right" ? "top_right" : place == "Top left" ? "top_left" : place == "Bottom right" ? "bottom_right" : "bottom_left", "small")
+  let s2 = htf_eval(m2, state)
+  let s3 = htf_eval(m3, state)
+  let s4 = htf_eval(m4, state)
+  if last then
+    let names = list(m1, m2, m3, m4)
+    let states = list(st, s2, s3, s4)
+    cell(0, 0, "Timeframe", gray)
+    cell(0, 1, "Trend", gray)
+    cell(0, 2, "Zone", gray)
+    repeat i from 0 to 3
+      let v = either(get(states, i), 0)
+      cell(i + 1, 0, tf_name(get(names, i)), white)
+      cell(i + 1, 1, v > 0 ? "Up" : v < 0 ? "Down" : "-", v > 0 ? blue : v < 0 ? rose : gray)
+      cell(i + 1, 2, abs(v) == 2 ? "Inside" : "-", abs(v) == 2 ? gold : gray)
+    end
+  end
+end
