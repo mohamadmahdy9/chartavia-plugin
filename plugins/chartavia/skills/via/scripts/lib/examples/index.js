@@ -464,6 +464,75 @@ end
 `,
     },
     {
+        id: "screener-strong-volume",
+        en: "Screener: Egyptian stocks rising with strong volume",
+        ar: "مرشّح: أسهم مصرية صاعدة بحجم تداول قوي",
+        source: `screener "Rising with strong volume"
+# Lists the stocks above their average while trading more than usual. Runs on any market; it starts on the Egyptian one.
+info market "egx"
+info timeframe "1d"
+
+input length = 50 "Average length · طول المتوسط" 5..200
+input times = 1.5 "Volume against its average · الحجم مقابل متوسطه" 0.5..20
+
+let trend = avg(close, length)
+let busy = volume / avg(volume, 20)
+
+match close > trend and close > prev(close) and busy > times
+
+column pct(close, 5) name "5 candles" as percent
+column busy name "Volume x" sort desc
+column (close / trend - 1) * 100 name "Above average" as percent
+column rsi(close, 14) name "RSI" color rsi(close, 14) > 70 ? rose : blue
+`,
+    },
+    {
+        id: "screener-pullback",
+        en: "Screener: oversold inside a rising trend",
+        ar: "مرشّح: تشبع بيعي داخل اتجاه صاعد",
+        source: `screener "Oversold in a rising trend"
+# The trend is up on the long average, and RSI has fallen low: a pullback, not a falling market.
+info market "stocks"
+info timeframe "1d"
+
+input long = 100 "Trend average · متوسط الاتجاه" 20..300
+input low_rsi = 40 "RSI below · مؤشر القوة أقل من" 5..60
+
+let trend = ema(close, long)
+let r = rsi(close, 14)
+let top = highest(high, 50)
+
+match close > trend and trend > prev(trend, 10) and r < low_rsi
+
+column r name "RSI" sort asc
+column (close / top - 1) * 100 name "From the high" as percent
+column trend name "Trend average" as price
+`,
+    },
+    {
+        id: "screener-breakout",
+        en: "Screener: closing above the highest high",
+        ar: "مرشّح: إغلاق فوق أعلى قمة",
+        source: `screener "Breakout"
+# The close is above the highest high of the candles before it, for the first time.
+info market "crypto"
+info timeframe "4h"
+
+input candles = 50 "Candles · عدد الشموع" 10..300
+input fresh = yes "Only the first candle · أول شمعة فقط"
+
+let ceiling = prev(highest(high, candles))
+let broke = close > ceiling
+
+match broke and (not fresh or not prev(broke))
+
+column (close / ceiling - 1) * 100 name "Above the high" as percent sort desc
+column ceiling name "Old high" as price
+column volume / avg(volume, 20) name "Volume x"
+column close > open ? "Up" : "Down" name "Candle"
+`,
+    },
+    {
         id: "expert-average-cross",
         en: "Expert: trade the average cross",
         ar: "خبير: تداول تقاطع المتوسطات",

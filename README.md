@@ -62,7 +62,7 @@ in mind. It writes it in Via; you paste it into the Chartavia editor and run it.
 | [`ai/via-quick.md`](ai/via-quick.md) | A shorter version to paste into a chat |
 | [`ai/instructions.md`](ai/instructions.md) | Instructions for a custom GPT, a Gem or a Claude project |
 | [`docs/`](docs) | [Tutorial](docs/en/tutorial.md) ([عربي](docs/ar/tutorial.md)), [reference](docs/reference/language.md), [functions](docs/reference/functions.md), [errors](docs/reference/errors.md), [cookbook](docs/cookbook.md), [common mistakes](docs/common-mistakes.md), [Pine Script to Via](docs/pine-to-via.md) |
-| [`examples/`](examples) | Working scripts: `basics/`, `indicators/`, `experts/`, and the 41-script community `library/` |
+| [`examples/`](examples) | Working scripts: `basics/`, `indicators/`, `experts/`, `screeners/`, and the 41-script community `library/` |
 | [`tools/`](tools) | `check.cjs`: check and test-run any `.via` file with the real compiler (Node 18+) |
 | [`plugins/chartavia`](plugins/chartavia) | The "Chartavia (Via Script)" plugin for Claude and Codex ([`dist/`](dist) has the skill as a ZIP for the Claude app) |
 | [`AGENTS.md`](AGENTS.md) | Instructions for coding agents (Cursor, Copilot, Codex, Claude Code...) |

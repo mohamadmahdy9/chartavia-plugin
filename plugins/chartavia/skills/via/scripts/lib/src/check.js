@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.INFO_FIELDS = exports.OPTIONS = void 0;
+exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = void 0;
 exports.resolveFn = resolveFn;
 exports.resolveSeries = resolveSeries;
 exports.check = check;
@@ -13,9 +13,14 @@ const lower_1 = require("./lower");
 const higher_1 = require("./higher");
 const feed_1 = require("./feed");
 const named_1 = require("./named");
+const screen_1 = require("./screen");
 const htf_1 = require("./htf");
-exports.OPTIONS = ["capital", "fee", "size", "shorts"];
-exports.INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
+const OPTIONS = ["capital", "fee", "size", "shorts"];
+const INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
+/** Info fields only a screener has: the market and the timeframe it starts with. */
+const SCREENER_INFO = ["market", "timeframe"];
+/** Functions that need candles a whole-market scan does not bring. */
+const NOT_IN_SCREENER = ["ltf", "htf_bars", "htf_run", "feed", "feed_levels", "feed_events"];
 /** `draw` lines and `level` lines a script may declare (Via 0.7.1; 16 and 8 before). */
 exports.MAX_DRAW = 32, exports.MAX_LEVEL = 32;
 /** Most chart points a drawing tool may ask the member to click. */
@@ -40,7 +45,7 @@ function check(p) {
     /** Top-level let names: Via 0.5 lets `:=` change them too (they still start again on every bar). */
     const letNames = new Set();
     const userFns = new Map();
-    let draws = 0, levels = 0;
+    let draws = 0, levels = 0, columns = 0, sorts = 0;
     // other(): the symbol must be known before the run (the chart fetches its candles first), so it is written in
     // quotes or comes from a symbol input.
     const optionInputs = new Set(p.body.flatMap((s) => (s.k === "input" && s.options ? [s.name] : [])));
@@ -103,6 +108,8 @@ function check(p) {
                         err("option_text", a ?? e);
                     return;
                 }
+                if (p.kind === "screener" && (NOT_IN_SCREENER.includes(fname) || fname.startsWith("feed_")))
+                    err("not_in_screener", e, { what: e.name });
                 if ((fname === "htf_bars" || fname === "htf_run") && p.kind === "tool")
                     err("not_in_tool", e, { what: e.name });
                 else if ((fname === "htf_bars" || fname === "htf_run") && e.args.length > (0, higher_1.minutesArg)(fname)) {
@@ -238,12 +245,17 @@ function check(p) {
             case "option":
                 topOnly("option");
                 expertOnly("option");
-                if (!exports.OPTIONS.includes(s.name))
+                if (!OPTIONS.includes(s.name))
                     err("bad_option", s, { name: s.name });
                 return;
             case "info":
                 topOnly("info");
-                if (!exports.INFO_FIELDS.includes(s.name))
+                if (p.kind === "screener" && SCREENER_INFO.includes(s.name)) {
+                    const list = s.name === "market" ? screen_1.SCREENER_MARKETS : screen_1.SCREENER_TIMEFRAMES;
+                    if (!list.includes(s.v))
+                        err(s.name === "market" ? "bad_market" : "bad_timeframe", s, { name: s.v, list: list.join(", ") });
+                }
+                else if (!INFO_FIELDS.includes(s.name))
                     err("bad_info", s, { name: s.name });
                 return;
             case "let":
@@ -376,6 +388,23 @@ function check(p) {
                 expertOnly(s.k);
                 expr(s.e, locals, false);
                 return;
+            case "match":
+            case "column":
+                if (p.kind !== "screener") {
+                    err("screener_only", s, { what: s.k });
+                    return;
+                }
+                topOnly(s.k);
+                if (s.k === "column") {
+                    if (++columns > screen_1.MAX_COLUMNS)
+                        err("too_many", s, { what: "column", max: screen_1.MAX_COLUMNS });
+                    if (s.sort && ++sorts > 1)
+                        err("one_sort", s);
+                    if (s.color)
+                        expr(s.color, locals, false);
+                }
+                expr(s.e, locals, false);
+                return;
             case "expr":
                 expr(s.e, locals, false);
                 return;
@@ -396,6 +425,8 @@ function check(p) {
         if (sub.length)
             err("htf_fn_names", h.pos, { name: h.name, what: /"([^"]+)"/.exec(sub[0].en)?.[1] ?? sub[0].code });
     }
+    if (p.kind === "screener" && !p.body.some((s) => s.k === "match"))
+        err("screener_match", { line: 1, col: 1 });
     if (p.kind === "tool") {
         const pts = p.body.filter((s) => s.k === "input" && s.point).length;
         if (pts < 1 || pts > exports.MAX_TOOL_POINTS)

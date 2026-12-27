@@ -1,0 +1,20 @@
+# en: Screener: Egyptian stocks rising with strong volume
+# ar: مرشّح: أسهم مصرية صاعدة بحجم تداول قوي
+
+screener "Rising with strong volume"
+# Lists the stocks above their average while trading more than usual. Runs on any market; it starts on the Egyptian one.
+info market "egx"
+info timeframe "1d"
+
+input length = 50 "Average length · طول المتوسط" 5..200
+input times = 1.5 "Volume against its average · الحجم مقابل متوسطه" 0.5..20
+
+let trend = avg(close, length)
+let busy = volume / avg(volume, 20)
+
+match close > trend and close > prev(close) and busy > times
+
+column pct(close, 5) name "5 candles" as percent
+column busy name "Volume x" sort desc
+column (close / trend - 1) * 100 name "Above average" as percent
+column rsi(close, 14) name "RSI" color rsi(close, 14) > 70 ? rose : blue

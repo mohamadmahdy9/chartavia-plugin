@@ -9,7 +9,15 @@ Values in quotes below are examples.
 | `bad_string` | text is missing its closing quote | النص ينقصه علامة التنصيص في آخره |
 | `bad_number` | "1x" is not a valid number | "1x" ليس رقمًا صحيحًا |
 | `expected` | expected a value, found "then" | كان المتوقع a value، لكن وُجد "then" |
-| `no_header` | a script must start with `indicator "title"`, `expert "title"` or `tool "title"` | يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"` |
+| `no_header` | a script must start with `indicator "title"`, `expert "title"`, `tool "title"` or `screener "title"` | يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"` أو `screener "العنوان"` |
+| `not_in_screener` | "a value" cannot be used in a screener; for a bigger timeframe use htf_eval | "a value" لا يُستخدم في المرشّح؛ للإطار الزمني الأكبر استخدم htf_eval |
+| `screener_only` | "a value" can be used only in a screener (first line: screener "title") | "a value" يُستخدم في المرشّح فقط (السطر الأول: screener "العنوان") |
+| `screener_match` | a screener needs at least one condition: match close > avg(close, 50) | يحتاج المرشّح إلى شرط واحد على الأقل: match close > avg(close, 50) |
+| `one_sort` | only one column can sort the table | ترتيب الجدول يكون بعمود واحد فقط |
+| `bad_sort` | sort takes asc or desc, not "clse" | بعد sort تُكتب asc أو desc، وليس "clse" |
+| `bad_column_as` | unknown column format "clse" (use percent, price or volume) | تنسيق عمود غير معروف "clse" (المتاح: percent, price, volume) |
+| `bad_market` | unknown market "clse" (use undefined) | سوق غير معروف "clse" (المتاح: undefined) |
+| `bad_timeframe` | unknown timeframe "clse" (use undefined) | إطار زمني غير معروف "clse" (المتاح: undefined) |
 | `not_in_tool` | "a value" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle | "a value" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle |
 | `tool_points` | a drawing tool needs 1 to 16 chart points (input a = point "Label"); it has 3 | أداة الرسم تحتاج من 1 إلى 16 نقاط على الشارت (input a = point "الاسم")؛ وفيها 3 |
 | `header_twice` | the header can appear only once, on the first line | سطر العنوان يُكتب مرة واحدة فقط في أول السكربت |

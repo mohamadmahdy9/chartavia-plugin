@@ -1,7 +1,7 @@
 # Via language reference (v0.5)
 
-**Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
-(automated strategies). A script runs once per bar, from the oldest bar to the newest.
+**Via** (ڤيا) is Chartavia's own language for writing **indicators**, **experts**
+(automated strategies), **drawing tools** and **screeners**. A script runs once per bar, from the oldest bar to the newest.
 Every value is a *series*: when you write `close`, you get the close of the bar being
 processed; `prev(close)` is the close one bar earlier.
 
@@ -36,6 +36,7 @@ A script has one header line, then statements, one per line.
 indicator "<title>" [overlay]      # an indicator; overlay = drawn on the price pane
 expert    "<title>"                # a strategy that places orders (always overlay)
 tool      "<title>"                # a drawing tool the member places by clicking chart points (section 15)
+screener  "<title>"                # chooses symbols from a whole market (section 16)
 ```
 
 Comments start with `#` and run to the end of the line. Blank lines are ignored.
@@ -951,3 +952,49 @@ end
 `style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
 `تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`, `شمعة_الوقت`, `افتتاح_شمعة`, `أعلى_شمعة`, `أدنى_شمعة`, `إغلاق_شمعة`, `حجم_شمعة`,
 `ساعة_شمعة`, `دقيقة_شمعة`, `يوم_شمعة`, `طور_القمر`, `القمر_التالي`, `كوكب`, `تراجع`; the header keyword is `أداة`.
+
+## 16. Screeners (`screener`, v0.11)
+
+A screener chooses symbols from a whole market. The script runs on every symbol by itself; on the newest candle it says
+whether the symbol is listed and what each column of the results shows.
+
+```via
+screener "Rising with strong volume"
+info market "egx"
+info timeframe "1d"
+
+input length = 20 "Average length" 2..200
+input times = 1.5 "Volume against its average" 0..20
+
+let trend = avg(close, length)
+let busy = volume / avg(volume, 20)
+
+match close > trend and busy > times
+
+column pct(close, 5) name "5 candles" as percent
+column busy name "Volume x" sort desc
+column trend name "Average" as price color close > trend ? blue : gray
+```
+
+- `match <condition>`: exactly one, at the top level. The symbol is listed when it is `yes` on the newest candle; `none`
+  counts as `no`.
+- `column <value> name "<title>"`: up to 12, at the top level, in the order they are shown. The value may be a number, a
+  text or a yes/no. After the name, in any order:
+  - `as percent`, `as price` or `as volume`: how a number is written. `as price` uses the symbol's own decimals. A number with none of them has two decimals, so write `as price` for a price.
+  - `sort asc` or `sort desc`: the results start ordered by this column (one column only).
+  - `color <colour>`: the colour of the value; it may be an expression.
+- `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"15m"`, `"1h"`, `"4h"`, `"1d"`,
+  `"1w"`): where the screener starts. The member can choose any other market and timeframe before running it.
+- Number, yes/no, choice and symbol inputs become the settings the member changes before a scan.
+- `alert` on the newest candle adds its text under the symbol in the results.
+- Put on a chart, a screener marks `▲` where its condition began, so a result is easy to check. If the script draws marks of
+  its own, only those are shown. `draw`, `level`, `mark` and `paint` work as in an indicator.
+- Read other symbols with `other()`, to compare with an index for example. Not in screeners: orders, chart points, `ltf()`,
+  `htf_bars()`, `htf_run()` and data feeds. `htf()` and `htf_eval()` work.
+- `screener`, `match`, `column`, `sort` and `percent` are not reserved: older scripts may keep them as names.
+
+Try it in the editor: press Run and the market is scanned; press a symbol to see it on the chart. A saved screener opens in the
+screener beside the chart, and can be published in the Store, free or paid, with its code open or closed.
+
+Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match`, `عمود` for `column`, `رتب تصاعدي` / `رتب تنازلي` for
+`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم` for `percent`, `price`, `volume`.

@@ -1,0 +1,20 @@
+# en: Screener: quiet ranges about to move
+# ar: مرشّح: نطاقات هادئة قبل الحركة
+# shows: bands() width against its own history, a yes/no column, a coloured column
+
+screener "Tight range"
+info market "all"
+info timeframe "1d"
+
+input length = 20 "Bands length" 5..100
+input memory = 100 "Compare with the last" 30..300
+
+let (upper, middle, lower) = bands(close, length, 2)
+let range = (upper - lower) / middle * 100
+let tightest = lowest(range, memory)
+
+match range <= tightest * 1.1
+
+column range name "Width" as percent sort asc
+column close > middle name "Above middle"
+column pct(close, length) name "Change" as percent color close > middle ? blue : gray

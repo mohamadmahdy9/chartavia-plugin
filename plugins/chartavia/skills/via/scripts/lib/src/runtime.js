@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.defaultMaxMs = exports.defaultMaxOps = exports.MAX_MARKS = void 0;
+exports.defaultMaxMs = exports.defaultMaxOps = void 0;
 exports.inputsOf = inputsOf;
 exports.barOfPoint = barOfPoint;
 exports.waitsForClose = waitsForClose;
@@ -18,7 +18,7 @@ const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
 const objects_1 = require("./objects");
 const LOOP_LIMIT = 5000;
 /** `mark` texts a script keeps: the newest ones (Via 0.7.1; the first 500 before). */
-exports.MAX_MARKS = 3000;
+const MAX_MARKS = 3000;
 const DEFAULT_COLORS = ["#7480ff", "#f3efe7", "#ffb547", "#6fa8ff", "#ff6a8c", "#5fc9a8", "#a08cff", "#c9b48a"];
 function inputsOf(p) {
     return p.body.filter((s) => s.k === "input").flatMap((s) => {
@@ -171,6 +171,8 @@ function waitsForClose(p) {
     walk(p.body);
     return found;
 }
+/** Whether a script places marks of its own anywhere. */
+const hasMark = (list) => list.some((s) => s.k === "mark" || (s.k === "if" ? s.branches.some((b) => hasMark(b.body)) || (!!s.other && hasMark(s.other)) : (s.k === "repeat" || s.k === "while") && hasMark(s.body)));
 /** A copy of script state (lists, maps, records), keeping two names for one list two names for one list. */
 function copyOf(v, seen) {
     if (v === null || typeof v !== "object")
@@ -359,6 +361,18 @@ function run(p, input, opts = {}) {
     let perType = { line: [], box: [], label: [], vline: [], hline: [], circle: [], heat: [], hbar: [], mark: [] };
     // A drawing tool keeps only what it draws on the last bar (the bars before it only build up series values).
     const tool = p.kind === "tool";
+    // A screener's answer for the bar being run, and whether the bar before matched. One that marks nothing itself gets a
+    // mark where its conditions start to hold, so its chart shows when it would have chosen the symbol.
+    const screener = p.kind === "screener", autoMark = screener && !opts.reportOnly && !hasMark(p.body);
+    let matched = true, wasMatched = false;
+    const cells = [], cellColors = [];
+    const endScreen = () => {
+        if (!screener)
+            return;
+        if (autoMark && matched && !wasMatched)
+            marks.push({ bar: i, time: bars.time[i], where: "below", text: "▲", color: builtins_1.COLORS.blue });
+        wasMatched = matched;
+    };
     let nextId = 1;
     const newState = (where, size) => ({ where, size, cells: new Map(), styles: new Map(), merges: new Map() });
     let panelStates = [newState("top_right")];
@@ -489,8 +503,8 @@ function run(p, input, opts = {}) {
         };
     };
     const finish = () => {
-        if (marks.length > exports.MAX_MARKS)
-            marks.splice(0, marks.length - exports.MAX_MARKS);
+        if (marks.length > MAX_MARKS)
+            marks.splice(0, marks.length - MAX_MARKS);
         const more = panelStates.slice(1).map((s, k) => panelOut(s, k + 1)).filter((x) => !!x);
         for (const t of Object.keys(perType)) {
             const q = perType[t], lim = objects_1.MAX_OF[t] ?? objects_1.MAX_OBJECTS;
@@ -1295,11 +1309,11 @@ function run(p, input, opts = {}) {
                     if (opts.reportOnly)
                         return NEXT;
                     marks.push({ bar: i, time: bars.time[i], where: s.where, text: s.text, color: c });
-                    if (marks.length > exports.MAX_MARKS && !warnings.some((w) => w.code === "limit_marks"))
+                    if (marks.length > MAX_MARKS && !warnings.some((w) => w.code === "limit_marks"))
                         warnings.push((0, errors_1.makeError)("limit_marks", s));
                     // The oldest go in chunks, so a mark on every bar stays fast; finish() cuts to exactly the limit.
-                    if (marks.length > exports.MAX_MARKS + 1024)
-                        marks.splice(0, marks.length - exports.MAX_MARKS);
+                    if (marks.length > MAX_MARKS + 1024)
+                        marks.splice(0, marks.length - MAX_MARKS);
                     return NEXT;
                 };
             }
@@ -1381,6 +1395,24 @@ function run(p, input, opts = {}) {
                 return (fr, path) => { tick(s); const v = numOp(e(fr, path), k, s); if (v !== null)
                     bt?.protect(k, v); return NEXT; };
             }
+            case "match": {
+                const e = expr(s.e, scope);
+                return (fr, path) => { tick(s); if (!truthy(e(fr, path)))
+                    matched = false; return NEXT; };
+            }
+            case "column": {
+                const e = expr(s.e, scope), col = s.color ? expr(s.color, scope) : null, k = s.idx;
+                // Every bar works the value out, so averages and counts inside it are whole on the newest one.
+                return (fr, path) => {
+                    tick(s);
+                    const v = e(fr, path), c = col ? col(fr, path) : null;
+                    if (i !== n - 1)
+                        return NEXT;
+                    cells[k] = isNum(v) || typeof v === "string" || typeof v === "boolean" ? (typeof v === "string" ? v.slice(0, 60) : v) : null;
+                    cellColors[k] = typeof c === "string" ? c : null;
+                    return NEXT;
+                };
+            }
             case "expr": {
                 const e = expr(s.e, scope);
                 return (fr, path) => { tick(s); e(fr, path); return NEXT; };
@@ -1407,17 +1439,17 @@ function run(p, input, opts = {}) {
         env.push(undefined);
     const topFrame = new Array(top.size).fill(null);
     const letsAt = lets.map(placeOf), histAt = [...hist].map(([nm, h]) => [placeOf(nm), h]);
-    const startBar = () => { for (const at of letsAt)
+    const startBar = () => { matched = true; for (const at of letsAt)
         env[at] = null; };
     const endBar = () => { for (const [at, h] of histAt)
         h[i] = env[at] ?? null; };
     // ---------- replay (`ahead`, `closed`) ----------
     // The script's own run goes on candle by candle. At each one the newest-bar part (`last`) runs on a copy of
     // everything the script holds, its answer is kept, and the copy is thrown away.
-    const replay = p.kind === "indicator" && !opts.reportOnly && !opts.htfRun && Array.isArray(input) && n > 0;
+    const replay = (p.kind === "indicator" || screener) && !opts.reportOnly && !opts.htfRun && Array.isArray(input) && n > 0;
     const closed = replay && !!opts.closed && waitsForClose(p);
     const ahead = replay ? opts.ahead ?? [] : [];
-    const barOnce = () => { startBar(); script(topFrame, ROOT); };
+    const barOnce = () => { startBar(); script(topFrame, ROOT); endScreen(); };
     const settle = endBar;
     const load = (b) => {
         bars.time.push(b.time);
@@ -1440,7 +1472,7 @@ function run(p, input, opts = {}) {
         } };
     /** Runs bar `i` as the newest on a copy of the script's state and gives its answer; the state is left as it was. */
     const asNewest = () => {
-        const kept = { env, state, objects, perType, panelStates, nextId, marks, paints, alerts, warnings, ops, ret };
+        const kept = { env, state, objects, perType, panelStates, nextId, marks, paints, alerts, warnings, ops, ret, matched, wasMatched };
         const colors = plots.map((pl) => pl.color);
         const seen = new Map();
         const lens = [];
@@ -1466,7 +1498,7 @@ function run(p, input, opts = {}) {
         finally {
             for (const [vals, len] of lens)
                 vals.length = len;
-            ({ env, state, objects, perType, panelStates, nextId, marks, paints, alerts, warnings, ops, ret } = kept);
+            ({ env, state, objects, perType, panelStates, nextId, marks, paints, alerts, warnings, ops, ret, matched, wasMatched } = kept);
             plots.forEach((pl, k) => { pl.color = colors[k]; pl.values[i] = null; pl.colors[i] = null; });
         }
     };
@@ -1531,7 +1563,7 @@ function run(p, input, opts = {}) {
                 return { ...pl, color: first.colors[k], values, colors };
             }),
             levels: [...levels],
-            marks: [...before(marks), ...first.marks].slice(-exports.MAX_MARKS),
+            marks: [...before(marks), ...first.marks].slice(-MAX_MARKS),
             paints: [...before(paints), ...first.paints], alerts: [...before(alerts), ...first.alerts],
             drawings: first.drawings, panel: first.panel, ...(first.panels ? { panels: first.panels } : {}), warnings: first.warnings, ops,
         };
@@ -1579,6 +1611,7 @@ function run(p, input, opts = {}) {
             startBar();
             bt?.beforeBar(i, bars);
             script(topFrame, ROOT);
+            endScreen();
             endBar();
             bt?.afterBar(i, bars);
         }
@@ -1590,7 +1623,8 @@ function run(p, input, opts = {}) {
         throw x;
     }
     const collected = opts.htfRun ? { collected: hist.get(htf_1.HTF_VALUE) ?? [] } : {};
-    return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars), ...collected };
+    const screen = screener && n > 0 ? { screen: { match: matched, cells, ...(cellColors.some(Boolean) ? { colors: cellColors } : {}) } } : {};
+    return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars), ...collected, ...screen };
 }
 /** Hover texts of all objects together stay within MAX_TIPS_TOTAL characters: the oldest objects lose theirs first. */
 function withinTips(list) {

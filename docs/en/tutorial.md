@@ -291,7 +291,32 @@ if downCross and position == 1 then exit
 - The editor shows the backtest: net profit, trades, win rate, profit factor, drawdown and every trade.
   A backtest is past data, not a promise.
 
-## 10. Arabic keywords
+## 10. Your first screener
+
+A screener looks through a whole market and lists the symbols you want:
+
+```via
+screener "Strong volume"
+info market "egx"
+info timeframe "1d"
+
+input times = 2 "Volume against its average" 1..20
+
+let busy = volume / avg(volume, 20)
+match busy > times and close > open
+
+column busy name "Volume x" sort desc
+column pct(close, 5) name "5 candles" as percent
+```
+
+- `match` is the condition. A symbol is listed when it is `yes` on the newest candle. There is exactly one.
+- Each `column` adds a column to the results: a value, its name, how it is written (`as percent`, `as price`,
+  `as volume`) and, on one of them, the order (`sort asc` or `sort desc`).
+- `info market` and `info timeframe` say where it starts. You can choose any market before running it.
+- Press Run in the editor to scan the market, then press a symbol to see it on the chart, where `▲` marks when the
+  condition began. A saved screener opens beside the chart, and you can publish it in the Store under your name.
+
+## 11. Arabic keywords
 
 Every keyword also has an Arabic spelling, and names may be Arabic:
 

@@ -1,12 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.parseDate = parseDate;
 exports.parse = parse;
-exports.choiceIndex = choiceIndex;
 const errors_1 = require("./errors");
 const lexer_1 = require("./lexer");
 const named_1 = require("./named");
 const other_1 = require("./other");
+const screen_1 = require("./screen");
 const GROUP_WORDS = ["group", "قسم"];
 const TIME_WORDS = ["time", "وقت"];
 const POINT_WORDS = ["point", "نقطة"];
@@ -43,6 +42,8 @@ class Parser {
     choices = new Map();
     callId = 0;
     drawIdx = 0;
+    columnIdx = 0;
+    kind = "";
     constructor(t) {
         this.t = t;
     }
@@ -71,9 +72,12 @@ class Parser {
     program() {
         this.skipNl();
         const h = this.cur;
-        if (!(this.isKw("indicator") || this.isKw("expert") || this.isKw("tool")))
+        const screener = this.isScreener();
+        if (!(screener || this.isKw("indicator") || this.isKw("expert") || this.isKw("tool")))
             (0, errors_1.fail)("no_header", h);
-        const kind = this.next().value;
+        const word = this.next().value;
+        const kind = screener ? "screener" : word;
+        this.kind = kind;
         const title = this.expect("str", undefined, "a title in quotes").value;
         let overlay = kind !== "indicator";
         if (this.isKw("overlay")) {
@@ -83,12 +87,14 @@ class Parser {
         this.endLine();
         const body = [];
         while (this.cur.type !== "eof") {
-            if (this.isKw("indicator") || this.isKw("expert") || this.isKw("tool"))
+            if (this.isScreener() || this.isKw("indicator") || this.isKw("expert") || this.isKw("tool"))
                 (0, errors_1.fail)("header_twice", this.cur);
             body.push(this.stmt());
         }
         return { kind, title, overlay, body, calls: this.callId };
     }
+    /** `screener "title"`: the word is not reserved, so only the title after it makes it a header. */
+    isScreener() { return this.cur.type === "name" && screen_1.SCREENER_WORDS.includes(this.cur.value) && this.peek().type === "str"; }
     block(stops) {
         const out = [];
         while (!stops.some((s) => this.isKw(s))) {
@@ -428,6 +434,13 @@ class Parser {
                 }
             }
         }
+        // match and column are not reserved: they are statements only where a name could not go on this way.
+        if (tok.type === "name" && (screen_1.MATCH_WORDS.includes(tok.value) || screen_1.COLUMN_WORDS.includes(tok.value)) && this.startsValue(this.peek())) {
+            this.next();
+            if (screen_1.MATCH_WORDS.includes(tok.value))
+                return { k: "match", e: this.expr(), ...pos };
+            return this.columnStmt(pos);
+        }
         if (tok.type === "name" && this.isOp(":=", this.peek())) {
             this.next();
             this.next();
@@ -435,6 +448,51 @@ class Parser {
         }
         const e = this.expr();
         return { k: "expr", e, ...pos };
+    }
+    /** Whether a value can start at this token. A bracket counts only in a screener, where match(...) is no function. */
+    startsValue(t) {
+        if (t.type === "name" || t.type === "num" || t.type === "str" || t.type === "color")
+            return true;
+        if (t.type === "kw")
+            return t.value === "not" || t.value === "yes" || t.value === "no" || t.value === "none";
+        return this.kind === "screener" && (this.isOp("(", t) || this.isOp("-", t));
+    }
+    columnStmt(pos) {
+        const e = this.expr();
+        const s = { k: "column", e, label: "", idx: this.columnIdx++, ...pos };
+        if (this.cur.type === "str")
+            s.label = this.next().value;
+        for (;;) {
+            if (this.isKw("name")) {
+                this.next();
+                s.label = this.expect("str", undefined, "a column name in quotes").value;
+            }
+            else if (this.isKw("color")) {
+                this.next();
+                s.color = this.expr();
+            }
+            else if (this.isKw("as")) {
+                this.next();
+                const t = this.next();
+                const as = Object.hasOwn(screen_1.AS_WORDS, t.value) ? screen_1.AS_WORDS[t.value] : undefined;
+                if (!as)
+                    (0, errors_1.fail)("bad_column_as", t, { name: t.raw });
+                s.as = as;
+            }
+            else if (this.cur.type === "name" && screen_1.SORT_WORDS.includes(this.cur.value)) {
+                this.next();
+                const t = this.next();
+                const dir = Object.hasOwn(screen_1.DIR_WORDS, t.value) ? screen_1.DIR_WORDS[t.value] : undefined;
+                if (!dir)
+                    (0, errors_1.fail)("bad_sort", t, { name: t.raw });
+                s.sort = dir;
+            }
+            else
+                break;
+        }
+        if (!s.label.trim())
+            (0, errors_1.fail)("expected", this.cur, { what: 'a column name, like name "RSI"', found: this.desc(this.cur) });
+        return s;
     }
     ifStmt(pos) {
         this.kw("if");
