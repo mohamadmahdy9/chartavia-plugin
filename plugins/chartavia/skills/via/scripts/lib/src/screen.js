@@ -12,7 +12,7 @@ exports.AS_WORDS = { percent: "percent", price: "price", volume: "volume", "نس
 exports.MAX_COLUMNS = 12;
 /** What `info market` and `info timeframe` may name: where the screener starts; the member can change both. */
 exports.SCREENER_MARKETS = ["all", "crypto", "fx", "stocks", "egx"];
-exports.SCREENER_TIMEFRAMES = ["15m", "1h", "4h", "1d", "1w", "1M"];
+exports.SCREENER_TIMEFRAMES = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d", "1w", "1M"];
 function columnsOf(p) {
     return p.body.filter((s) => s.k === "column")
         .map((s) => ({ name: s.label, ...(s.as ? { as: s.as } : {}), ...(s.sort ? { sort: s.sort } : {}) }));

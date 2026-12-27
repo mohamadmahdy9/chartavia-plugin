@@ -43,7 +43,7 @@ Rules that are easy to get wrong:
 - Via 0.10 also: text that follows the zoom: `new_label(..., size = "auto", max_size = "large")` scales the text and its background with the candle width; `new_box(..., text_size = "auto")` fits the text to the box; both hide when too small to read. Not for panel cells or `text_px`.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
 - Via 0.9: hover text: `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show the text while the pointer is on the object (a tap on phones), up to 40 lines and 3,000 characters; update it each candle with `retip(id, text)`. `show_on_hover = zone` (an id, or a list of ids, of boxes or labels) in `new_line`, `new_label`, `new_box` draws the object only while the pointer is on that box. Optional values of these three functions (only these) may be given by name after the positional ones: `size = "small"`. Not in tools.
-- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (15m, 1h, 4h, 1d, 1w) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. Only price and volume exist: no earnings, P/E or news.
+- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w, 1M; US stocks from 15m up) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. Only price and volume exist: no earnings, P/E or news.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`), or 160 million for scripts that read `ltf()` (240 million on the member's own chart).
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
@@ -340,6 +340,18 @@ alert "<message>"
 Inside an `if`. When the condition is met on the newest closed bar, the user gets the
 alert (if they enabled alerts for the script). The message may include `{close}`,
 `{time}` or any `let` name in braces: `alert "RSI is {r}"`.
+
+**Signals a member can execute.** An indicator whose alert lines read exactly like these can be ticked under
+"Execute signals" in the hcopytap panel on the chart; each one is then sent when the candle closes:
+
+```via
+if up then alert "BUY SL {buy_sl} TP1 {buy_tp1} TP2 {buy_tp2}"
+if down then alert "SELL SL {sell_sl} TP1 {sell_tp1}"
+if over then alert "CLOSE"
+```
+
+`SL` is required and must be below the price for `BUY`, above it for `SELL`; targets (`TP`, `TP1`..`TP9`) are optional.
+`CLOSE` stands alone and closes all the member's trades on the symbol. Any other word makes the line an ordinary alert.
 
 #### 10. Experts (strategies)
 
@@ -865,8 +877,9 @@ column trend name "Average" as price color close > trend ? blue : gray
   - `as percent`, `as price` or `as volume`: how a number is written. `as price` uses the symbol's own decimals. A number with none of them has two decimals, so write `as price` for a price.
   - `sort asc` or `sort desc`: the results start ordered by this column (one column only).
   - `color <colour>`: the colour of the value; it may be an expression.
-- `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"15m"`, `"1h"`, `"4h"`, `"1d"`,
-  `"1w"`, `"1M"` for a month): where the screener starts. The member can choose any other market and timeframe before running it.
+- `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"1m"`, `"3m"`, `"5m"`, `"15m"`,
+  `"30m"`, `"1h"`, `"2h"`, `"4h"`, `"6h"`, `"12h"`, `"1d"`, `"1w"`, `"1M"` for a month): where the screener starts. US stocks start
+  at `"15m"`; a smaller one opens on 15 minutes there. The member can choose any other market and timeframe before running it.
 - Number, yes/no, choice and symbol inputs become the settings the member changes before a scan.
 - `alert` on the newest candle adds its text under the symbol in the results.
 - Put on a chart, a screener marks `▲` where its condition began, so a result is easy to check. If the script draws marks of

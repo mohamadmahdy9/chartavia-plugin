@@ -289,6 +289,18 @@ Inside an `if`. When the condition is met on the newest closed bar, the user get
 alert (if they enabled alerts for the script). The message may include `{close}`,
 `{time}` or any `let` name in braces: `alert "RSI is {r}"`.
 
+**Signals a member can execute.** An indicator whose alert lines read exactly like these can be ticked under
+"Execute signals" in the hcopytap panel on the chart; each one is then sent when the candle closes:
+
+```via
+if up then alert "BUY SL {buy_sl} TP1 {buy_tp1} TP2 {buy_tp2}"
+if down then alert "SELL SL {sell_sl} TP1 {sell_tp1}"
+if over then alert "CLOSE"
+```
+
+`SL` is required and must be below the price for `BUY`, above it for `SELL`; targets (`TP`, `TP1`..`TP9`) are optional.
+`CLOSE` stands alone and closes all the member's trades on the symbol. Any other word makes the line an ordinary alert.
+
 ## 10. Experts (strategies)
 
 An expert is an indicator that can also trade. Orders fill at the **open of the next
@@ -983,8 +995,9 @@ column trend name "Average" as price color close > trend ? blue : gray
   - `as percent`, `as price` or `as volume`: how a number is written. `as price` uses the symbol's own decimals. A number with none of them has two decimals, so write `as price` for a price.
   - `sort asc` or `sort desc`: the results start ordered by this column (one column only).
   - `color <colour>`: the colour of the value; it may be an expression.
-- `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"15m"`, `"1h"`, `"4h"`, `"1d"`,
-  `"1w"`, `"1M"` for a month): where the screener starts. The member can choose any other market and timeframe before running it.
+- `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"1m"`, `"3m"`, `"5m"`, `"15m"`,
+  `"30m"`, `"1h"`, `"2h"`, `"4h"`, `"6h"`, `"12h"`, `"1d"`, `"1w"`, `"1M"` for a month): where the screener starts. US stocks start
+  at `"15m"`; a smaller one opens on 15 minutes there. The member can choose any other market and timeframe before running it.
 - Number, yes/no, choice and symbol inputs become the settings the member changes before a scan.
 - `alert` on the newest candle adds its text under the symbol in the results.
 - Put on a chart, a screener marks `▲` where its condition began, so a result is easy to check. If the script draws marks of
