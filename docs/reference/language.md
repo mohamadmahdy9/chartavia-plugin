@@ -984,7 +984,7 @@ column trend name "Average" as price color close > trend ? blue : gray
   - `sort asc` or `sort desc`: the results start ordered by this column (one column only).
   - `color <colour>`: the colour of the value; it may be an expression.
 - `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"15m"`, `"1h"`, `"4h"`, `"1d"`,
-  `"1w"`): where the screener starts. The member can choose any other market and timeframe before running it.
+  `"1w"`, `"1M"` for a month): where the screener starts. The member can choose any other market and timeframe before running it.
 - Number, yes/no, choice and symbol inputs become the settings the member changes before a scan.
 - `alert` on the newest candle adds its text under the symbol in the results.
 - Put on a chart, a screener marks `▲` where its condition began, so a result is easy to check. If the script draws marks of
