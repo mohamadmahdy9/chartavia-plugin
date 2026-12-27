@@ -517,7 +517,8 @@ Scripts run in a sandbox: no network, no files, no access to the page. Each run 
 limited to 5,000 loop iterations per bar. On the chart, in the editor, for Store products and in `tools/check.cjs`
 (v0.6.3) a run may use 40,000,000 operations and 4 seconds on up to 5,000 bars, growing in step with more bars (for
 example 160,000,000 on 20,000 one-minute bars). A script that reads smaller candles with `ltf()` may use 160,000,000
-operations in the same time as a Store product and in alerts, and a member's own one 240,000,000 operations and 10
+operations in the same time as a Store product (on every timeframe, for buyers and trials alike), in alerts and in the
+Store's automatic check of a new version, and a member's own one 240,000,000 operations and 10
 seconds on their chart and in the editor. Other hosts that do not say otherwise use 5,000,000 operations and 1.5 seconds, growing by 1,000 operations and 0.1 ms per bar beyond 5,000, up to 40,000,000 and 6 seconds. A script that exceeds a
 limit stops with a clear error.
 
@@ -789,6 +790,11 @@ draw delta name "Delta" as columns color delta >= 0 ? blue : rose
   a part of a bar shown as if it were whole. The chart gives the newest 20,000 smaller candles of each timeframe at
   most (about two weeks of 1-minute candles in a market open all day; fewer where the market has less), so larger
   minutes reach further back. Always check `len` first; `get` of a missing item is an error.
+- **Alerts read fewer small candles than the chart:** the newest 1,000 candles of the alert's timeframe and about the
+  newest 4,500 small ones of each timeframe (about three days of minutes; about 1,400 on OKX symbols). So with
+  1-minute candles an alert on 4 hours has about 19 bars with a list, one on 1 day about 3, and one on 1 week none.
+- **Very large bars:** a week of gold holds about 6,900 one-minute candles, more than the 5,000 loop steps a bar may
+  use, and a month holds more than the 20,000 the chart gives, so its list is empty. Read 5 minutes or more there.
 - **Quiet minutes have no candle.** A 15-minute bar may hold 13 one-minute candles, so go by `len`, or by `ltf("time", 1)`,
   not by a fixed count.
 - **The newest bar is still forming:** its list grows as small candles open, and the last item changes until it closes.
