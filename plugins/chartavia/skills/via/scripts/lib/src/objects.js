@@ -1,9 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.TIME_ZONES = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_HOVER_OWNERS = exports.MAX_TIPS_TOTAL = exports.MAX_TIP_CHARS = exports.MAX_TIP_LINES = exports.MAX_LIST_ARGS = exports.MAX_LIST = exports.MAX_MARKER_PX = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
+exports.OBJECT_FUNC_AR = exports.OBJECT_FUNCS = exports.MAX_PANELS = exports.MAX_CELLS = exports.MAX_TIPS_TOTAL = exports.MAX_TIP_CHARS = exports.MAX_TIP_LINES = exports.MAX_LIST = exports.MAX_OF = exports.MAX_OBJECTS = exports.DRAW_FNS = void 0;
 exports.toText = toText;
 exports.timeOfBar = timeOfBar;
-exports.barOfTime = barOfTime;
 // Via 0.2: lists, chart objects (lines, boxes, labels), a dashboard panel, text, time of day and
 // higher-timeframe prices. These are plain built-in functions, so the grammar does not change.
 const builtins_1 = require("./builtins");
@@ -15,14 +14,14 @@ exports.MAX_OBJECTS = 3000; // per type; the oldest is removed when a script mak
 /** Per-type limits that differ from MAX_OBJECTS (Via 0.6): heatmap cells are many and cheap, histogram bars few. */
 exports.MAX_OF = { heat: 40_000, hbar: 6000 }; // Via 0.6.3: heat 40,000, hbar 6,000
 /** Biggest marker() in pixels (Via 0.6.2; was 14). */
-exports.MAX_MARKER_PX = 44;
+const MAX_MARKER_PX = 44;
 exports.MAX_LIST = 10_000;
 /** Values written in one list(...) or map(...) (Via 0.7; was 32). */
-exports.MAX_LIST_ARGS = 1000;
+const MAX_LIST_ARGS = 1000;
 /** Hover text (Via 0.9): lines and characters per object, and characters for the whole script (the newest objects keep theirs). */
 exports.MAX_TIP_LINES = 40, exports.MAX_TIP_CHARS = 3000, exports.MAX_TIPS_TOTAL = 600_000;
 /** Boxes and labels one object may wait for with show_on_hover. */
-exports.MAX_HOVER_OWNERS = 20;
+const MAX_HOVER_OWNERS = 20;
 exports.MAX_CELLS = { rows: 30, cols: 12 };
 /** Panels per script, counting the one cell() writes to. */
 exports.MAX_PANELS = 8;
@@ -198,7 +197,7 @@ function ownersOf(c, v) {
         if (!isNum(id) || (d && d.type !== "box" && d.type !== "label"))
             c.fx.fail("hover_owner");
     }
-    return ids.length ? ids.slice(-exports.MAX_HOVER_OWNERS) : undefined;
+    return ids.length ? ids.slice(-MAX_HOVER_OWNERS) : undefined;
 }
 /** The parts tooltip and show_on_hover add to an object; nothing when the script gives neither. */
 function hoverParts(c, tip, on) {
@@ -266,7 +265,7 @@ function point(c, a, k, what) {
     return [Math.round(b), p];
 }
 /** Named zones fmt_time() and trading_day() accept (Via 0.6.2): fixed names, so a script gives the same text for everyone. */
-exports.TIME_ZONES = ["UTC", "America/New_York", "America/Chicago", "Europe/London", "Europe/Berlin", "Africa/Cairo", "Asia/Riyadh",
+const TIME_ZONES = ["UTC", "America/New_York", "America/Chicago", "Europe/London", "Europe/Berlin", "Africa/Cairo", "Asia/Riyadh",
     "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Hong_Kong", "Asia/Tokyo", "Australia/Sydney"];
 const zoneFmt = new Map();
 /** Wall-clock parts of a time in UTC, a number of hours from UTC, or one of TIME_ZONES. */
@@ -275,8 +274,8 @@ function zoneParts(c, t, tz) {
     if (isNum(tz))
         ms = t + Math.max(-14, Math.min(14, tz)) * 3_600_000;
     else if (tz !== "UTC") {
-        if (typeof tz !== "string" || !exports.TIME_ZONES.includes(tz))
-            return c.fx.fail("bad_tz", { got: toText(tz), list: exports.TIME_ZONES.slice(1).join(", ") });
+        if (typeof tz !== "string" || !TIME_ZONES.includes(tz))
+            return c.fx.fail("bad_tz", { got: toText(tz), list: TIME_ZONES.slice(1).join(", ") });
         let f = zoneFmt.get(tz);
         if (!f) {
             f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -297,7 +296,7 @@ const timeParts = (t, tz) => {
 };
 exports.OBJECT_FUNCS = {
     // ---------- lists ----------
-    list: { min: 0, max: exports.MAX_LIST_ARGS, f: (a) => [...a] },
+    list: { min: 0, max: MAX_LIST_ARGS, f: (a) => [...a] },
     push: effect(2, 2, (a, c) => { const xs = listArg(c, a[0], "push"); grow(c, xs); xs.push(a[1]); return xs.length; }),
     push_front: effect(2, 2, (a, c) => { const xs = listArg(c, a[0], "push_front"); grow(c, xs); xs.unshift(a[1]); return xs.length; }),
     pop: effect(1, 1, (a, c) => listArg(c, a[0], "pop").pop() ?? null),
@@ -314,7 +313,7 @@ exports.OBJECT_FUNCS = {
     // ---------- maps (Via 0.7): values by text or number keys; a record is a map with text keys ----------
     // map(key1, value1, key2, value2, ...) makes one; map_get(m, key, default?) reads (default, or none, when missing).
     map: {
-        min: 0, max: exports.MAX_LIST_ARGS,
+        min: 0, max: MAX_LIST_ARGS,
         f: (a, c) => {
             if (a.length % 2)
                 c.fx.fail("map_pairs", { got: a.length });
@@ -411,7 +410,7 @@ exports.OBJECT_FUNCS = {
     marker: effect(2, 7, (a, c) => {
         const [x1, y1] = point(c, a, 0, "marker");
         const shape = ["circle", "up", "down", "diamond", "square"].find((w) => w === a[2]) ?? "circle";
-        const size = isNum(a[3]) ? Math.max(3, Math.min(exports.MAX_MARKER_PX, Math.round(a[3]))) : 6;
+        const size = isNum(a[3]) ? Math.max(3, Math.min(MAX_MARKER_PX, Math.round(a[3]))) : 6;
         const tip = a[5] === undefined || a[5] === null ? undefined : toText(a[5]).slice(0, 80);
         return c.fx.add({ type: "mark", x1, y1, x2: x1, y2: y1, color: str(a[4]) ?? "#ffb547", width: size, style: "solid", extend: "none", shape, text: tip,
             ...(a[6] === true && tip ? { show: true } : {}) });

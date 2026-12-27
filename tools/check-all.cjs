@@ -67,7 +67,7 @@ for (const f of walk(path.join(root, "docs"), ".md")) {
   let k = 0;
   for (const m of fs.readFileSync(f, "utf8").matchAll(/```via\n([\s\S]*?)```/g)) {
     k++;
-    if (/^\s*(indicator|expert|tool|مؤشر|خبير|أداة|اداة)\s/.test(m[1])) check(`${path.relative(root, f)} (code block ${k})`, m[1]);
+    if (/^\s*(indicator|expert|tool|screener|مؤشر|خبير|أداة|اداة|مرشّح|مرشح|ماسح)\s/.test(m[1])) check(`${path.relative(root, f)} (code block ${k})`, m[1]);
   }
 }
 console.log(`${count - failed} of ${count} scripts OK`);

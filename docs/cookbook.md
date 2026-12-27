@@ -22,6 +22,9 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [tool-square-of-nine](../examples/basics/tool-square-of-nine.via) | Drawing tool: square-of-nine price levels from one point | أداة رسم: مستويات مربع التسعة من نقطة واحدة |  |
 | [tool-moon-cycles](../examples/basics/tool-moon-cycles.via) | Drawing tool: new and full moons and Mercury retrograde from one point | أداة رسم: المحاق والبدر وتراجع عطارد من نقطة واحدة |  |
 | [smt-divergence](../examples/basics/smt-divergence.via) | SMT divergence against another symbol (other()) | دايفرجنس SMT مقارنة برمز آخر (other()) |  |
+| [screener-strong-volume](../examples/basics/screener-strong-volume.via) | Screener: Egyptian stocks rising with strong volume | مرشّح: أسهم مصرية صاعدة بحجم تداول قوي |  |
+| [screener-pullback](../examples/basics/screener-pullback.via) | Screener: oversold inside a rising trend | مرشّح: تشبع بيعي داخل اتجاه صاعد |  |
+| [screener-breakout](../examples/basics/screener-breakout.via) | Screener: closing above the highest high | مرشّح: إغلاق فوق أعلى قمة |  |
 | [expert-average-cross](../examples/basics/expert-average-cross.via) | Expert: trade the average cross | خبير: تداول تقاطع المتوسطات |  |
 | [expert-rsi-reversion](../examples/basics/expert-rsi-reversion.via) | Expert: RSI mean reversion with stop and target | خبير: الارتداد بمؤشر القوة النسبية مع وقف وهدف |  |
 | [trade-report-on-hover](../examples/basics/trade-report-on-hover.via) | Trade report on hover | تقرير الصفقة عند المرور عليها |  |
@@ -86,6 +89,14 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [stats-and-trade-log](../examples/experts/stats-and-trade-log.via) | Average cross expert with two panels: statistics at the top and a log of the last trades at the bottom | خبير تقاطع متوسطين مع لوحتين: إحصاءات في الأعلى وسجل آخر الصفقات في الأسفل | new_panel, cell_in with alignment/size/bold, merge_cells, panel_frame, panel_clear |
 | [supertrend-flip](../examples/experts/supertrend-flip.via) | SuperTrend expert: always in the market, flips long and short when the SuperTrend line flips | خبير سوبر ترند: في السوق دائمًا، يقلب بين الشراء والبيع عندما ينقلب خط السوبر ترند | a stateful indicator built with keep, trading on its signals |
 | [time-filtered-macd](../examples/experts/time-filtered-macd.via) | MACD crosses traded only on chosen weekdays and hours, flat before the weekend | تقاطعات الماكد تُنفَّذ في أيام وساعات تختارها فقط، ودون صفقات مفتوحة في عطلة نهاية الأسبوع | hour(), weekday(), unpacking macd(), exit on Friday evening |
+
+## Screeners (choose symbols from a whole market) · مرشّحات (تختار رموزًا من سوق كامل)
+
+| Script | What it does | ماذا يفعل | Shows |
+|---|---|---|---|
+| [golden-cross](../examples/screeners/golden-cross.via) | Screener: averages that crossed in the last candles | مرشّح: تقاطع متوسطين خلال آخر الشموع | bars_since() a cross, a choice input compared by its text |
+| [relative-strength](../examples/screeners/relative-strength.via) | Screener: stronger than the market index | مرشّح: أقوى من مؤشر السوق | other() with a symbol input, comparing two changes, a sorted column |
+| [squeeze](../examples/screeners/squeeze.via) | Screener: quiet ranges about to move | مرشّح: نطاقات هادئة قبل الحركة | bands() width against its own history, a yes/no column, a coloured column |
 
 ## Community library: classic studies (MIT) · مكتبة المجتمع: مؤشرات كلاسيكية (MIT)
 

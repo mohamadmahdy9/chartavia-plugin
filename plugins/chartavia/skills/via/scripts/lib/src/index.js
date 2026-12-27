@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.isHigherMinutes = exports.higherNeeds = exports.higherFor = exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = exports.lowerNeeds = exports.lowerFor = exports.lowerFit = exports.isLowerMinutes = exports.gapsOf = exports.firstAt = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.waitsForClose = exports.stepAhead = exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
-exports.VIA_VERSION = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = void 0;
+exports.VIA_VERSION = exports.SCREENER_WORDS = exports.SCREENER_TIMEFRAMES = exports.SCREENER_MARKETS = exports.MAX_COLUMNS = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.executeReport = executeReport;
@@ -17,6 +17,7 @@ const errors_1 = require("./errors");
 const parser_1 = require("./parser");
 const other_1 = require("./other");
 const feed_1 = require("./feed");
+const screen_1 = require("./screen");
 const lower_1 = require("./lower");
 const higher_1 = require("./higher");
 const ahead_1 = require("./ahead");
@@ -88,7 +89,12 @@ Object.defineProperty(exports, "HIGHER_COUNT", { enumerable: true, get: function
 Object.defineProperty(exports, "HIGHER_MAX_BARS", { enumerable: true, get: function () { return higher_2.HIGHER_MAX_BARS; } });
 Object.defineProperty(exports, "HIGHER_MINUTES", { enumerable: true, get: function () { return higher_2.HIGHER_MINUTES; } });
 Object.defineProperty(exports, "MAX_HIGHER", { enumerable: true, get: function () { return higher_2.MAX_HIGHER; } });
-exports.VIA_VERSION = "0.10.0";
+var screen_2 = require("./screen");
+Object.defineProperty(exports, "MAX_COLUMNS", { enumerable: true, get: function () { return screen_2.MAX_COLUMNS; } });
+Object.defineProperty(exports, "SCREENER_MARKETS", { enumerable: true, get: function () { return screen_2.SCREENER_MARKETS; } });
+Object.defineProperty(exports, "SCREENER_TIMEFRAMES", { enumerable: true, get: function () { return screen_2.SCREENER_TIMEFRAMES; } });
+Object.defineProperty(exports, "SCREENER_WORDS", { enumerable: true, get: function () { return screen_2.SCREENER_WORDS; } });
+exports.VIA_VERSION = "0.11.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;
@@ -103,7 +109,7 @@ function compile(source) {
     const errors = (0, check_1.check)(program);
     if (errors.length)
         return { ok: false, errors };
-    return { ok: true, script: { program, kind: program.kind, title: program.title, overlay: program.overlay, inputs: (0, runtime_1.inputsOf)(program), meta: metaOf(program) } };
+    return { ok: true, script: { program, kind: program.kind, title: program.title, overlay: program.overlay, inputs: (0, runtime_1.inputsOf)(program), meta: metaOf(program), ...(program.kind === "screener" ? { columns: (0, screen_1.columnsOf)(program) } : {}) } };
 }
 function metaOf(p) {
     const m = {};
@@ -146,7 +152,7 @@ function executeNewest(script, bars, opts = {}) {
     const n = bars.length;
     const limits = { maxOps: opts.maxOps ?? (0, runtime_1.defaultMaxOps)(n), maxMs: opts.maxMs ?? (0, runtime_1.defaultMaxMs)(n) };
     const first = (0, runtime_1.run)(script.program, bars, { ...opts, ...limits });
-    if (first.ok || script.kind !== "indicator" || !first.error || !["op_limit", "time_limit"].includes(first.error.code))
+    if (first.ok || (script.kind !== "indicator" && script.kind !== "screener") || !first.error || !["op_limit", "time_limit"].includes(first.error.code))
         return first;
     let done = first.done ?? 0;
     let r = first;

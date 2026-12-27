@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isLowerMinutes = exports.LTF_NAMES = exports.LOWER_MAX_BARS = exports.MAX_LOWER = exports.LOWER_MINUTES = void 0;
+exports.isLowerMinutes = exports.LOWER_MAX_BARS = exports.MAX_LOWER = exports.LOWER_MINUTES = void 0;
 exports.lowerNeeds = lowerNeeds;
 exports.lowerFor = lowerFor;
 exports.lowerOf = lowerOf;
@@ -15,7 +15,7 @@ exports.LOWER_MINUTES = [1, 3, 5, 15, 30, 60];
 exports.MAX_LOWER = 2;
 /** Most smaller candles a host keeps for one run on the live chart (newest first). */
 exports.LOWER_MAX_BARS = 20_000;
-exports.LTF_NAMES = new Set(["ltf", "فريم_أصغر"]);
+const LTF_NAMES = new Set(["ltf", "فريم_أصغر"]);
 const isLowerMinutes = (m) => typeof m === "number" && exports.LOWER_MINUTES.includes(m);
 exports.isLowerMinutes = isLowerMinutes;
 /** What a script passes to ltf(): timeframes written as numbers, and the names of the number inputs it uses. */
@@ -30,7 +30,7 @@ function lowerNeeds(program) {
             return;
         }
         const o = x;
-        if (o.k === "call" && typeof o.name === "string" && exports.LTF_NAMES.has(o.name) && Array.isArray(o.args)) {
+        if (o.k === "call" && typeof o.name === "string" && LTF_NAMES.has(o.name) && Array.isArray(o.args)) {
             const a = o.args[1];
             if (a?.k === "num" && (0, exports.isLowerMinutes)(a.v))
                 fixed.add(a.v);

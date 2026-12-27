@@ -12,9 +12,26 @@ const M = {
     bad_number: (p) => ({ en: `"${p.text}" is not a valid number`, ar: `"${p.text}" ليس رقمًا صحيحًا` }),
     expected: (p) => ({ en: `expected ${p.what}, found ${p.found}`, ar: `كان المتوقع ${p.what}، لكن وُجد ${p.found}` }),
     no_header: () => ({
-        en: 'a script must start with `indicator "title"`, `expert "title"` or `tool "title"`',
-        ar: 'يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"`',
+        en: 'a script must start with `indicator "title"`, `expert "title"`, `tool "title"` or `screener "title"`',
+        ar: 'يجب أن يبدأ السكربت بـ `indicator "العنوان"` أو `expert "العنوان"` أو `tool "العنوان"` أو `screener "العنوان"`',
     }),
+    not_in_screener: (p) => ({
+        en: `"${p.what}" cannot be used in a screener; for a bigger timeframe use htf_eval`,
+        ar: `"${p.what}" لا يُستخدم في المرشّح؛ للإطار الزمني الأكبر استخدم htf_eval`,
+    }),
+    screener_only: (p) => ({
+        en: `"${p.what}" can be used only in a screener (first line: screener "title")`,
+        ar: `"${p.what}" يُستخدم في المرشّح فقط (السطر الأول: screener "العنوان")`,
+    }),
+    screener_match: () => ({
+        en: 'a screener needs at least one condition: match close > avg(close, 50)',
+        ar: 'يحتاج المرشّح إلى شرط واحد على الأقل: match close > avg(close, 50)',
+    }),
+    one_sort: () => ({ en: "only one column can sort the table", ar: "ترتيب الجدول يكون بعمود واحد فقط" }),
+    bad_sort: (p) => ({ en: `sort takes asc or desc, not "${p.name}"`, ar: `بعد sort تُكتب asc أو desc، وليس "${p.name}"` }),
+    bad_column_as: (p) => ({ en: `unknown column format "${p.name}" (use percent, price or volume)`, ar: `تنسيق عمود غير معروف "${p.name}" (المتاح: percent, price, volume)` }),
+    bad_market: (p) => ({ en: `unknown market "${p.name}" (use ${p.list})`, ar: `سوق غير معروف "${p.name}" (المتاح: ${p.list})` }),
+    bad_timeframe: (p) => ({ en: `unknown timeframe "${p.name}" (use ${p.list})`, ar: `إطار زمني غير معروف "${p.name}" (المتاح: ${p.list})` }),
     not_in_tool: (p) => ({
         en: `"${p.what}" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle`,
         ar: `"${p.what}" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle`,

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.maxPointValues = exports.MAX_BAR_EVENTS = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_POINT_VALUES = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
+exports.maxPointValues = exports.MAX_BAR_EVENTS = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = void 0;
 exports.feedStride = feedStride;
 exports.feedNames = feedNames;
 exports.alignFeed = alignFeed;
@@ -18,7 +18,7 @@ exports.MAX_FEED_LEVELS = 3000;
 /** Most values one price level carries (Via 0.6.1: [price, v1, ... v8]; Via 0.6.3: up to 16, e.g. buy and sell, calls and puts). */
 exports.MAX_LEVEL_VALUES = 16;
 /** Most numbers one point of a levels feed holds in all (Via 0.6.3): levels x (1 + values) stays within this. */
-exports.MAX_LEVEL_POINT_VALUES = 24_000;
+const MAX_LEVEL_POINT_VALUES = 24_000;
 /** Most extra numbers one event carries besides price, size and side (Via 0.6.1 events feeds). */
 exports.MAX_EVENT_FIELDS = 8;
 /** Most events one point (one millisecond) of an events feed carries. */
@@ -39,7 +39,7 @@ const maxPointValues = (kind, fields) => {
     const w = feedStride(kind, fields);
     if (kind === "events")
         return w * exports.MAX_EVENTS;
-    return w * Math.min(exports.MAX_FEED_LEVELS, Math.floor(exports.MAX_LEVEL_POINT_VALUES / w));
+    return w * Math.min(exports.MAX_FEED_LEVELS, Math.floor(MAX_LEVEL_POINT_VALUES / w));
 };
 exports.maxPointValues = maxPointValues;
 const FEED_FNS = new Set(["feed", "بيانات_خاصة", "feed_levels", "مستويات_خاصة", "feed_events", "أحداث_خاصة", "events_dropped", "أحداث_محذوفة",

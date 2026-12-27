@@ -1,0 +1,25 @@
+# en: Screener: stronger than the market index
+# ar: مرشّح: أقوى من مؤشر السوق
+# shows: other() with a symbol input, comparing two changes, a sorted column
+
+screener "Stronger than the index"
+info market "stocks"
+info timeframe "1d"
+
+input index = symbol "US500" "Compare with"
+input days = 20 "Candles" 5..200
+input lead = 5 "Ahead by at least (%)" 0..100
+
+let own = pct(close, days)
+let base = other(index, "close")
+let market = (base / prev(base, days) - 1) * 100
+let ahead = own - market
+
+match ahead > lead and own > 0
+
+column ahead name "Ahead of the index" as percent sort desc
+column own name "Its change" as percent
+column market name "Index change" as percent
+
+# On a chart: its own change over the same candles.
+draw own name "Its change"

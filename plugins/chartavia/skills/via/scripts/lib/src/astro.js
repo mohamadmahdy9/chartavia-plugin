@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ASTRO_FUNC_AR = exports.ASTRO_FUNCS = exports.moonPhase = exports.BODIES = void 0;
+exports.ASTRO_FUNC_AR = exports.ASTRO_FUNCS = exports.moonPhase = void 0;
 exports.longitude = longitude;
 exports.nextMoon = nextMoon;
 exports.isRetrograde = isRetrograde;
@@ -52,7 +52,7 @@ function moonLon(T) {
         + 0.003861 * s(4 * D) + 0.003665 * s(2 * D - 3 * m) - 0.002689 * s(M - 2 * m) - 0.002602 * s(2 * D - m + 2 * F) + 0.002390 * s(2 * D - M - 2 * m)
         - 0.002348 * s(D + m) + 0.002236 * s(2 * D - 2 * M) - 0.00212 * s(M + 2 * m) - 0.002069 * s(2 * M));
 }
-exports.BODIES = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"];
+const BODIES = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"];
 const BODY_AR = {
     "الشمس": "sun", "شمس": "sun", "القمر": "moon", "قمر": "moon", "عطارد": "mercury", "الزهرة": "venus", "الزهره": "venus", "زهرة": "venus",
     "المريخ": "mars", "مريخ": "mars", "المشتري": "jupiter", "مشتري": "jupiter", "زحل": "saturn", "أورانوس": "uranus", "اورانوس": "uranus",
@@ -103,7 +103,7 @@ function isRetrograde(body, ms) {
 function body(c, v) {
     const s = typeof v === "string" ? v.trim().toLowerCase() : "";
     const b = BODY_AR[s] ?? s;
-    if (!exports.BODIES.includes(b))
+    if (!BODIES.includes(b))
         return c.fx.fail("bad_planet", { got: typeof v === "string" ? v : String(v) });
     return b;
 }

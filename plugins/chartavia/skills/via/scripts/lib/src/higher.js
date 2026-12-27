@@ -94,7 +94,7 @@ function higherReader(bars, c, minutes, live) {
         const list = made.list, step = gaps.usual;
         for (let q = made.upto + 1; q <= i; q++) {
             const t = bars.time[q];
-            let l = list[list.length - 1];
+            const l = list[list.length - 1];
             if (!l || t >= l.end) {
                 let k = (l ? Math.min(l.k, last) : kf) + 1;
                 while (k <= last && endOf(k) <= t)

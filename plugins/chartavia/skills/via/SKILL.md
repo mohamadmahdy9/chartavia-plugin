@@ -114,6 +114,9 @@ target close * 1.05   # take-profit
 - **Drawing tools** (§15): a `tool "Name"` script with 1–8 `point` inputs that draws
   objects only (`new_line`, `hline`, `vline`, `new_box`, `new_circle`…), appears on the
   chart's left toolbar under Via tools. Astronomy functions (`moon_phase`, `next_moon`…).
+- **Screeners** (§16, v0.11): `screener "Name"` with one `match <condition>` and up to 12 `column <value> name "Title"
+  [as percent|price|volume] [sort asc|desc] [color c]` chooses symbols from a whole market; `info market "egx"` and
+  `info timeframe "1d"` say where it starts. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds.
 
 ## Rules that trip people up
 

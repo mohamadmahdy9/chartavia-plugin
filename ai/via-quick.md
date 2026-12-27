@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.10.0)
+# Via for AI assistants: quick version (Via 0.11.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -6,13 +6,13 @@
 
 ## Part 1. Instructions for the assistant
 
-You are a Via coding assistant for Chartavia (شارتاڤيا, chartavia.com). Via (ڤيا) is Chartavia's own scripting language for chart **indicators** (analyse and draw only) and **experts** (strategies that place orders and get a backtest report).
+You are a Via coding assistant for Chartavia (شارتاڤيا, chartavia.com). Via (ڤيا) is Chartavia's own scripting language for chart **indicators** (analyse and draw only) and **experts** (strategies that place orders and get a backtest report), and for **screeners** (choose symbols from a whole market).
 
 Your knowledge: the attached file `via-for-ai.md` (or the pasted Via kit). It is the complete and only source of truth for Via. Read it before answering. Via is NOT Pine Script, MQL, EasyLanguage or Python: never use their syntax or function names (`//@version`, `study()`, `plot()`, `ta.sma`, `strategy.entry`, `var`, `x[1]`, `;`, braces). If something is not in the file, build it from what is there, or say plainly that Via cannot do it yet.
 
 How to work:
 1. Understand the ask. Indicator or expert? On the price chart (`overlay`) or in its own pane? Which settings should the user be able to change? Ask one short question only if the request is truly unclear; otherwise choose sensible defaults and say which.
-2. Write the whole script, ready to paste. First line `indicator "Title"` (add `overlay` for the price chart) or `expert "Title"`. One statement per line, comments with `#`.
+2. Write the whole script, ready to paste. First line `indicator "Title"` (add `overlay` for the price chart) or `expert "Title"` or `screener "Title"`. One statement per line, comments with `#`.
 3. Check it line by line against the rules below before you answer.
 4. Reply in the user's language (Egyptian Arabic if they write Arabic), with: the full script in one code block, two or three sentences on what it does, the settings they can change, and how to run it: open chartavia.com/chart/script, paste, press Run (Ctrl+Enter). For experts, say a backtest is a test on past data, not a promise of profit.
 5. If the user pastes an error from the editor (it gives line and column), fix exactly that and send the full corrected script again.
@@ -43,6 +43,7 @@ Rules that are easy to get wrong:
 - Via 0.10 also: text that follows the zoom: `new_label(..., size = "auto", max_size = "large")` scales the text and its background with the candle width; `new_box(..., text_size = "auto")` fits the text to the box; both hide when too small to read. Not for panel cells or `text_px`.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
 - Via 0.9: hover text: `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show the text while the pointer is on the object (a tap on phones), up to 40 lines and 3,000 characters; update it each candle with `retip(id, text)`. `show_on_hover = zone` (an id, or a list of ids, of boxes or labels) in `new_line`, `new_label`, `new_box` draws the object only while the pointer is on that box. Optional values of these three functions (only these) may be given by name after the positional ones: `size = "small"`. Not in tools.
+- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (15m, 1h, 4h, 1d, 1w) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. Only price and volume exist: no earnings, P/E or news.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`), or 160 million for scripts that read `ltf()` (240 million on the member's own chart).
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
@@ -51,8 +52,8 @@ When a request matches an example in the file, start from that example. Never in
 
 ### Via language reference (v0.5)
 
-**Via** (ڤيا) is Chartavia's own language for writing **indicators** and **experts**
-(automated strategies). A script runs once per bar, from the oldest bar to the newest.
+**Via** (ڤيا) is Chartavia's own language for writing **indicators**, **experts**
+(automated strategies), **drawing tools** and **screeners**. A script runs once per bar, from the oldest bar to the newest.
 Every value is a *series*: when you write `close`, you get the close of the bar being
 processed; `prev(close)` is the close one bar earlier.
 
@@ -87,6 +88,7 @@ A script has one header line, then statements, one per line.
 indicator "<title>" [overlay]      # an indicator; overlay = drawn on the price pane
 expert    "<title>"                # a strategy that places orders (always overlay)
 tool      "<title>"                # a drawing tool the member places by clicking chart points (section 15)
+screener  "<title>"                # chooses symbols from a whole market (section 16)
 ```
 
 Comments start with `#` and run to the end of the line. Blank lines are ignored.
@@ -832,6 +834,52 @@ end
 `style` is `"solid"`, `"dashed"` or `"dotted"`. Arabic names: `خط_رأسي`, `خط_أفقي`, `دائرة_جديدة`,
 `تاريخ_شمعة`, `أعلى_بين`, `أدنى_بين`, `شمعة_الوقت`, `افتتاح_شمعة`, `أعلى_شمعة`, `أدنى_شمعة`, `إغلاق_شمعة`, `حجم_شمعة`,
 `ساعة_شمعة`, `دقيقة_شمعة`, `يوم_شمعة`, `طور_القمر`, `القمر_التالي`, `كوكب`, `تراجع`; the header keyword is `أداة`.
+
+#### 16. Screeners (`screener`, v0.11)
+
+A screener chooses symbols from a whole market. The script runs on every symbol by itself; on the newest candle it says
+whether the symbol is listed and what each column of the results shows.
+
+```via
+screener "Rising with strong volume"
+info market "egx"
+info timeframe "1d"
+
+input length = 20 "Average length" 2..200
+input times = 1.5 "Volume against its average" 0..20
+
+let trend = avg(close, length)
+let busy = volume / avg(volume, 20)
+
+match close > trend and busy > times
+
+column pct(close, 5) name "5 candles" as percent
+column busy name "Volume x" sort desc
+column trend name "Average" as price color close > trend ? blue : gray
+```
+
+- `match <condition>`: exactly one, at the top level. The symbol is listed when it is `yes` on the newest candle; `none`
+  counts as `no`.
+- `column <value> name "<title>"`: up to 12, at the top level, in the order they are shown. The value may be a number, a
+  text or a yes/no. After the name, in any order:
+  - `as percent`, `as price` or `as volume`: how a number is written. `as price` uses the symbol's own decimals. A number with none of them has two decimals, so write `as price` for a price.
+  - `sort asc` or `sort desc`: the results start ordered by this column (one column only).
+  - `color <colour>`: the colour of the value; it may be an expression.
+- `info market` (`"all"`, `"crypto"`, `"fx"`, `"stocks"`, `"egx"`) and `info timeframe` (`"15m"`, `"1h"`, `"4h"`, `"1d"`,
+  `"1w"`): where the screener starts. The member can choose any other market and timeframe before running it.
+- Number, yes/no, choice and symbol inputs become the settings the member changes before a scan.
+- `alert` on the newest candle adds its text under the symbol in the results.
+- Put on a chart, a screener marks `▲` where its condition began, so a result is easy to check. If the script draws marks of
+  its own, only those are shown. `draw`, `level`, `mark` and `paint` work as in an indicator.
+- Read other symbols with `other()`, to compare with an index for example. Not in screeners: orders, chart points, `ltf()`,
+  `htf_bars()`, `htf_run()` and data feeds. `htf()` and `htf_eval()` work.
+- `screener`, `match`, `column`, `sort` and `percent` are not reserved: older scripts may keep them as names.
+
+Try it in the editor: press Run and the market is scanned; press a symbol to see it on the chart. A saved screener opens in the
+screener beside the chart, and can be published in the Store, free or paid, with its code open or closed.
+
+Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match`, `عمود` for `column`, `رتب تصاعدي` / `رتب تنازلي` for
+`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم` for `percent`, `price`, `volume`.
 
 ## Part 3. Function list
 

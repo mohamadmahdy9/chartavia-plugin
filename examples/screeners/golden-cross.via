@@ -1,0 +1,24 @@
+# en: Screener: averages that crossed in the last candles
+# ar: مرشّح: تقاطع متوسطين خلال آخر الشموع
+# shows: bars_since() a cross, a choice input compared by its text
+
+screener "Recent average cross"
+info market "egx"
+info timeframe "1d"
+
+input fast = 50 "Fast average" 5..100
+input slow = 200 "Slow average" 20..300
+input side = "Up" "Direction" options "Up|Down"
+input within = 5 "Within the last candles" 1..50
+
+let a = avg(close, fast)
+let b = avg(close, slow)
+let up = crossup(a, b)
+let down = crossdown(a, b)
+let ago = side == "Up" ? bars_since(up) : bars_since(down)
+
+match ago < within
+
+column ago name "Candles ago" sort asc
+column (a / b - 1) * 100 name "Gap" as percent
+column b name "Slow average" as price

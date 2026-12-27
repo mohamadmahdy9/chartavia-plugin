@@ -160,6 +160,7 @@ const summary = {
   warnings: r.warnings.map((w) => formatError(w, lang)),
   plots: r.plots.map((p) => ({ name: p.name, style: p.style, firstValueAtBar: firstIdx(p.values), last: last(p.values), empty: firstIdx(p.values) < 0 })),
   levels: r.levels,
+  ...(r.screen ? { screen: { match: r.screen.match, columns: s.columns.map((c, i) => ({ ...c, value: r.screen.cells[i] })) } } : {}),
   marks: r.marks.length,
   paints: r.paints.length,
   alerts: r.alerts.length,
@@ -189,6 +190,10 @@ else {
   for (const p of summary.plots) console.log(`  draw "${p.name}" (${p.style}): ${p.empty ? "NO VALUES (check the formula)" : `starts at bar ${p.firstValueAtBar}, last = ${p.last}`}`);
   for (const l of r.levels) console.log(`  level ${l.value}${l.name ? ` "${l.name}"` : ""}`);
   console.log(`  marks: ${summary.marks}, painted bars: ${summary.paints}, alerts: ${summary.alerts}, operations: ${r.ops}`);
+  if (r.screen) {
+    console.log(`  match on the newest candle: ${r.screen.match ? "yes" : "no"} (it began ${r.marks.length} time(s) on these bars)`);
+    s.columns.forEach((c, i) => console.log(`  column "${c.name}"${c.as ? ` as ${c.as}` : ""}${c.sort ? ` sort ${c.sort}` : ""}: ${r.screen.cells[i]}`));
+  }
   const sampled = Object.keys(others).filter((k) => !given[k]);
   if (sampled.length) console.log(`  other() symbols on sample candles: ${sampled.join(", ")} (--other NAME=file.csv for real ones)`);
   const sampledLower = Object.keys(lower).filter((m) => !givenLower[m] && lower[m].length);

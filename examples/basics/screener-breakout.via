@@ -1,0 +1,20 @@
+# en: Screener: closing above the highest high
+# ar: مرشّح: إغلاق فوق أعلى قمة
+
+screener "Breakout"
+# The close is above the highest high of the candles before it, for the first time.
+info market "crypto"
+info timeframe "4h"
+
+input candles = 50 "Candles · عدد الشموع" 10..300
+input fresh = yes "Only the first candle · أول شمعة فقط"
+
+let ceiling = prev(highest(high, candles))
+let broke = close > ceiling
+
+match broke and (not fresh or not prev(broke))
+
+column (close / ceiling - 1) * 100 name "Above the high" as percent sort desc
+column ceiling name "Old high" as price
+column volume / avg(volume, 20) name "Volume x"
+column close > open ? "Up" : "Down" name "Candle"
