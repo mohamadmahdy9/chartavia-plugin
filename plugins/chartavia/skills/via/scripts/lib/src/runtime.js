@@ -1196,6 +1196,8 @@ function run(p, input, opts = {}) {
             return v;
         },
     };
+    /** A number in a message: six decimals, and for a very small one (a coin priced 0.00001234) six meaningful digits. */
+    const numText = (x) => (x !== 0 && Math.abs(x) < 0.01 ? x.toFixed(Math.min(20, 5 - Math.floor(Math.log10(Math.abs(x))))).replace(/\.?0+$/, "") : String(Math.round(x * 1e6) / 1e6));
     /** A message with its {names} filled in. */
     const interp = (msg, scope) => {
         const at = new Map([...msg.matchAll(/\{([^{}]+)\}/g)].map((m) => { const nm = m[1].trim(); return [nm, { own: scope.at.get(nm), env: placeOf(nm) }]; }));
@@ -1204,7 +1206,7 @@ function run(p, input, opts = {}) {
             try {
                 const v = a.own !== undefined ? fr[a.own] : env[a.env];
                 const x = v !== undefined ? v : builtinName(nm, { line: 0, col: 0 });
-                return x === null ? "—" : typeof x === "number" ? String(Math.round(x * 1e6) / 1e6) : String(x);
+                return x === null ? "—" : typeof x === "number" ? numText(x) : String(x);
             }
             catch {
                 return m;
