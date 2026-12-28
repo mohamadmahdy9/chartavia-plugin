@@ -5622,6 +5622,144 @@ level 70 color fade(gray, 0.5) dashed
 level 30 color fade(gray, 0.5) dashed
 ```
 
+### murrey-math
+
+Murrey Math Lines: Splits the current price range into eighths: 8/8 and 0/8 act as the strongest resistance and support, 4/8 is the balance line, and the lines beyond them show overshoot. With shaded zones, a name on each line and alerts.
+
+خطوط موري ماث: يقسم النطاق السعري الحالي إلى أثمان: 8/8 و0/8 أقوى مقاومة ودعم، و4/8 خط التوازن، وما بعدهما خطوط التجاوز. مع مناطق مظللة واسم على كل خط وتنبيهات.
+
+```via
+indicator "Murrey Math Lines" overlay
+info id "library.murrey-math"
+info version "1.0.0"
+info author "Chartavia Library"
+info credit "T. Henning Murrey"
+info source "https://www.bonniehill.net/pages.aux/murrey/TKnotes.1.html"
+info license "MIT"
+info description "Splits the current price range into eighths: 8/8 and 0/8 act as the strongest resistance and support, 4/8 is the balance line, and the lines beyond them show overshoot. With shaded zones, a name on each line and alerts."
+
+input frame = 64 "Candles in the frame" 8..500 group "Frame"
+input beyond = 2 "Overshoot lines on each side" 0..3 group "Frame"
+input showZones = yes "Shade the zones" group "Look"
+input names = "Number and meaning" "Line names" options "Number and meaning|Number only|None" group "Look"
+input ahead = 0 "Extend to the right, bars" 0..100 group "Look"
+input edgeColour = #4f6bff "8/8 and 0/8" group "Colours"
+input middleColour = #d9a21b "4/8" group "Colours"
+input lineColour = #8a93a6 "Other lines" group "Colours"
+input overColour = #a06bff "Overshoot lines" group "Colours"
+input topZone = #e0607e "Upper zone" group "Colours"
+input balanceZone = #4aa8e8 "Balance zone" group "Colours"
+input lowZone = #35b58a "Lower zone" group "Colours"
+
+# The scale a price belongs to: 100 for 25 to 250, 1,000 for 250 to 2,500 and so on
+fn scale_of(p)
+  if p > 25 then
+    let s = 100
+    repeat k from 1 to 12
+      if p > s * 2.5 then s := s * 10
+    end
+    return s
+  end
+  return p > 6.25 ? 12.5 : p > 3.125 ? 6.25 : p > 1.5625 ? 3.125 : p > 0.390625 ? 1.5625 : 0.1953125
+end
+
+# One step of the grid: an eighth of the scale, divided by 8 until the range covers more than 1.25 steps
+fn step_of(p, range)
+  let s = scale_of(p) / 8
+  repeat k from 1 to 20
+    if range < 1.25 * s then s := s / 8
+  end
+  return s
+end
+
+let top = highest(high, frame)
+let low0 = lowest(low, frame)
+let ready = bar >= frame - 1 and top > low0 and low0 > 0
+let grid = ready ? step_of(top, top - low0) : none
+let steps = ready ? (top - low0) / grid : none
+# The frame is 2, 4 or 8 steps tall and starts on a line of the same family
+let tall = ready ? (steps < 3 ? 2 : steps < 5 ? 4 : 8) * grid : none
+let hop = ready ? (steps < 3 ? 1 : steps < 5 ? 2 : 4) * grid : none
+let under = ready ? floor(low0 / hop) * hop : none
+let missUnder = abs(top - under - tall) + abs(low0 - under)
+let missOver = abs(top - under - hop - tall) + abs(low0 - under - hop)
+let base = ready ? (missOver < missUnder ? under + hop : under) : none
+let eighth = ready ? tall / 8 : none
+
+let sameFrame = ready and either(prev(ready), no) and either(prev(base), -1) == base and either(prev(eighth), -1) == eighth
+let newFrame = ready and not sameFrame
+
+# A line starts again where the frame moves, so two frames are never joined
+draw sameFrame ? base + 8 * eighth : none name "8/8" color edgeColour width 2
+draw sameFrame ? base + 4 * eighth : none name "4/8" color middleColour width 2
+draw sameFrame ? base : none name "0/8" color edgeColour width 2
+
+fn colour_of(k)
+  return k < 0 or k > 8 ? overColour : k == 0 or k == 8 ? edgeColour : k == 4 ? middleColour : lineColour
+end
+fn number_of(k)
+  return k > 8 ? "+" + to_text(k - 8) + "/8" : to_text(k) + "/8"
+end
+fn meaning_of(k)
+  if k >= 10 or k <= -2 then
+    return "Extreme"
+  end
+  if k == 9 or k == -1 then
+    return "Overshoot"
+  end
+  return k == 8 ? "Resistance" : k == 5 ? "Range top" : k == 4 ? "Balance" : k == 3 ? "Range low" : k == 0 ? "Support" : k == 6 or k == 2 ? "Pivot" : "Weak"
+end
+
+keep parts = list()
+if newFrame then
+  clear(parts)
+  repeat k from 0 - beyond to 8 + beyond
+    let y = base + k * eighth
+    let key = k == 0 or k == 4 or k == 8
+    push(parts, new_line(bar, y, bar, y, key ? colour_of(k) : fade(colour_of(k), 0.7), key ? 2 : 1, k < 0 or k > 8 ? "dotted" : "solid"))
+  end
+  if showZones then
+    push(parts, new_box(bar, base + 9 * eighth, bar, base + 7 * eighth, none, fade(topZone, 0.1), "", 0))
+    push(parts, new_box(bar, base + 5 * eighth, bar, base + 3 * eighth, none, fade(balanceZone, 0.08), "", 0))
+    push(parts, new_box(bar, base + eighth, bar, base - eighth, none, fade(lowZone, 0.1), "", 0))
+  end
+end
+if ready and len(parts) > 0 then
+  repeat i from 0 to len(parts) - 1
+    stretch(get(parts, i), last ? bar + ahead : bar)
+  end
+end
+
+keep ends = list()
+if last then
+  erase(ends)
+  if ready and names != "None" then
+    repeat k from 0 - beyond to 8 + beyond
+      push(ends, new_label(bar + ahead, base + k * eighth, names == "Number only" ? number_of(k) : number_of(k) + " " + meaning_of(k), none, "right", colour_of(k), "small"))
+    end
+  end
+end
+
+# Which eighth the close is in, before and now, on the same frame
+let place = ready ? floor((close - base) / eighth) : none
+let placeBefore = sameFrame ? prev(place) : none
+let crossed = sameFrame and place != placeBefore
+let lineNow = crossed ? (place > placeBefore ? place : placeBefore) : none
+let lineName = crossed ? number_of(lineNow) : ""
+if crossed and lineNow >= 0 - beyond and lineNow <= 8 + beyond then
+  alert "Price crossed the {lineName} line at {close}"
+end
+if crossed and place >= 8 and placeBefore < 8 then
+  alert "Price rose above 8/8 at {close}"
+end
+if crossed and place < 0 and placeBefore >= 0 then
+  alert "Price fell below 0/8 at {close}"
+end
+if newFrame and either(prev(ready), no) then
+  alert "Murrey Math lines moved to a new frame at {close}"
+end
+```
+
 ### pivots-classic
 
 Classic Pivot Points (daily): Floor-trader pivot, three resistances and three supports from the previous day (UTC).
