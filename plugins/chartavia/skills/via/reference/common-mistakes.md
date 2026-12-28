@@ -140,9 +140,15 @@ let first = len(c) > 0 ? get(c, 0) : none
 - Orders fill at the **next bar's open**, not at this bar's close.
 - `stop` and `target` written on the same bar as `buy`/`sell` apply to the new trade. Written while a
   trade is open, they move that trade's stop or target. If both are hit inside one bar, the stop wins.
-- `buy` while already long does nothing (no pyramiding). `sell` while long closes the long and
+- `buy` while already long does nothing. `sell` while long closes the long and
   opens a short, unless `option shorts = no`.
 - `buy 50` means 50% of equity. Sizes above 100 are capped at 100.
+- Two strategies in one expert, a buy and a sell together, or adding to a trade need `option max_positions = N` (up to 10) and
+  a `tag` on **every** order, stop and target: `buy tag "a"`, `stop p tag "a"`. Then ask `position("a") == 0`, not `position == 0`:
+  without brackets it reads the trade that has no tag.
+- With `max_positions`, `exit` alone closes every trade; `exit tag "a"` closes one.
+- The open trades share the account: with `max_positions = 2` and `size = 100` the second trade finds nothing left and is
+  skipped. Leave `size` out (each trade then takes its equal share) or make the sizes add up to 100.
 - A backtest is a test on past data, never a promise of profit.
 
 ## Colours

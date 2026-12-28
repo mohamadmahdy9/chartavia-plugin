@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.defaultMaxMs = exports.defaultMaxOps = void 0;
+exports.defaultMaxMs = exports.defaultMaxOps = exports.openTrades = void 0;
 exports.inputsOf = inputsOf;
 exports.barOfPoint = barOfPoint;
 exports.waitsForClose = waitsForClose;
@@ -12,10 +12,14 @@ const lower_1 = require("./lower");
 const higher_1 = require("./higher");
 const other_1 = require("./other");
 const htf_1 = require("./htf");
+const book_1 = require("./book");
 const feed_1 = require("./feed");
 /** Most price rows feed_events_hist() gives for one bar (Via 0.6.3). */
 const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
 const objects_1 = require("./objects");
+/** Every trade still open at the end of a test. */
+const openTrades = (r) => r.opens ?? (r.open ? [r.open] : []);
+exports.openTrades = openTrades;
 const LOOP_LIMIT = 5000;
 /** `mark` texts a script keeps: the newest ones (Via 0.7.1; the first 500 before). */
 const MAX_MARKS = 3000;
@@ -290,7 +294,7 @@ function run(p, input, opts = {}) {
         letCache.set(f, out);
         return out;
     };
-    const options = { capital: 10000, fee: 0, size: 100, shorts: true };
+    const options = { capital: 10000, fee: 0, shorts: true };
     for (const s of p.body) {
         if (s.k === "input") {
             const given = opts.inputs?.[s.name];
@@ -863,7 +867,23 @@ function run(p, input, opts = {}) {
         return [...rows.values()].sort((x, y) => x[0] - y[0]);
     };
     // ---------- trading ----------
-    const bt = p.kind === "expert" ? newBacktest(options, n, opts.magnify) : null;
+    const bt = p.kind === "expert" ? backtestOf(options, n, opts.magnify, () => {
+        if (!warnings.some((w) => w.code === "size_cut"))
+            warnings.push((0, errors_1.makeError)("size_cut", p.body.find((s) => s.k === "option" && s.name === "max_positions")));
+    }) : null;
+    /** A trade's tag as written; null when there is none. */
+    const tagOf = (e, scope) => {
+        if (!e)
+            return () => null;
+        const c = expr(e, scope);
+        return (fr, path) => tagText(c(fr, path), e);
+    };
+    const tagText = (v, pos) => {
+        const s = typeof v === "string" || isNum(v) ? (0, objects_1.toText)(v).trim() : "";
+        if (!s || s.length > book_1.MAX_TAG)
+            (0, errors_1.fail)("bad_tag", pos, { max: book_1.MAX_TAG });
+        return s;
+    };
     let i = 0;
     /** Replay (`ahead`, `closed`): the newest loaded bar runs as an ordinary one, since more bars follow it. */
     let holdLast = false;
@@ -1182,7 +1202,9 @@ function run(p, input, opts = {}) {
     // never runs script code, so two calls never overlap.
     let ctxCall, ctxVals, ctxViews;
     const ctx = {
-        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, htfBars, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
+        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, htfBars, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist,
+        trade: (name, tag) => (bt ? (name === null ? bt.count() : bt.read(name, tagText(tag, ctxCall))) : null),
+        opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
         arg: (k) => {
             const vals = ctxVals;
             return ctxViews[k] ?? { full: false, at: (q) => (q === 0 ? vals[k] : null) };
@@ -1387,15 +1409,18 @@ function run(p, input, opts = {}) {
                 return (fr, path) => { tick(s); const v = e ? e(fr, path) : null; ret = v; return RETURN; };
             }
             case "order": {
-                const size = s.size ? expr(s.size, scope) : null;
-                return (fr, path) => { tick(s); const v = size ? numOp(size(fr, path), s.side, s) : null; bt?.order(s.side, v); return NEXT; };
+                const size = s.size ? expr(s.size, scope) : null, tag = tagOf(s.tag, scope);
+                return (fr, path) => { tick(s); const v = size ? numOp(size(fr, path), s.side, s) : null; bt?.order(s.side, v, tag(fr, path) ?? ""); return NEXT; };
             }
-            case "exit": return () => { tick(s); bt?.order("exit", null); return NEXT; };
+            case "exit": {
+                const tag = tagOf(s.tag, scope);
+                return (fr, path) => { tick(s); bt?.order("exit", null, tag(fr, path)); return NEXT; };
+            }
             case "stop":
             case "target": {
-                const e = expr(s.e, scope), k = s.k;
-                return (fr, path) => { tick(s); const v = numOp(e(fr, path), k, s); if (v !== null)
-                    bt?.protect(k, v); return NEXT; };
+                const e = expr(s.e, scope), k = s.k, tag = tagOf(s.tag, scope);
+                return (fr, path) => { tick(s); const v = numOp(e(fr, path), k, s), of = tag(fr, path) ?? ""; if (v !== null)
+                    bt?.protect(k, v, of); return NEXT; };
             }
             case "match": {
                 const e = expr(s.e, scope);
@@ -1660,6 +1685,18 @@ function same(a, b) {
     return true;
 }
 // ---------- backtester ----------
+/** One trade at a time, or a book of several when the script asks for it with `option max_positions`. */
+function backtestOf(o, n, magnify, onCut) {
+    const max = typeof o.max_positions === "number" ? o.max_positions : 1;
+    if (max <= 1)
+        return newBacktest(o, n, magnify);
+    const num = (v, ok, or) => (typeof v === "number" && ok(v) ? v : or);
+    return (0, book_1.newBook)({
+        capital: num(o.capital, (x) => x > 0, 10000), feePct: num(o.fee, (x) => x >= 0, 0), shorts: o.shorts !== false, max,
+        // Unless the script says otherwise, the trades share the account equally.
+        size: num(o.size, (x) => x > 0, 100 / max),
+    }, n, magnify, onCut);
+}
 function newBacktest(o, n, magnify) {
     const capital = typeof o.capital === "number" && o.capital > 0 ? o.capital : 10000;
     const feePct = typeof o.fee === "number" && o.fee >= 0 ? o.fee : 0;
@@ -1710,8 +1747,11 @@ function newBacktest(o, n, magnify) {
             equity: () => eq(lastClose),
             profit: () => (qty !== 0 ? qty * (lastClose - entryPrice) : 0),
         },
-        order(kind, size) { pending = { kind, size }; },
-        protect(kind, v) {
+        // The check keeps tags out of an expert with one trade.
+        read: () => null,
+        count: () => (qty !== 0 ? 1 : 0),
+        order(kind, size, _tag) { pending = { kind, size }; },
+        protect(kind, v, _tag) {
             if (qty !== 0 && !(pending && pending.kind !== "exit")) {
                 if (kind === "stop")
                     stop = v;
@@ -1777,26 +1817,7 @@ function newBacktest(o, n, magnify) {
                 const profit = (qty > 0 ? px - entryPrice : entryPrice - px) * q - fee(q * entryPrice) - fee(q * px);
                 openTrade = { side: qty > 0 ? "long" : "short", qty: q, entryBar, entryTime, entryPrice, exitBar: last, exitTime: b.time[last], exitPrice: px, profit, pct: (profit / (q * entryPrice)) * 100, reason: "end" };
             }
-            const wins = list.filter((t) => t.profit > 0);
-            const gp = wins.reduce((s, t) => s + t.profit, 0);
-            const gl = list.filter((t) => t.profit < 0).reduce((s, t) => s - t.profit, 0);
-            let peak = capital, dd = 0, ddPct = 0;
-            for (const e of equity) {
-                peak = Math.max(peak, e);
-                if (peak - e > dd) {
-                    dd = peak - e;
-                    ddPct = ((peak - e) / peak) * 100;
-                }
-            }
-            const final = equity[equity.length - 1] ?? capital;
-            return {
-                capital, netProfit: final - capital, netPct: ((final - capital) / capital) * 100,
-                trades: list.length, wins: wins.length, winRate: list.length ? (wins.length / list.length) * 100 : 0,
-                profitFactor: gl === 0 ? (gp > 0 ? null : 0) : gp / gl,
-                maxDrawdown: dd, maxDrawdownPct: ddPct,
-                avgTrade: list.length ? list.reduce((s, t) => s + t.profit, 0) / list.length : 0,
-                list, equity, open: openTrade,
-            };
+            return (0, book_1.reportOf)(capital, list, equity, openTrade ? [openTrade] : []);
         },
     };
 }

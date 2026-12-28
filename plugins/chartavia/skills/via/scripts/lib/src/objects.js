@@ -6,6 +6,7 @@ exports.timeOfBar = timeOfBar;
 // Via 0.2: lists, chart objects (lines, boxes, labels), a dashboard panel, text, time of day and
 // higher-timeframe prices. These are plain built-in functions, so the grammar does not change.
 const builtins_1 = require("./builtins");
+const book_1 = require("./book");
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
 exports.DRAW_FNS = new Set(["layer", "new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "retip", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
@@ -745,6 +746,11 @@ exports.OBJECT_FUNCS = {
     htf_bars: { min: 2, max: 4, f: (a, c) => c.htfBars(a[0], a[1], a[2] ?? null, a[3] ?? false) },
     // htf_run(minutes, fn, back = 1): htf_eval over that timeframe's own history. The runtime runs it.
     htf_run: { min: 2, max: 3, f: (_a, c) => c.fx.fail("htf_fn") },
+    // ---------- an expert's trades by tag (Via 0.12) ----------
+    // position("a"), entry_price("a"), bars_in_trade("a"), profit("a"): the names without brackets, for the trade with
+    // that tag. open_trades(): how many trades are open now.
+    ...Object.fromEntries(book_1.TRADE_FNS.map((name) => [name, { min: 1, max: 1, f: (a, c) => c.trade(name, a[0]) }])),
+    open_trades: { min: 0, max: 0, f: (_a, c) => c.trade(null, null) },
     // ---------- other symbols (Via 0.4) ----------
     // other(symbol, field, back = 0): open/high/low/close/volume/time of another symbol's candle on the chart's timeframe,
     // the newest one that opened at or before this bar; back = 1 is that symbol's candle before it. The symbol is written
@@ -806,5 +812,5 @@ exports.OBJECT_FUNC_AR = {
     ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
     "افتتاح_شمعة": "bar_open", "أعلى_شمعة": "bar_high", "أدنى_شمعة": "bar_low", "إغلاق_شمعة": "bar_close", "حجم_شمعة": "bar_volume",
     "ساعة_شمعة": "bar_hour", "دالة_فريم_أعلى": "htf_eval", "خريطة": "map", "ضع_في_خريطة": "map_put", "من_خريطة": "map_get", "في_خريطة": "map_has", "احذف_من_خريطة": "map_del",
-    "مفاتيح_خريطة": "map_keys", "قيم_خريطة": "map_values", "حجم_خريطة": "map_size", "أفرغ_خريطة": "map_clear", "نسخة": "copy", "طبقة": "layer", "نص_اختيار": "option_text", "عدد_فريم_أعلى": "htf_count", "شموع_فريم_أعلى": "htf_bars", "تشغيل_فريم_أعلى": "htf_run", "دقيقة_شمعة": "bar_minute", "يوم_شمعة": "bar_weekday",
+    "مفاتيح_خريطة": "map_keys", "قيم_خريطة": "map_values", "حجم_خريطة": "map_size", "أفرغ_خريطة": "map_clear", "نسخة": "copy", "صفقات_مفتوحة": "open_trades", "طبقة": "layer", "نص_اختيار": "option_text", "عدد_فريم_أعلى": "htf_count", "شموع_فريم_أعلى": "htf_bars", "تشغيل_فريم_أعلى": "htf_run", "دقيقة_شمعة": "bar_minute", "يوم_شمعة": "bar_weekday",
 };

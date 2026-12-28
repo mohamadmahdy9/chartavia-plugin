@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.11.0)
+# Via for AI assistants: quick version (Via 0.12.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -34,6 +34,7 @@ Rules that are easy to get wrong:
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Read past candles in a tool with `bar_close(k)`, `bar_open(k)`, `bar_high(k)`, `bar_low(k)`, `bar_volume(k)` and `bar_hour(k, tz)` / `bar_minute` / `bar_weekday` (Via 0.7), not with kept lists: the tool then runs on the newest bar only. A tool runs on every bar only when a `keep` changes (`:=` or `push`) or a series function gets a computed value; `:=` on `let` names, function names and loop counters is fine. Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
+- Via 0.12, several trades at once in one expert (two strategies in one file, hedging, adding to a trade): `option max_positions = N` (2 to 10) and `tag "name"` at the end of EVERY order: `buy tag "a"`, `sell 30 tag "b"`, `stop p tag "a"`, `target p tag "a"`, `exit tag "a"` (`exit` alone closes all). Each tag is an independent trade with its own stop and target; different tags can be opposite. Pyramiding = a new tag per step, `buy tag "step" + steps`. Read a trade with `position("a")`, `entry_price("a")`, `bars_in_trade("a")`, `profit("a")` and count with `open_trades()`; never use bare `position` there. Sizes are % of equity per trade, default 100 / N, and together never more than the account. A tag without the option, or the option without tags, is an error. The trade alerts of such an expert are notifications only, never sent to a webhook. No partial exits: open two trades with two tags for two targets.
 - Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 16 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar. Via 0.6.1: a levels feed with value names gives `[price, v1, v2, ...]` lists; events feeds: `feed_events("big")` gives this bar's events `[time, price, size, side, extra...]` (empty list when none; wrap `repeat` in `if len(ev) > 0`); `marker(bar, price, "up"|"down"|"circle"|"diamond"|"square", size, color, tip)` draws a marker whose tip shows on hover; `hbar_at(bar, lo, hi, bars, color, text)` draws a histogram bar from any bar. Test with `--feed big=big.csv` (`time,price,size,side`). Via 0.6.2: `feed_events(name, back, "oldest"|"newest"|"largest")` (up to 2,000 a bar) and `events_dropped(name)`; `ops_left()` to draw less when the budget runs low; `marker(..., tip, true)` writes the text beside it (size up to 44); `new_box(..., text, border_width, border_style)`; `heat(..., color, opacity)`; `hbar_px(lo, hi, right_px, width_px, color, text)` and `text_px(right_px, price, text, color)` for pixel placement; `fmt_time(ms, "HH:mm", "America/New_York")` and `trading_day(ms, 17, "America/New_York")` (named zones only, no viewer time zone). Via 0.6.3: `feed_events_sum(name, back, min_size)` gives `[buy_size, sell_size, buy_count, sell_count, events]` over ALL of a bar's events, and `feed_events_hist(name, back, bucket)` gives `[[price, buy, sell], ...]` per price bucket (up to 3,000 buckets); levels feeds take up to 3,000 levels and 16 values (24,000 numbers a point); `hbar_at(bar, lo, hi, bars, color, text, start_offset)` starts `start_offset` bars from the candle centre (split a footprint row: sells length `w` with start_offset `-w`, buys length `w` with start_offset `0`); `mono` (true) as the 8th value of `new_label`, 6th of `text_px` and last of `cell`/`cell_in`/`cell_style` for a fixed-width font.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
@@ -385,13 +386,64 @@ if crossdown(a, b) then sell
 | `target <price>`                  | take-profit for the open position (checked intrabar)        |
 
 Options: `capital`, `fee` (%), `size` (%), `shorts` (`yes`/`no`, default `yes`;
-when `no`, `sell` only closes longs).
+when `no`, `sell` only closes longs), `max_positions` (1 to 10, default 1; see below).
 
 Read-only position series: `position` (`1` long, `-1` short, `0` flat), `entry_price`,
 `bars_in_trade`, `equity`, `profit` (open profit in quote currency).
 
 The tester reports: net profit, net %, trades, win rate, profit factor, max drawdown,
 average trade, and the list of trades.
+
+##### Several trades at once (v0.12)
+
+An expert holds one trade at a time unless it asks for more. `option max_positions = N` (2 to 10) lets it hold up to N
+trades together, and `tag "name"` at the end of an order says which trade the order is about:
+
+```via
+expert "Two strategies"
+
+option max_positions = 2    # up to 10 trades open together; 1 when the line is not there
+option size = 50            # each trade takes half of the account
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+
+if crossup(a, b) then
+  buy tag "trend"
+  stop close - vol * 2 tag "trend"
+  target close + vol * 2 tag "trend"
+end
+if crossdown(rsi(close, 14), 70) then
+  sell tag "fade"
+  stop close + vol tag "fade"
+  target close - vol * 2 tag "fade"
+end
+if bars_in_trade("fade") >= 30 then exit tag "fade"
+```
+
+- **Each tag is a trade of its own** and follows the rules of an expert with one trade: a second `buy` with the same tag
+  while it is long does nothing, a `sell` with the same tag closes it and goes short, and its `stop` and `target` are its own.
+- Trades with **different tags never touch each other**, so a buy and a sell can be open together, and two strategies in one
+  file make the trades each would make alone.
+- **Adding to a trade**: a new tag for each step, worked out while running, `buy tag "step" + steps`. A tag is text or a
+  number, up to 40 characters.
+- `exit tag "a"` closes that trade; `exit` alone closes **all** of them.
+- Read one trade with `position("a")`, `entry_price("a")`, `bars_in_trade("a")` and `profit("a")`, and the number of open
+  trades with `open_trades()`. `profit` without brackets is the open profit of all the trades together, and `equity` is the
+  whole account. `position`, `entry_price` and `bars_in_trade` without brackets read the trade that has no tag.
+- **Size**: `option size` and `buy 30 tag "a"` are % of equity for that trade; without either, each trade takes
+  100 / `max_positions`. The open trades together never use more than the account: an order that asks for more than what is
+  left gets what is left, or is skipped when nothing is, and the script gets a warning. An order beyond `max_positions` is skipped.
+- At a bar's open the trades that close go first, then the ones that open.
+- The report's net profit, profit factor and max drawdown are of the **whole account**, with all the trades counted together
+  on every bar. The list shows each trade's tag, and a table gives the result of each tag.
+- **Alerts**: the entries and exits of such an expert reach the site, the phone and Telegram with their tag. They are not
+  sent to a webhook, because the exit of one trade could close the member's other trades on the symbol. Your own `alert`
+  lines are sent to the webhook as usual.
+- `tag` is not a reserved word: a script may still use it as a name.
 
 #### 12. Limits and safety
 
@@ -1039,6 +1091,11 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 - `htf_run(minutes, my_fn, back = 1)`: Like htf_eval, but over that timeframe's own history (v0.10): runs your function, with no arguments, on its candles and gives the value on the last finished one (back = 2 the one before). ema(close, 200) on the daily works on a 5-minute chart. The same timeframes as htf_bars.
 - `ltf(field, minutes, back = 0)`: A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script.
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
+- `position(tag)`: 1 long, -1 short, 0 flat, for the trade with this tag. Needs option max_positions.
+- `entry_price(tag)`: Entry price of the trade with this tag, or none.
+- `bars_in_trade(tag)`: Bars since the trade with this tag was entered.
+- `profit(tag)`: Open profit of the trade with this tag. Without brackets, profit is that of all the open trades.
+- `open_trades()`: How many trades are open now.
 - `abs(x)`: Absolute value.
 - `min(a, b, ...)`: Smallest value.
 - `max(a, b, ...)`: Largest value.

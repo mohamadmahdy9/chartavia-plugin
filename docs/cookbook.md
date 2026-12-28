@@ -31,6 +31,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [inside-each-candle](../examples/basics/inside-each-candle.via) | Buying and selling inside each candle | الشراء والبيع داخل كل شمعة |  |
 | [timeframes-dashboard](../examples/basics/timeframes-dashboard.via) | Seven timeframes on one dashboard | سبعة أطر زمنية في لوحة واحدة |  |
 | [text-follows-zoom](../examples/basics/text-follows-zoom.via) | Text that follows the zoom | نص يتبع تكبير الشارت |  |
+| [expert-two-strategies](../examples/basics/expert-two-strategies.via) | Two strategies in one expert, each with its own trade | استراتيجيتان في خبير واحد، لكل منهما صفقتها |  |
 | [expert-breakout](../examples/basics/expert-breakout.via) | Expert: channel breakout with ATR stop | خبير: اختراق القناة مع وقف بالـ ATR |  |
 | [expert-macd-cross](../examples/basics/expert-macd-cross.via) | Expert: MACD signal-line cross | خبير: تقاطع MACD مع خط الإشارة |  |
 | [expert-bollinger-reversion](../examples/basics/expert-bollinger-reversion.via) | Expert: Bollinger Bands reversion | خبير: الارتداد من نطاقات بولينجر |  |
@@ -80,6 +81,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 
 | Script | What it does | ماذا يفعل | Shows |
 |---|---|---|---|
+| [add-to-winners](../examples/experts/add-to-winners.via) | Adds to a winning trade in steps, up to four trades, with one trailing stop for all of them | يضيف إلى الصفقة الرابحة على مراحل، حتى أربع صفقات، بوقف متحرك واحد لها جميعًا | option max_positions, a tag worked out while running, open_trades(), exit for every trade at once |
 | [average-cross-atr-stop](../examples/experts/average-cross-atr-stop.via) | Moving-average cross with an ATR stop and a target at a multiple of the risk (longs and shorts) | تقاطع متوسطين مع وقف خسارة بالـ ATR وهدف بمضاعف المخاطرة (شراء وبيع) | option lines, buy/sell with stop and target placed on the same bar |
 | [bands-reversion](../examples/experts/bands-reversion.via) | Mean reversion on volatility bands: buy back inside the lower band, sell back inside the upper, exit at the middle | ارتداد إلى المتوسط على نطاقات التذبذب: شراء عند العودة داخل النطاق السفلي، وبيع عند العودة داخل العلوي، وخروج عند المنتصف | unpacking bands(), exit on a condition, position to know which side you are on |
 | [breakeven-stop](../examples/experts/breakeven-stop.via) | Trend entries that move the stop to breakeven after one unit of risk, with a time exit | دخول مع الاتجاه، ونقل الوقف إلى نقطة الدخول بعد أن يقطع السعر مسافة المخاطرة، وخروج بالوقت | entry_price, bars_in_trade, changing the stop of an open trade |

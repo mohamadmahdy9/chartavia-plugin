@@ -339,6 +339,45 @@ if downCross and position == 1 then exit
 - يعرض المحرر الاختبار الرجعي: صافي الربح، وعدد الصفقات، ونسبة الربح، ومعامل الربح، وأكبر تراجع، وكل صفقة. الاختبار الرجعي
   تجربة على بيانات سابقة، وليس وعدًا بالأرباح.
 
+### عدة صفقات في الوقت نفسه (ڤيا 0.12)
+
+</div>
+
+```via
+expert "Two strategies"
+
+option max_positions = 2    # up to 10 trades open together; 1 when the line is not there
+option size = 50            # each trade takes half of the account
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+
+if crossup(a, b) then
+  buy tag "trend"
+  stop close - vol * 2 tag "trend"
+  target close + vol * 2 tag "trend"
+end
+if crossdown(rsi(close, 14), 70) then
+  sell tag "fade"
+  stop close + vol tag "fade"
+  target close - vol * 2 tag "fade"
+end
+if bars_in_trade("fade") >= 30 then exit tag "fade"
+```
+
+<div dir="rtl">
+
+- يسمح `option max_positions` للخبير بفتح حتى 10 صفقات معًا، ويوضح كل أمر أي صفقة يقصد بكلمة `tag`.
+- لكل وسم دخوله ووقفه وهدفه وخروجه. والصفقات ذات الأوسمة المختلفة لا يغلق بعضها بعضًا، فيمكن أن تُفتح صفقة شراء وصفقة بيع معًا،
+  وأن تعمل استراتيجيتان جنبًا إلى جنب في ملف واحد.
+- لتضيف إلى صفقة رابحة أعطِ كل خطوة وسمًا جديدًا: `buy tag "step" + steps`.
+- تقرأ `position("trend")` و`entry_price("trend")` و`bars_in_trade("trend")` و`profit("trend")` صفقة واحدة، وتعدّ `open_trades()`
+  الصفقات المفتوحة. أما `exit` وحدها فتغلقها كلها.
+- يجمع التقرير كل شيء للحساب كله، ويعرض نتيجة كل وسم.
+
 ## 10. مرشّحك الأول
 
 المرشّح يفحص سوقًا كاملًا ويعرض الرموز التي تبحث عنها:
