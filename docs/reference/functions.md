@@ -202,6 +202,16 @@
 | `ltf(field, minutes, back = 0)` | A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script. <br>قائمة بالشموع الأصغر داخل كل شمعة (الإصدار 0.8)، من الأقدم إلى الأحدث: "time" أو "open" أو "high" أو "low" أو "close" أو "volume" لشموع 1 أو 3 أو 5 أو 15 أو 30 أو 60 دقيقة. فعلى شارت 15 دقيقة تعطي 1 حتى خمس عشرة قيمة. وتكون القائمة فارغة حيث لا تتوفر شموع أصغر، فافحص len() أولًا. حتى إطارين أصغر في السكربت. | `let c = ltf("close", 1)` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
+## Several trades in one expert (Via 0.12) · عدة صفقات في خبير واحد (ڤيا 0.12)
+
+| Function | Meaning | Example |
+|---|---|---|
+| `position(tag)` | 1 long, -1 short, 0 flat, for the trade with this tag. Needs option max_positions. <br>1 شراء، -1 بيع، 0 بدون صفقة، للصفقة التي تحمل هذا الوسم. تحتاج إلى option max_positions. | `position("breakout") == 0` |
+| `entry_price(tag)` | Entry price of the trade with this tag, or none. <br>سعر دخول الصفقة التي تحمل هذا الوسم أو لاشيء. | `entry_price("breakout")` |
+| `bars_in_trade(tag)` | Bars since the trade with this tag was entered. <br>عدد الشموع منذ دخول الصفقة التي تحمل هذا الوسم. | `bars_in_trade("breakout") > 30` |
+| `profit(tag)` | Open profit of the trade with this tag. Without brackets, profit is that of all the open trades. <br>الربح غير المحقق للصفقة التي تحمل هذا الوسم. ومن دون أقواس يكون profit ربح كل الصفقات المفتوحة. | `profit("breakout") > 0` |
+| `open_trades()` | How many trades are open now. <br>عدد الصفقات المفتوحة الآن. | `open_trades() < 3` |
+
 ## Math · الرياضيات
 
 | Function | Meaning | Example |
@@ -269,6 +279,7 @@
 - `أدنى_بين` = `low_between`
 - `الرمز` = `symbol`
 - `الرمز_يحوي` = `symbol_has`
+- `صفقات_مفتوحة` = `open_trades`
 - `رمز_آخر` = `other`
 - `بيانات_خاصة` = `feed`
 - `مستويات_خاصة` = `feed_levels`

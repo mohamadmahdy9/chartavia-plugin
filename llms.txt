@@ -38,6 +38,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [inside-each-candle](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/inside-each-candle.via): Buying and selling inside each candle
 - [timeframes-dashboard](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/timeframes-dashboard.via): Seven timeframes on one dashboard
 - [text-follows-zoom](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/text-follows-zoom.via): Text that follows the zoom
+- [expert-two-strategies](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-two-strategies.via): Two strategies in one expert, each with its own trade
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
 - [expert-macd-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-macd-cross.via): Expert: MACD signal-line cross
 - [expert-bollinger-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-bollinger-reversion.via): Expert: Bollinger Bands reversion
@@ -77,6 +78,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [trade-report-on-hover](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/trade-report-on-hover.via): Each trade in one box: its report on hover, its targets only while the pointer is on it
 - [trend-pullback-alerts](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/trend-pullback-alerts.via): Alerts for pullbacks inside a trend: RSI dips and recovers while the 50 average is above the 200
 - [volume-spikes](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/indicators/volume-spikes.via): Volume columns with unusual spikes highlighted
+- [add-to-winners](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/add-to-winners.via): Adds to a winning trade in steps, up to four trades, with one trailing stop for all of them
 - [average-cross-atr-stop](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/average-cross-atr-stop.via): Moving-average cross with an ATR stop and a target at a multiple of the risk (longs and shorts)
 - [bands-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/bands-reversion.via): Mean reversion on volatility bands: buy back inside the lower band, sell back inside the upper, exit at the middle
 - [breakeven-stop](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/experts/breakeven-stop.via): Trend entries that move the stop to breakeven after one unit of risk, with a time exit

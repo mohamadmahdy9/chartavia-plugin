@@ -14,8 +14,9 @@ const higher_1 = require("./higher");
 const feed_1 = require("./feed");
 const named_1 = require("./named");
 const screen_1 = require("./screen");
+const book_1 = require("./book");
 const htf_1 = require("./htf");
-const OPTIONS = ["capital", "fee", "size", "shorts"];
+const OPTIONS = ["capital", "fee", "size", "shorts", "max_positions"];
 const INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
 /** Info fields only a screener has: the market and the timeframe it starts with. */
 const SCREENER_INFO = ["market", "timeframe"];
@@ -39,7 +40,7 @@ function check(p) {
     // Functions added in v0.2 (len, get, hour, ...) may still name a variable, so v0.1 scripts that used them keep working.
     // Calls and names are looked up separately, so `len(xs)` still means the function.
     const v02 = new Set([...Object.keys(objects_1.OBJECT_FUNCS), ...Object.keys(objects_1.OBJECT_FUNC_AR)]);
-    const reservedVar = (n) => reserved.has(n) && !v02.has(n);
+    const reservedVar = (n) => reserved.has(n) && (!v02.has(n) || builtins_1.POSITION_SERIES.includes(n));
     const globals = new Set();
     const keeps = new Set();
     /** Top-level let names: Via 0.5 lets `:=` change them too (they still start again on every bar). */
@@ -60,6 +61,13 @@ function check(p) {
     const feedSet = new Set();
     // htf_eval(minutes, fn): the functions it runs on the higher timeframe, checked once the whole script is read.
     const htfCalls = [];
+    // Several trades at once (Via 0.12): the tags orders carry, and every place that speaks of a trade, checked at the end.
+    const positions = p.body.reduce((k, s) => (s.k === "option" && s.name === "max_positions" ? Number(s.v) : k), 1);
+    const orderTags = new Set();
+    /** `free`: an order whose tag is worked out while the script runs, so any tag may be right. */
+    const orders = { any: 0, plain: 0, free: false };
+    const tradeUses = [];
+    const ofTrade = (what, tag, pos) => { tradeUses.push({ what, tag, pos }); };
     const define = (name, pos, scope) => {
         if (reservedVar(name) || Object.hasOwn(lexer_1.KEYWORDS, name))
             err("reserved", pos, { name });
@@ -74,7 +82,11 @@ function check(p) {
             case "str":
             case "none": return;
             case "name": {
-                if (locals.has(e.name) || globals.has(e.name) || builtinNames.has(e.name))
+                if (locals.has(e.name) || globals.has(e.name))
+                    return;
+                if (expert && book_1.TRADE_FNS.includes(e.name) && e.name !== "profit")
+                    ofTrade(e.name, undefined, e);
+                if (builtinNames.has(e.name))
                     return;
                 if (builtins_1.POSITION_SERIES.includes(e.name)) {
                     err("expert_only", e, { what: e.name });
@@ -101,7 +113,14 @@ function check(p) {
                 return;
             case "call": {
                 const fname = resolveFn(e.name);
-                const f = builtins_1.FUNCS[fname];
+                // A script's own function may already be called open_trades: it stays the script's.
+                const f = fname === "open_trades" && userFns.has(e.name) ? undefined : builtins_1.FUNCS[fname];
+                if (f && !expert && (book_1.TRADE_FNS.includes(fname) || fname === "open_trades")) {
+                    err("expert_only", e, { what: e.name });
+                    return;
+                }
+                if (book_1.TRADE_FNS.includes(fname) && e.args.length)
+                    ofTrade(fname, e.args[0], e);
                 if (fname === "option_text") {
                     const a = e.args[0];
                     if (e.args.length !== 1 || a.k !== "name" || locals.has(a.name) || !optionInputs.has(a.name))
@@ -247,6 +266,8 @@ function check(p) {
                 expertOnly("option");
                 if (!OPTIONS.includes(s.name))
                     err("bad_option", s, { name: s.name });
+                if (s.name === "max_positions" && !(typeof s.v === "number" && Number.isInteger(s.v) && s.v >= 1 && s.v <= book_1.MAX_POSITIONS))
+                    err("bad_positions", s, { max: book_1.MAX_POSITIONS });
                 return;
             case "info":
                 topOnly("info");
@@ -307,7 +328,7 @@ function check(p) {
                 }
                 else
                     expr(s.body, params, true);
-                if (reserved.has(s.name))
+                if (reserved.has(s.name) && resolveFn(s.name) !== "open_trades")
                     err("reserved", s, { name: s.name });
                 else if (globals.has(s.name) || userFns.has(s.name))
                     err("redefined", s, { name: s.name });
@@ -379,14 +400,33 @@ function check(p) {
                 expertOnly(s.side);
                 if (s.size)
                     expr(s.size, locals, false);
+                orders.any++;
+                if (!s.tag)
+                    orders.plain++;
+                else {
+                    expr(s.tag, locals, false);
+                    if (s.tag.k === "str")
+                        orderTags.add(s.tag.v.trim());
+                    else
+                        orders.free = true;
+                    if (positions <= 1)
+                        err("tag_option", s.tag);
+                }
                 return;
             case "exit":
                 expertOnly("exit");
+                if (s.tag) {
+                    expr(s.tag, locals, false);
+                    ofTrade("exit", s.tag, s);
+                }
                 return;
             case "stop":
             case "target":
                 expertOnly(s.k);
                 expr(s.e, locals, false);
+                if (s.tag)
+                    expr(s.tag, locals, false);
+                ofTrade(s.k, s.tag, s);
                 return;
             case "match":
             case "column":
@@ -411,6 +451,25 @@ function check(p) {
         }
     };
     block(p.body, true, new Set());
+    if (expert && positions <= 1) {
+        for (const u of tradeUses)
+            if (u.tag)
+                err("tag_option", u.tag);
+    }
+    else if (expert && orders.any) {
+        if (orders.plain === orders.any)
+            err("positions_tags", p.body.find((s) => s.k === "option" && s.name === "max_positions"));
+        else
+            for (const u of tradeUses) {
+                const some = [...orderTags][0] ?? "a";
+                if (!u.tag) {
+                    if (!orders.plain)
+                        err("which_trade", u.pos, { what: u.what, like: u.what === "stop" || u.what === "target" ? `${u.what} … tag "${some}"` : `${u.what}("${some}")` });
+                }
+                else if (u.tag.k === "str" && !orders.free && !orderTags.has(u.tag.v.trim()))
+                    err("unknown_tag", u.tag, { name: u.tag.v, hint: (0, errors_1.closest)(u.tag.v, [...orderTags]) ?? "" });
+            }
+    }
     for (const h of htfCalls) {
         if (userFns.get(h.name) !== 0) {
             err("htf_fn", h.pos);

@@ -150,12 +150,14 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 |---|---|
 | `strategy.entry("L", strategy.long)` | `buy` (or `buy 50` for 50% of equity) |
 | `strategy.entry("S", strategy.short)` | `sell` |
-| `strategy.close_all()` / `strategy.close("L")` | `exit` |
+| `strategy.close_all()` / `strategy.close("L")` | `exit` / `exit tag "L"` (tags need `option max_positions`, below) |
 | `strategy.exit("x", stop=s, limit=t)` | `stop s` and `target t` |
 | `strategy.position_size > 0` / `< 0` / `== 0` | `position == 1` / `-1` / `0` |
 | `strategy.position_avg_price` | `entry_price` |
 | `strategy.equity` / `strategy.openprofit` | `equity` / `profit` |
-| `pyramiding`, partial exits, limit entries | not available: one position at a time, market orders at the next bar's open |
+| `pyramiding = 3`, `strategy.entry(id)`, `strategy.exit(..., from_entry = id)` | `option max_positions = 3` and a tag for each trade (Via 0.12): `buy tag "a"`, `stop s tag "a"`, `target t tag "a"`, `position("a")`. Unlike Pine, a buy and a sell with different tags stay open together |
+| `strategy.opentrades` | `open_trades()` |
+| partial exits, limit entries | not available: a trade closes whole, market orders at the next bar's open. For two targets open two trades with two tags |
 
 ## Not available in Via (yet)
 

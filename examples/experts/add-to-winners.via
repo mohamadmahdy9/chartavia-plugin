@@ -1,0 +1,45 @@
+# en: Adds to a winning trade in steps, up to four trades, with one trailing stop for all of them
+# ar: يضيف إلى الصفقة الرابحة على مراحل، حتى أربع صفقات، بوقف متحرك واحد لها جميعًا
+# shows: option max_positions, a tag worked out while running, open_trades(), exit for every trade at once
+expert "Add to winners"
+
+option max_positions = 4
+option size = 25
+option fee = 0.05
+option shorts = no
+
+input fast = 20 "Fast average" 5..100
+input slow = 50 "Slow average" 10..300
+input stepAtr = 1 "Add every (x ATR)" 0.5..5
+input trailAtr = 3 "Trailing stop (x ATR)" 1..10
+
+let a = ema(close, fast)
+let b = ema(close, slow)
+let vol = atr(14)
+
+keep steps = 0
+keep nextAdd = none
+keep trail = none
+
+# First trade, then one more each time the price gains another step
+let first = crossup(a, b) and open_trades() == 0
+let more = open_trades() > 0 and steps < 4 and close > nextAdd
+if first then
+  steps := 0
+  trail := none
+end
+if first or more then
+  steps := steps + 1
+  buy tag "step" + steps
+  nextAdd := close + vol * stepAtr
+end
+
+# exit without a tag closes all the trades
+if open_trades() > 0 then
+  trail := max(either(trail, 0), close - vol * trailAtr)
+  if close < trail then exit
+end
+
+draw a name "Fast" color blue
+draw b name "Slow" color white width 2
+draw open_trades() > 0 ? trail : none name "Trailing stop" color rose as steps

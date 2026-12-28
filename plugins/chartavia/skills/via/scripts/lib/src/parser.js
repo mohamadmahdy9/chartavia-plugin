@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.parse = parse;
 const errors_1 = require("./errors");
+const book_1 = require("./book");
 const lexer_1 = require("./lexer");
 const named_1 = require("./named");
 const other_1 = require("./other");
@@ -386,17 +387,21 @@ class Parser {
                 case "sell": {
                     this.next();
                     const s = { k: "order", side: tok.value, ...pos };
-                    if (this.cur.type !== "nl" && this.cur.type !== "eof" && !this.isKw("end") && !this.isKw("else") && !this.isKw("elif"))
-                        s.size = this.expr();
-                    return s;
+                    if (this.cur.type !== "nl" && this.cur.type !== "eof" && !this.isKw("end") && !this.isKw("else") && !this.isKw("elif")) {
+                        // `buy tag "a"`: a tag with no size. `buy tag` alone still reads a variable of that name as the size.
+                        const nx = this.peek();
+                        if (!(this.isTag() && (nx.type === "str" || nx.type === "name" || nx.type === "num")))
+                            s.size = this.expr();
+                    }
+                    return this.tagged(s);
                 }
                 case "exit":
                     this.next();
-                    return { k: "exit", ...pos };
+                    return this.tagged({ k: "exit", ...pos });
                 case "stop":
                 case "target":
                     this.next();
-                    return { k: tok.value, e: this.expr(), ...pos };
+                    return this.tagged({ k: tok.value, e: this.expr(), ...pos });
                 case "if": return this.ifStmt(pos);
                 case "while": {
                     this.next();
@@ -448,6 +453,15 @@ class Parser {
         }
         const e = this.expr();
         return { k: "expr", e, ...pos };
+    }
+    isTag() { return this.cur.type === "name" && book_1.TAG_WORDS.includes(this.cur.value); }
+    /** An order with the trade it is about, when one is written after it: `tag "breakout"` (Via 0.12). */
+    tagged(s) {
+        if (this.isTag()) {
+            this.next();
+            s.tag = this.expr();
+        }
+        return s;
     }
     /** Whether a value can start at this token. A bracket counts only in a screener, where match(...) is no function. */
     startsValue(t) {

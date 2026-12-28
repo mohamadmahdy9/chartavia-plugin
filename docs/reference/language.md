@@ -333,13 +333,64 @@ if crossdown(a, b) then sell
 | `target <price>`                  | take-profit for the open position (checked intrabar)        |
 
 Options: `capital`, `fee` (%), `size` (%), `shorts` (`yes`/`no`, default `yes`;
-when `no`, `sell` only closes longs).
+when `no`, `sell` only closes longs), `max_positions` (1 to 10, default 1; see below).
 
 Read-only position series: `position` (`1` long, `-1` short, `0` flat), `entry_price`,
 `bars_in_trade`, `equity`, `profit` (open profit in quote currency).
 
 The tester reports: net profit, net %, trades, win rate, profit factor, max drawdown,
 average trade, and the list of trades.
+
+### Several trades at once (v0.12)
+
+An expert holds one trade at a time unless it asks for more. `option max_positions = N` (2 to 10) lets it hold up to N
+trades together, and `tag "name"` at the end of an order says which trade the order is about:
+
+```via
+expert "Two strategies"
+
+option max_positions = 2    # up to 10 trades open together; 1 when the line is not there
+option size = 50            # each trade takes half of the account
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+
+if crossup(a, b) then
+  buy tag "trend"
+  stop close - vol * 2 tag "trend"
+  target close + vol * 2 tag "trend"
+end
+if crossdown(rsi(close, 14), 70) then
+  sell tag "fade"
+  stop close + vol tag "fade"
+  target close - vol * 2 tag "fade"
+end
+if bars_in_trade("fade") >= 30 then exit tag "fade"
+```
+
+- **Each tag is a trade of its own** and follows the rules of an expert with one trade: a second `buy` with the same tag
+  while it is long does nothing, a `sell` with the same tag closes it and goes short, and its `stop` and `target` are its own.
+- Trades with **different tags never touch each other**, so a buy and a sell can be open together, and two strategies in one
+  file make the trades each would make alone.
+- **Adding to a trade**: a new tag for each step, worked out while running, `buy tag "step" + steps`. A tag is text or a
+  number, up to 40 characters.
+- `exit tag "a"` closes that trade; `exit` alone closes **all** of them.
+- Read one trade with `position("a")`, `entry_price("a")`, `bars_in_trade("a")` and `profit("a")`, and the number of open
+  trades with `open_trades()`. `profit` without brackets is the open profit of all the trades together, and `equity` is the
+  whole account. `position`, `entry_price` and `bars_in_trade` without brackets read the trade that has no tag.
+- **Size**: `option size` and `buy 30 tag "a"` are % of equity for that trade; without either, each trade takes
+  100 / `max_positions`. The open trades together never use more than the account: an order that asks for more than what is
+  left gets what is left, or is skipped when nothing is, and the script gets a warning. An order beyond `max_positions` is skipped.
+- At a bar's open the trades that close go first, then the ones that open.
+- The report's net profit, profit factor and max drawdown are of the **whole account**, with all the trades counted together
+  on every bar. The list shows each trade's tag, and a table gives the result of each tag.
+- **Alerts**: the entries and exits of such an expert reach the site, the phone and Telegram with their tag. They are not
+  sent to a webhook, because the exit of one trade could close the member's other trades on the symbol. Your own `alert`
+  lines are sent to the webhook as usual.
+- `tag` is not a reserved word: a script may still use it as a name.
 
 ## 11. Arabic keywords
 
@@ -377,6 +428,7 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `exit`      | `اخرج`    |
 | `stop`      | `وقف`     |
 | `target`    | `هدف`     |
+| `tag`       | `بوسم`    |
 | `name`      | `باسم`    |
 | `color`     | `بلون`    |
 | `width`     | `بسمك`    |

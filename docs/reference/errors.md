@@ -41,7 +41,14 @@ Values in quotes below are examples.
 | `tuple_needed` | "clse" returns several values; unpack them with let (a, b, ...) = clse(...) | "clse" تُرجع عدة قيم؛ استخدم let (a, b, ...) = clse(...) |
 | `not_tuple` | "clse" returns a single value | "clse" تُرجع قيمة واحدة |
 | `bad_input` | an input's default must be a number, yes/no or a colour like #7480ff | القيمة الافتراضية للمدخل يجب أن تكون رقمًا أو نعم/لا أو لونًا مثل #7480ff |
-| `bad_option` | unknown option "clse" (use capital, fee, size or shorts) | خيار غير معروف "clse" (المتاح: capital, fee, size, shorts) |
+| `bad_option` | unknown option "clse" (use capital, fee, size, shorts or max_positions) | خيار غير معروف "clse" (المتاح: capital, fee, size, shorts, max_positions) |
+| `bad_positions` | max_positions must be a whole number from 1 to 16 | يجب أن يكون max_positions عددًا صحيحًا من 1 إلى 16 |
+| `tag_option` | a trade's tag needs "option max_positions" of 2 or more | وسم الصفقة (tag) يحتاج إلى سطر "option max_positions" بقيمة 2 أو أكثر |
+| `positions_tags` | with max_positions above 1 each trade needs its own tag, like: buy tag "breakout"; orders without a tag share one trade | عندما يزيد max_positions على 1 تحتاج كل صفقة إلى وسم خاص بها، مثل: buy tag "breakout"؛ فالأوامر التي بلا وسم تشترك في صفقة واحدة |
+| `which_trade` | say which trade "a value" is about, like undefined: every order in this script has a tag | حدّد الصفقة التي يخصها "a value"، مثل undefined: فكل أمر في هذا السكربت له وسم |
+| `unknown_tag` | no buy or sell has the tag "clse" (did you mean "close"?) | لا يوجد أمر buy أو sell بالوسم "clse" (هل تقصد "close"؟) |
+| `bad_tag` | a tag must be a text or a number, 1 to 16 characters | يجب أن يكون الوسم نصًا أو رقمًا، من حرف واحد إلى 16 حرفًا |
+| `size_cut` | an order got less than its size, or was skipped, because the open trades already use the whole account; give each trade a smaller size | أمر واحد على الأقل فُتح بحجم أقل من المطلوب أو لم يُفتح، لأن الصفقات المفتوحة تستخدم رأس المال كله؛ اجعل حجم كل صفقة أصغر |
 | `bad_info` | unknown info field "clse" (use version, author, description, license, homepage, id, credit or source) | حقل معلومات غير معروف "clse" (المتاح: version, author, description, license, homepage, id, credit, source) |
 | `bad_style` | unknown style "clse" (use line, columns, dots, area or steps) | شكل غير معروف "clse" (المتاح: line, columns, dots, area, steps) |
 | `bad_glow` | glow must be a whole number from 1 to 40 | يجب أن يكون التوهج عددًا صحيحًا من 1 إلى 40 |

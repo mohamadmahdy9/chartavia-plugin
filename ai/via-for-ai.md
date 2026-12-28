@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.11.0)
+# Via for AI assistants: complete kit (Via 0.12.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -34,6 +34,7 @@ Rules that are easy to get wrong:
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Read past candles in a tool with `bar_close(k)`, `bar_open(k)`, `bar_high(k)`, `bar_low(k)`, `bar_volume(k)` and `bar_hour(k, tz)` / `bar_minute` / `bar_weekday` (Via 0.7), not with kept lists: the tool then runs on the newest bar only. A tool runs on every bar only when a `keep` changes (`:=` or `push`) or a series function gets a computed value; `:=` on `let` names, function names and loop counters is fine. Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
+- Via 0.12, several trades at once in one expert (two strategies in one file, hedging, adding to a trade): `option max_positions = N` (2 to 10) and `tag "name"` at the end of EVERY order: `buy tag "a"`, `sell 30 tag "b"`, `stop p tag "a"`, `target p tag "a"`, `exit tag "a"` (`exit` alone closes all). Each tag is an independent trade with its own stop and target; different tags can be opposite. Pyramiding = a new tag per step, `buy tag "step" + steps`. Read a trade with `position("a")`, `entry_price("a")`, `bars_in_trade("a")`, `profit("a")` and count with `open_trades()`; never use bare `position` there. Sizes are % of equity per trade, default 100 / N, and together never more than the account. A tag without the option, or the option without tags, is an error. The trade alerts of such an expert are notifications only, never sent to a webhook. No partial exits: open two trades with two tags for two targets.
 - Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 16 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar. Via 0.6.1: a levels feed with value names gives `[price, v1, v2, ...]` lists; events feeds: `feed_events("big")` gives this bar's events `[time, price, size, side, extra...]` (empty list when none; wrap `repeat` in `if len(ev) > 0`); `marker(bar, price, "up"|"down"|"circle"|"diamond"|"square", size, color, tip)` draws a marker whose tip shows on hover; `hbar_at(bar, lo, hi, bars, color, text)` draws a histogram bar from any bar. Test with `--feed big=big.csv` (`time,price,size,side`). Via 0.6.2: `feed_events(name, back, "oldest"|"newest"|"largest")` (up to 2,000 a bar) and `events_dropped(name)`; `ops_left()` to draw less when the budget runs low; `marker(..., tip, true)` writes the text beside it (size up to 44); `new_box(..., text, border_width, border_style)`; `heat(..., color, opacity)`; `hbar_px(lo, hi, right_px, width_px, color, text)` and `text_px(right_px, price, text, color)` for pixel placement; `fmt_time(ms, "HH:mm", "America/New_York")` and `trading_day(ms, 17, "America/New_York")` (named zones only, no viewer time zone). Via 0.6.3: `feed_events_sum(name, back, min_size)` gives `[buy_size, sell_size, buy_count, sell_count, events]` over ALL of a bar's events, and `feed_events_hist(name, back, bucket)` gives `[[price, buy, sell], ...]` per price bucket (up to 3,000 buckets); levels feeds take up to 3,000 levels and 16 values (24,000 numbers a point); `hbar_at(bar, lo, hi, bars, color, text, start_offset)` starts `start_offset` bars from the candle centre (split a footprint row: sells length `w` with start_offset `-w`, buys length `w` with start_offset `0`); `mono` (true) as the 8th value of `new_label`, 6th of `text_px` and last of `cell`/`cell_in`/`cell_style` for a fixed-width font.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
 - No semicolons. Long lines may continue after `,` `(` or an operator.
@@ -385,13 +386,64 @@ if crossdown(a, b) then sell
 | `target <price>`                  | take-profit for the open position (checked intrabar)        |
 
 Options: `capital`, `fee` (%), `size` (%), `shorts` (`yes`/`no`, default `yes`;
-when `no`, `sell` only closes longs).
+when `no`, `sell` only closes longs), `max_positions` (1 to 10, default 1; see below).
 
 Read-only position series: `position` (`1` long, `-1` short, `0` flat), `entry_price`,
 `bars_in_trade`, `equity`, `profit` (open profit in quote currency).
 
 The tester reports: net profit, net %, trades, win rate, profit factor, max drawdown,
 average trade, and the list of trades.
+
+##### Several trades at once (v0.12)
+
+An expert holds one trade at a time unless it asks for more. `option max_positions = N` (2 to 10) lets it hold up to N
+trades together, and `tag "name"` at the end of an order says which trade the order is about:
+
+```via
+expert "Two strategies"
+
+option max_positions = 2    # up to 10 trades open together; 1 when the line is not there
+option size = 50            # each trade takes half of the account
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+
+if crossup(a, b) then
+  buy tag "trend"
+  stop close - vol * 2 tag "trend"
+  target close + vol * 2 tag "trend"
+end
+if crossdown(rsi(close, 14), 70) then
+  sell tag "fade"
+  stop close + vol tag "fade"
+  target close - vol * 2 tag "fade"
+end
+if bars_in_trade("fade") >= 30 then exit tag "fade"
+```
+
+- **Each tag is a trade of its own** and follows the rules of an expert with one trade: a second `buy` with the same tag
+  while it is long does nothing, a `sell` with the same tag closes it and goes short, and its `stop` and `target` are its own.
+- Trades with **different tags never touch each other**, so a buy and a sell can be open together, and two strategies in one
+  file make the trades each would make alone.
+- **Adding to a trade**: a new tag for each step, worked out while running, `buy tag "step" + steps`. A tag is text or a
+  number, up to 40 characters.
+- `exit tag "a"` closes that trade; `exit` alone closes **all** of them.
+- Read one trade with `position("a")`, `entry_price("a")`, `bars_in_trade("a")` and `profit("a")`, and the number of open
+  trades with `open_trades()`. `profit` without brackets is the open profit of all the trades together, and `equity` is the
+  whole account. `position`, `entry_price` and `bars_in_trade` without brackets read the trade that has no tag.
+- **Size**: `option size` and `buy 30 tag "a"` are % of equity for that trade; without either, each trade takes
+  100 / `max_positions`. The open trades together never use more than the account: an order that asks for more than what is
+  left gets what is left, or is skipped when nothing is, and the script gets a warning. An order beyond `max_positions` is skipped.
+- At a bar's open the trades that close go first, then the ones that open.
+- The report's net profit, profit factor and max drawdown are of the **whole account**, with all the trades counted together
+  on every bar. The list shows each trade's tag, and a table gives the result of each tag.
+- **Alerts**: the entries and exits of such an expert reach the site, the phone and Telegram with their tag. They are not
+  sent to a webhook, because the exit of one trade could close the member's other trades on the symbol. Your own `alert`
+  lines are sent to the webhook as usual.
+- `tag` is not a reserved word: a script may still use it as a name.
 
 #### 11. Arabic keywords
 
@@ -429,6 +481,7 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `exit`      | `اخرج`    |
 | `stop`      | `وقف`     |
 | `target`    | `هدف`     |
+| `tag`       | `بوسم`    |
 | `name`      | `باسم`    |
 | `color`     | `بلون`    |
 | `width`     | `بسمك`    |
@@ -1276,6 +1329,16 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 | `ltf(field, minutes, back = 0)` | A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script. <br>قائمة بالشموع الأصغر داخل كل شمعة (الإصدار 0.8)، من الأقدم إلى الأحدث: "time" أو "open" أو "high" أو "low" أو "close" أو "volume" لشموع 1 أو 3 أو 5 أو 15 أو 30 أو 60 دقيقة. فعلى شارت 15 دقيقة تعطي 1 حتى خمس عشرة قيمة. وتكون القائمة فارغة حيث لا تتوفر شموع أصغر، فافحص len() أولًا. حتى إطارين أصغر في السكربت. | `let c = ltf("close", 1)` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
+#### Several trades in one expert (Via 0.12) · عدة صفقات في خبير واحد (ڤيا 0.12)
+
+| Function | Meaning | Example |
+|---|---|---|
+| `position(tag)` | 1 long, -1 short, 0 flat, for the trade with this tag. Needs option max_positions. <br>1 شراء، -1 بيع، 0 بدون صفقة، للصفقة التي تحمل هذا الوسم. تحتاج إلى option max_positions. | `position("breakout") == 0` |
+| `entry_price(tag)` | Entry price of the trade with this tag, or none. <br>سعر دخول الصفقة التي تحمل هذا الوسم أو لاشيء. | `entry_price("breakout")` |
+| `bars_in_trade(tag)` | Bars since the trade with this tag was entered. <br>عدد الشموع منذ دخول الصفقة التي تحمل هذا الوسم. | `bars_in_trade("breakout") > 30` |
+| `profit(tag)` | Open profit of the trade with this tag. Without brackets, profit is that of all the open trades. <br>الربح غير المحقق للصفقة التي تحمل هذا الوسم. ومن دون أقواس يكون profit ربح كل الصفقات المفتوحة. | `profit("breakout") > 0` |
+| `open_trades()` | How many trades are open now. <br>عدد الصفقات المفتوحة الآن. | `open_trades() < 3` |
+
 #### Math · الرياضيات
 
 | Function | Meaning | Example |
@@ -1343,6 +1406,7 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 - `أدنى_بين` = `low_between`
 - `الرمز` = `symbol`
 - `الرمز_يحوي` = `symbol_has`
+- `صفقات_مفتوحة` = `open_trades`
 - `رمز_آخر` = `other`
 - `بيانات_خاصة` = `feed`
 - `مستويات_خاصة` = `feed_levels`
@@ -1585,9 +1649,15 @@ let first = len(c) > 0 ? get(c, 0) : none
 - Orders fill at the **next bar's open**, not at this bar's close.
 - `stop` and `target` written on the same bar as `buy`/`sell` apply to the new trade. Written while a
   trade is open, they move that trade's stop or target. If both are hit inside one bar, the stop wins.
-- `buy` while already long does nothing (no pyramiding). `sell` while long closes the long and
+- `buy` while already long does nothing. `sell` while long closes the long and
   opens a short, unless `option shorts = no`.
 - `buy 50` means 50% of equity. Sizes above 100 are capped at 100.
+- Two strategies in one expert, a buy and a sell together, or adding to a trade need `option max_positions = N` (up to 10) and
+  a `tag` on **every** order, stop and target: `buy tag "a"`, `stop p tag "a"`. Then ask `position("a") == 0`, not `position == 0`:
+  without brackets it reads the trade that has no tag.
+- With `max_positions`, `exit` alone closes every trade; `exit tag "a"` closes one.
+- The open trades share the account: with `max_positions = 2` and `size = 100` the second trade finds nothing left and is
+  skipped. Leave `size` out (each trade then takes its equal share) or make the sizes add up to 100.
 - A backtest is a test on past data, never a promise of profit.
 
 #### Colours
@@ -1750,12 +1820,14 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 |---|---|
 | `strategy.entry("L", strategy.long)` | `buy` (or `buy 50` for 50% of equity) |
 | `strategy.entry("S", strategy.short)` | `sell` |
-| `strategy.close_all()` / `strategy.close("L")` | `exit` |
+| `strategy.close_all()` / `strategy.close("L")` | `exit` / `exit tag "L"` (tags need `option max_positions`, below) |
 | `strategy.exit("x", stop=s, limit=t)` | `stop s` and `target t` |
 | `strategy.position_size > 0` / `< 0` / `== 0` | `position == 1` / `-1` / `0` |
 | `strategy.position_avg_price` | `entry_price` |
 | `strategy.equity` / `strategy.openprofit` | `equity` / `profit` |
-| `pyramiding`, partial exits, limit entries | not available: one position at a time, market orders at the next bar's open |
+| `pyramiding = 3`, `strategy.entry(id)`, `strategy.exit(..., from_entry = id)` | `option max_positions = 3` and a tag for each trade (Via 0.12): `buy tag "a"`, `stop s tag "a"`, `target t tag "a"`, `position("a")`. Unlike Pine, a buy and a sell with different tags stay open together |
+| `strategy.opentrades` | `open_trades()` |
+| partial exits, limit entries | not available: a trade closes whole, market orders at the next bar's open. For two targets open two trades with two tags |
 
 #### Not available in Via (yet)
 
@@ -2638,6 +2710,83 @@ if top == highest(high, 2 * side + 1) then
   new_box(bar - side, top, bar + side, top - size_of / 2, blue, fade(blue, 0.12), "Supply", text_align = "center", text_valign = "middle", text_size = "auto")
 end
 if low_point == lowest(low, 2 * side + 1) then new_label(bar - side, low_point, "Low", rose, "below", size = "auto", max_size = "large")
+```
+
+### expert-two-strategies
+
+Two strategies in one expert, each with its own trade
+
+استراتيجيتان في خبير واحد، لكل منهما صفقتها
+
+```via
+# en: Two strategies in one expert, each with its own trade
+# ar: استراتيجيتان في خبير واحد، لكل منهما صفقتها
+
+expert "Two strategies"
+
+# Two strategies in one account. Each has its own tag, so each keeps its own trade, stop and target.
+option max_positions = 2
+option size = 50
+option fee = 0.02
+
+input swing = 5 "Swing bars" 2..20
+input breakRR = 1 "Break of structure: target (x risk)" 0.5..5
+input gapRR = 2 "Fair value gap: target (x risk)" 0.5..5
+input maxRisk = 3 "Largest risk (x ATR)" 1..10
+
+let vol = atr(14)
+
+# 1) Break of structure: the first close beyond the last confirmed swing
+keep hiPrice = none
+keep loPrice = none
+keep hiOpen = no
+keep loOpen = no
+if prev(high, swing) == highest(high, swing * 2 + 1) then
+  hiPrice := prev(high, swing)
+  hiOpen := yes
+end
+if prev(low, swing) == lowest(low, swing * 2 + 1) then
+  loPrice := prev(low, swing)
+  loOpen := yes
+end
+let breakUp = hiOpen and close > hiPrice
+let breakDown = loOpen and close < loPrice
+if breakUp then hiOpen := no
+if breakDown then loOpen := no
+
+if breakUp and position("break") == 0 and close - loPrice < vol * maxRisk then
+  buy tag "break"
+  stop loPrice tag "break"
+  target close + (close - loPrice) * breakRR tag "break"
+end
+if breakDown and position("break") == 0 and hiPrice - close < vol * maxRisk then
+  sell tag "break"
+  stop hiPrice tag "break"
+  target close - (hiPrice - close) * breakRR tag "break"
+end
+
+# 2) Fair value gap: three candles that leave a gap, entered as soon as it forms
+let gapUp = low > prev(high, 2) and low - prev(high, 2) > vol * 0.3
+let gapDown = high < prev(low, 2) and prev(low, 2) - high > vol * 0.3
+let gapStop = gapUp ? prev(low, 2) : prev(high, 2)
+
+if gapUp and position("gap") == 0 then
+  buy tag "gap"
+  stop gapStop tag "gap"
+  target close + (close - gapStop) * gapRR tag "gap"
+end
+if gapDown and position("gap") == 0 then
+  sell tag "gap"
+  stop gapStop tag "gap"
+  target close - (gapStop - close) * gapRR tag "gap"
+end
+
+draw hiPrice name "Swing high" color gray as steps
+draw loPrice name "Swing low" color gray as steps
+if breakUp then mark below "Break" color blue
+if breakDown then mark above "Break" color rose
+if gapUp then mark below "Gap" color sky
+if gapDown then mark above "Gap" color gold
 ```
 
 ### expert-breakout
@@ -4092,6 +4241,60 @@ end
 ```
 
 ## Part 6. Examples: Experts (strategies that trade)
+
+### add-to-winners
+
+Adds to a winning trade in steps, up to four trades, with one trailing stop for all of them
+
+يضيف إلى الصفقة الرابحة على مراحل، حتى أربع صفقات، بوقف متحرك واحد لها جميعًا
+
+```via
+# en: Adds to a winning trade in steps, up to four trades, with one trailing stop for all of them
+# ar: يضيف إلى الصفقة الرابحة على مراحل، حتى أربع صفقات، بوقف متحرك واحد لها جميعًا
+# shows: option max_positions, a tag worked out while running, open_trades(), exit for every trade at once
+expert "Add to winners"
+
+option max_positions = 4
+option size = 25
+option fee = 0.05
+option shorts = no
+
+input fast = 20 "Fast average" 5..100
+input slow = 50 "Slow average" 10..300
+input stepAtr = 1 "Add every (x ATR)" 0.5..5
+input trailAtr = 3 "Trailing stop (x ATR)" 1..10
+
+let a = ema(close, fast)
+let b = ema(close, slow)
+let vol = atr(14)
+
+keep steps = 0
+keep nextAdd = none
+keep trail = none
+
+# First trade, then one more each time the price gains another step
+let first = crossup(a, b) and open_trades() == 0
+let more = open_trades() > 0 and steps < 4 and close > nextAdd
+if first then
+  steps := 0
+  trail := none
+end
+if first or more then
+  steps := steps + 1
+  buy tag "step" + steps
+  nextAdd := close + vol * stepAtr
+end
+
+# exit without a tag closes all the trades
+if open_trades() > 0 then
+  trail := max(either(trail, 0), close - vol * trailAtr)
+  if close < trail then exit
+end
+
+draw a name "Fast" color blue
+draw b name "Slow" color white width 2
+draw open_trades() > 0 ? trail : none name "Trailing stop" color rose as steps
+```
 
 ### average-cross-atr-stop
 
@@ -6419,7 +6622,14 @@ Values in quotes below are examples.
 | `tuple_needed` | "clse" returns several values; unpack them with let (a, b, ...) = clse(...) | "clse" تُرجع عدة قيم؛ استخدم let (a, b, ...) = clse(...) |
 | `not_tuple` | "clse" returns a single value | "clse" تُرجع قيمة واحدة |
 | `bad_input` | an input's default must be a number, yes/no or a colour like #7480ff | القيمة الافتراضية للمدخل يجب أن تكون رقمًا أو نعم/لا أو لونًا مثل #7480ff |
-| `bad_option` | unknown option "clse" (use capital, fee, size or shorts) | خيار غير معروف "clse" (المتاح: capital, fee, size, shorts) |
+| `bad_option` | unknown option "clse" (use capital, fee, size, shorts or max_positions) | خيار غير معروف "clse" (المتاح: capital, fee, size, shorts, max_positions) |
+| `bad_positions` | max_positions must be a whole number from 1 to 16 | يجب أن يكون max_positions عددًا صحيحًا من 1 إلى 16 |
+| `tag_option` | a trade's tag needs "option max_positions" of 2 or more | وسم الصفقة (tag) يحتاج إلى سطر "option max_positions" بقيمة 2 أو أكثر |
+| `positions_tags` | with max_positions above 1 each trade needs its own tag, like: buy tag "breakout"; orders without a tag share one trade | عندما يزيد max_positions على 1 تحتاج كل صفقة إلى وسم خاص بها، مثل: buy tag "breakout"؛ فالأوامر التي بلا وسم تشترك في صفقة واحدة |
+| `which_trade` | say which trade "a value" is about, like undefined: every order in this script has a tag | حدّد الصفقة التي يخصها "a value"، مثل undefined: فكل أمر في هذا السكربت له وسم |
+| `unknown_tag` | no buy or sell has the tag "clse" (did you mean "close"?) | لا يوجد أمر buy أو sell بالوسم "clse" (هل تقصد "close"؟) |
+| `bad_tag` | a tag must be a text or a number, 1 to 16 characters | يجب أن يكون الوسم نصًا أو رقمًا، من حرف واحد إلى 16 حرفًا |
+| `size_cut` | an order got less than its size, or was skipped, because the open trades already use the whole account; give each trade a smaller size | أمر واحد على الأقل فُتح بحجم أقل من المطلوب أو لم يُفتح، لأن الصفقات المفتوحة تستخدم رأس المال كله؛ اجعل حجم كل صفقة أصغر |
 | `bad_info` | unknown info field "clse" (use version, author, description, license, homepage, id, credit or source) | حقل معلومات غير معروف "clse" (المتاح: version, author, description, license, homepage, id, credit, source) |
 | `bad_style` | unknown style "clse" (use line, columns, dots, area or steps) | شكل غير معروف "clse" (المتاح: line, columns, dots, area, steps) |
 | `bad_glow` | glow must be a whole number from 1 to 40 | يجب أن يكون التوهج عددًا صحيحًا من 1 إلى 40 |

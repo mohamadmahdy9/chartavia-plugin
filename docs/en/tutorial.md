@@ -291,6 +291,41 @@ if downCross and position == 1 then exit
 - The editor shows the backtest: net profit, trades, win rate, profit factor, drawdown and every trade.
   A backtest is past data, not a promise.
 
+### Several trades at once (Via 0.12)
+
+```via
+expert "Two strategies"
+
+option max_positions = 2    # up to 10 trades open together; 1 when the line is not there
+option size = 50            # each trade takes half of the account
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+
+if crossup(a, b) then
+  buy tag "trend"
+  stop close - vol * 2 tag "trend"
+  target close + vol * 2 tag "trend"
+end
+if crossdown(rsi(close, 14), 70) then
+  sell tag "fade"
+  stop close + vol tag "fade"
+  target close - vol * 2 tag "fade"
+end
+if bars_in_trade("fade") >= 30 then exit tag "fade"
+```
+
+- `option max_positions` lets the expert hold up to 10 trades together. Every order then says which trade it is about with `tag`.
+- Each tag has its own entry, stop, target and exit. Trades with different tags never close each other, so a buy and a sell can
+  be open together, and two strategies work side by side in one file.
+- To add to a winning trade, give each step a new tag: `buy tag "step" + steps`.
+- `position("trend")`, `entry_price("trend")`, `bars_in_trade("trend")` and `profit("trend")` read one trade, and `open_trades()`
+  counts them. `exit` alone closes them all.
+- The report adds everything up for the whole account and shows the result of each tag.
+
 ## 10. Your first screener
 
 A screener looks through a whole market and lists the symbols you want:

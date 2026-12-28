@@ -1,0 +1,68 @@
+# Two strategies in one expert, each with its own trade
+# استراتيجيتان في خبير واحد، لكل منهما صفقتها
+
+expert "Two strategies"
+
+# Two strategies in one account. Each has its own tag, so each keeps its own trade, stop and target.
+option max_positions = 2
+option size = 50
+option fee = 0.02
+
+input swing = 5 "Swing bars" 2..20
+input breakRR = 1 "Break of structure: target (x risk)" 0.5..5
+input gapRR = 2 "Fair value gap: target (x risk)" 0.5..5
+input maxRisk = 3 "Largest risk (x ATR)" 1..10
+
+let vol = atr(14)
+
+# 1) Break of structure: the first close beyond the last confirmed swing
+keep hiPrice = none
+keep loPrice = none
+keep hiOpen = no
+keep loOpen = no
+if prev(high, swing) == highest(high, swing * 2 + 1) then
+  hiPrice := prev(high, swing)
+  hiOpen := yes
+end
+if prev(low, swing) == lowest(low, swing * 2 + 1) then
+  loPrice := prev(low, swing)
+  loOpen := yes
+end
+let breakUp = hiOpen and close > hiPrice
+let breakDown = loOpen and close < loPrice
+if breakUp then hiOpen := no
+if breakDown then loOpen := no
+
+if breakUp and position("break") == 0 and close - loPrice < vol * maxRisk then
+  buy tag "break"
+  stop loPrice tag "break"
+  target close + (close - loPrice) * breakRR tag "break"
+end
+if breakDown and position("break") == 0 and hiPrice - close < vol * maxRisk then
+  sell tag "break"
+  stop hiPrice tag "break"
+  target close - (hiPrice - close) * breakRR tag "break"
+end
+
+# 2) Fair value gap: three candles that leave a gap, entered as soon as it forms
+let gapUp = low > prev(high, 2) and low - prev(high, 2) > vol * 0.3
+let gapDown = high < prev(low, 2) and prev(low, 2) - high > vol * 0.3
+let gapStop = gapUp ? prev(low, 2) : prev(high, 2)
+
+if gapUp and position("gap") == 0 then
+  buy tag "gap"
+  stop gapStop tag "gap"
+  target close + (close - gapStop) * gapRR tag "gap"
+end
+if gapDown and position("gap") == 0 then
+  sell tag "gap"
+  stop gapStop tag "gap"
+  target close - (gapStop - close) * gapRR tag "gap"
+end
+
+draw hiPrice name "Swing high" color gray as steps
+draw loPrice name "Swing low" color gray as steps
+if breakUp then mark below "Break" color blue
+if breakDown then mark above "Break" color rose
+if gapUp then mark below "Gap" color sky
+if gapDown then mark above "Gap" color gold

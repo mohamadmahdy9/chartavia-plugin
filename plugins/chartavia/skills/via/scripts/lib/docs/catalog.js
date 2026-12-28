@@ -204,6 +204,16 @@ exports.FN_GROUPS = [
         ],
     },
     {
+        id: "trades", en: "Several trades in one expert (Via 0.12)", ar: "عدة صفقات في خبير واحد (ڤيا 0.12)",
+        items: [
+            { sig: "position(tag)", en: "1 long, -1 short, 0 flat, for the trade with this tag. Needs option max_positions.", ar: "1 شراء، -1 بيع، 0 بدون صفقة، للصفقة التي تحمل هذا الوسم. تحتاج إلى option max_positions.", example: "position(\"breakout\") == 0" },
+            { sig: "entry_price(tag)", en: "Entry price of the trade with this tag, or none.", ar: "سعر دخول الصفقة التي تحمل هذا الوسم أو لاشيء.", example: "entry_price(\"breakout\")" },
+            { sig: "bars_in_trade(tag)", en: "Bars since the trade with this tag was entered.", ar: "عدد الشموع منذ دخول الصفقة التي تحمل هذا الوسم.", example: "bars_in_trade(\"breakout\") > 30" },
+            { sig: "profit(tag)", en: "Open profit of the trade with this tag. Without brackets, profit is that of all the open trades.", ar: "الربح غير المحقق للصفقة التي تحمل هذا الوسم. ومن دون أقواس يكون profit ربح كل الصفقات المفتوحة.", example: "profit(\"breakout\") > 0" },
+            { sig: "open_trades()", en: "How many trades are open now.", ar: "عدد الصفقات المفتوحة الآن.", example: "open_trades() < 3" },
+        ],
+    },
+    {
         id: "math", en: "Math", ar: "الرياضيات",
         items: [
             { sig: "abs(x)", en: "Absolute value.", ar: "القيمة المطلقة." },
@@ -231,5 +241,5 @@ exports.ARABIC_FN_ALIASES = [
     ["لوحة", "panel"], ["لوحة_جديدة", "new_panel"], ["خلية_في", "cell_in"], ["تنسيق_خلية", "cell_style"], ["دمج_خلايا", "merge_cells"],
     ["إطار_لوحة", "panel_frame"], ["امسح_لوحة", "panel_clear"], ["نص", "to_text"], ["ساعة", "hour"], ["فريم_أعلى", "htf"], ["خط_رأسي", "vline"], ["خط_أفقي", "hline"],
     ["دائرة_جديدة", "new_circle"], ["تاريخ_شمعة", "bar_date"], ["أعلى_بين", "high_between"], ["أدنى_بين", "low_between"], ["الرمز", "symbol"], ["الرمز_يحوي", "symbol_has"],
-    ["رمز_آخر", "other"], ["بيانات_خاصة", "feed"], ["مستويات_خاصة", "feed_levels"], ["خلية_حرارة", "heat"], ["عمود_أفقي", "hbar"], ["عمود_أفقي_عند", "hbar_at"], ["علامة_حدث", "marker"], ["أحداث_خاصة", "feed_events"], ["أحداث_محذوفة", "events_dropped"], ["مجموع_أحداث", "feed_events_sum"], ["توزيع_أحداث", "feed_events_hist"], ["عمليات_مستخدمة", "ops_used"], ["عمليات_متبقية", "ops_left"], ["صيغة_وقت", "fmt_time"], ["يوم_تداول", "trading_day"], ["شموع_فريم_أعلى", "htf_bars"], ["تشغيل_فريم_أعلى", "htf_run"], ["عمود_بكسل", "hbar_px"], ["نص_بكسل", "text_px"], ["شمعة_الوقت", "time_bar"], ["افتتاح_شمعة", "bar_open"], ["أعلى_شمعة", "bar_high"], ["أدنى_شمعة", "bar_low"], ["إغلاق_شمعة", "bar_close"], ["حجم_شمعة", "bar_volume"], ["ساعة_شمعة", "bar_hour"], ["دقيقة_شمعة", "bar_minute"], ["يوم_شمعة", "bar_weekday"], ["دالة_فريم_أعلى", "htf_eval"], ["خريطة", "map"], ["ضع_في_خريطة", "map_put"], ["من_خريطة", "map_get"], ["في_خريطة", "map_has"], ["احذف_من_خريطة", "map_del"], ["مفاتيح_خريطة", "map_keys"], ["قيم_خريطة", "map_values"], ["حجم_خريطة", "map_size"], ["أفرغ_خريطة", "map_clear"], ["نسخة", "copy"], ["طبقة", "layer"], ["نص_اختيار", "option_text"], ["عدد_فريم_أعلى", "htf_count"], ["فريم_أصغر", "ltf"], ["طور_القمر", "moon_phase"], ["القمر_التالي", "next_moon"], ["كوكب", "planet"], ["تراجع", "retrograde"],
+    ["صفقات_مفتوحة", "open_trades"], ["رمز_آخر", "other"], ["بيانات_خاصة", "feed"], ["مستويات_خاصة", "feed_levels"], ["خلية_حرارة", "heat"], ["عمود_أفقي", "hbar"], ["عمود_أفقي_عند", "hbar_at"], ["علامة_حدث", "marker"], ["أحداث_خاصة", "feed_events"], ["أحداث_محذوفة", "events_dropped"], ["مجموع_أحداث", "feed_events_sum"], ["توزيع_أحداث", "feed_events_hist"], ["عمليات_مستخدمة", "ops_used"], ["عمليات_متبقية", "ops_left"], ["صيغة_وقت", "fmt_time"], ["يوم_تداول", "trading_day"], ["شموع_فريم_أعلى", "htf_bars"], ["تشغيل_فريم_أعلى", "htf_run"], ["عمود_بكسل", "hbar_px"], ["نص_بكسل", "text_px"], ["شمعة_الوقت", "time_bar"], ["افتتاح_شمعة", "bar_open"], ["أعلى_شمعة", "bar_high"], ["أدنى_شمعة", "bar_low"], ["إغلاق_شمعة", "bar_close"], ["حجم_شمعة", "bar_volume"], ["ساعة_شمعة", "bar_hour"], ["دقيقة_شمعة", "bar_minute"], ["يوم_شمعة", "bar_weekday"], ["دالة_فريم_أعلى", "htf_eval"], ["خريطة", "map"], ["ضع_في_خريطة", "map_put"], ["من_خريطة", "map_get"], ["في_خريطة", "map_has"], ["احذف_من_خريطة", "map_del"], ["مفاتيح_خريطة", "map_keys"], ["قيم_خريطة", "map_values"], ["حجم_خريطة", "map_size"], ["أفرغ_خريطة", "map_clear"], ["نسخة", "copy"], ["طبقة", "layer"], ["نص_اختيار", "option_text"], ["عدد_فريم_أعلى", "htf_count"], ["فريم_أصغر", "ltf"], ["طور_القمر", "moon_phase"], ["القمر_التالي", "next_moon"], ["كوكب", "planet"], ["تراجع", "retrograde"],
 ];
