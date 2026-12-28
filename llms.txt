@@ -94,4 +94,4 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 
 ## Optional
 
-- [Community library](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/docs/cookbook.md#community-library-classic-studies-mit--مكتبة-المجتمع-مؤشرات-كلاسيكية-mit): 56 classic studies
+- [Community library](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/docs/cookbook.md#community-library-classic-studies-mit--مكتبة-المجتمع-مؤشرات-كلاسيكية-mit): 57 classic studies

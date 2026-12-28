@@ -10,7 +10,7 @@
       "name": "chartavia",
       "source": "./plugins/chartavia",
       "description": "Chartavia (Via Script): writes Via indicators, experts, alerts and drawing tools for Chartavia, checks them with the real compiler and test-runs them.",
-      "version": "0.6.0"
+      "version": "0.7.0"
     }
   ]
 }

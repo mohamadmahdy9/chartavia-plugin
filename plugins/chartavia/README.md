@@ -30,6 +30,10 @@ Then restart Codex. In the Codex app, open **Plugins**, find **Chartavia (Via Sc
 Chartavia marketplace and press +. Skill only, without the plugin: in Codex type
 `$skill-installer install https://github.com/mohamadmahdy9/chartavia-plugin/tree/main/plugins/chartavia/skills/via`.
 
+In Claude Code the plugin also adds the official Chartavia connector (https://chartavia.com/mcp). Type `/mcp`, choose
+**chartavia** and sign in once to ask about the market, your alerts, watchlists and screens. It gives readings, never
+prices, and never trades. For other apps, see https://chartavia.com/connect-agent.
+
 ## Use it
 
 Just ask, for example:
