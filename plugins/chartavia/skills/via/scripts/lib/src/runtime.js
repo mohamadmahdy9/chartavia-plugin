@@ -5,6 +5,7 @@ exports.inputsOf = inputsOf;
 exports.barOfPoint = barOfPoint;
 exports.waitsForClose = waitsForClose;
 exports.run = run;
+exports.hasWaiting = hasWaiting;
 const builtins_1 = require("./builtins");
 const check_1 = require("./check");
 const errors_1 = require("./errors");
@@ -13,6 +14,7 @@ const higher_1 = require("./higher");
 const other_1 = require("./other");
 const htf_1 = require("./htf");
 const book_1 = require("./book");
+const waiting_1 = require("./waiting");
 const feed_1 = require("./feed");
 /** Most price rows feed_events_hist() gives for one bar (Via 0.6.3). */
 const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
@@ -867,10 +869,12 @@ function run(p, input, opts = {}) {
         return [...rows.values()].sort((x, y) => x[0] - y[0]);
     };
     // ---------- trading ----------
-    const bt = p.kind === "expert" ? backtestOf(options, n, opts.magnify, () => {
-        if (!warnings.some((w) => w.code === "size_cut"))
-            warnings.push((0, errors_1.makeError)("size_cut", p.body.find((s) => s.k === "option" && s.name === "max_positions")));
+    const bt = p.kind === "expert" ? backtestOf(options, n, opts.magnify, (code) => {
+        if (!warnings.some((w) => w.code === code))
+            warnings.push((0, errors_1.makeError)(code, p.body.find((s) => s.k === "option" && s.name === "max_positions"), { max: waiting_1.MAX_WAITING }));
     }) : null;
+    const waits = !!bt && hasWaiting(p);
+    const reported = () => { const r = bt?.report(bars); return r && waits ? { ...r, waits: true } : r; };
     /** A trade's tag as written; null when there is none. */
     const tagOf = (e, scope) => {
         if (!e)
@@ -1203,7 +1207,7 @@ function run(p, input, opts = {}) {
     let ctxCall, ctxVals, ctxViews;
     const ctx = {
         i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, htfBars, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist,
-        trade: (name, tag) => (bt ? (name === null ? bt.count() : bt.read(name, tagText(tag, ctxCall))) : null),
+        trade: (name, tag) => (bt ? (name === null ? bt.count() : bt.read(name, tag === null && waiting_1.WAITING_FNS.includes(name) && !ctxCall.args.length ? "" : tagText(tag, ctxCall))) : null),
         opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
         arg: (k) => {
             const vals = ctxVals;
@@ -1410,7 +1414,20 @@ function run(p, input, opts = {}) {
             }
             case "order": {
                 const size = s.size ? expr(s.size, scope) : null, tag = tagOf(s.tag, scope);
-                return (fr, path) => { tick(s); const v = size ? numOp(size(fr, path), s.side, s) : null; bt?.order(s.side, v, tag(fr, path) ?? ""); return NEXT; };
+                if (!s.at)
+                    return (fr, path) => { tick(s); const v = size ? numOp(size(fr, path), s.side, s) : null; bt?.order(s.side, v, tag(fr, path) ?? ""); return NEXT; };
+                const { type } = s.at, price = expr(s.at.price, scope), expires = s.at.expires ? expr(s.at.expires, scope) : null;
+                return (fr, path) => {
+                    tick(s);
+                    const v = size ? numOp(size(fr, path), s.side, s) : null, at = numOp(price(fr, path), type, s);
+                    const bars = expires ? numOp(expires(fr, path), "expires", s) : undefined;
+                    bt?.wait((0, waiting_1.newWaiting)(s.side, type, at, v, bars, i), tag(fr, path) ?? "");
+                    return NEXT;
+                };
+            }
+            case "cancel": {
+                const tag = tagOf(s.tag, scope);
+                return (fr, path) => { tick(s); bt?.cancel(s.side, tag(fr, path)); return NEXT; };
             }
             case "exit": {
                 const tag = tagOf(s.tag, scope);
@@ -1645,13 +1662,13 @@ function run(p, input, opts = {}) {
     }
     catch (x) {
         if (x instanceof errors_1.ViaFail) {
-            return { ok: false, error: x.err, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, done: i, report: bt?.report(bars) };
+            return { ok: false, error: x.err, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, done: i, report: reported() };
         }
         throw x;
     }
     const collected = opts.htfRun ? { collected: hist.get(htf_1.HTF_VALUE) ?? [] } : {};
     const screen = screener && n > 0 ? { screen: { match: matched, cells, ...(cellColors.some(Boolean) ? { colors: cellColors } : {}) } } : {};
-    return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: bt?.report(bars), ...collected, ...screen };
+    return { ok: true, plots, levels, marks, paints, alerts, ...finish(), warnings, ops, report: reported(), ...collected, ...screen };
 }
 /** Hover texts of all objects together stay within MAX_TIPS_TOTAL characters: the oldest objects lose theirs first. */
 function withinTips(list) {
@@ -1685,6 +1702,18 @@ function same(a, b) {
     return true;
 }
 // ---------- backtester ----------
+/** Whether a script writes orders that wait for their price. */
+function hasWaiting(p) {
+    const look = (v) => {
+        if (!v || typeof v !== "object")
+            return false;
+        if (Array.isArray(v))
+            return v.some(look);
+        const s = v;
+        return (s.k === "order" && !!s.at) || look(s.body) || look(s.branches) || look(s.other);
+    };
+    return look(p.body);
+}
 /** One trade at a time, or a book of several when the script asks for it with `option max_positions`. */
 function backtestOf(o, n, magnify, onCut) {
     const max = typeof o.max_positions === "number" ? o.max_positions : 1;
@@ -1707,6 +1736,12 @@ function newBacktest(o, n, magnify) {
     let stop = null, target = null;
     let pending = null;
     let pendingStop = null, pendingTarget = null;
+    /** The bar the two above were written on. */
+    let givenOn = -1;
+    const orders = (0, waiting_1.noOrders)();
+    /** What the bar's last entry order was: a stop or target after it is about that order. */
+    let about = null;
+    let by;
     let curBar = 0, lastClose = 0;
     const list = [];
     const equity = new Array(n).fill(capital);
@@ -1721,8 +1756,9 @@ function newBacktest(o, n, magnify) {
         cash += qty * price - exitFee;
         const gross = side === "long" ? (price - entryPrice) * q : (entryPrice - price) * q;
         const profit = gross - entryFee - exitFee;
-        list.push({ side, qty: q, entryBar, entryTime, entryPrice, exitBar: bar, exitTime: time, exitPrice: price, profit, pct: (profit / (q * entryPrice)) * 100, reason });
+        list.push({ side, qty: q, entryBar, entryTime, entryPrice, exitBar: bar, exitTime: time, exitPrice: price, profit, pct: (profit / (q * entryPrice)) * 100, reason, ...(by ? { by } : {}) });
         qty = 0;
+        by = undefined;
         stop = target = null;
     };
     const open = (side, sizePct, price, bar, time) => {
@@ -1748,17 +1784,48 @@ function newBacktest(o, n, magnify) {
             profit: () => (qty !== 0 ? qty * (lastClose - entryPrice) : 0),
         },
         // The check keeps tags out of an expert with one trade.
-        read: () => null,
+        read: (name, _tag) => (name === "waiting_buy" ? orders.buy?.price ?? null : name === "waiting_sell" ? orders.sell?.price ?? null : null),
         count: () => (qty !== 0 ? 1 : 0),
-        order(kind, size, _tag) { pending = { kind, size }; },
+        order(kind, size, _tag) {
+            pending = { kind, size };
+            if (kind === "exit")
+                return;
+            about = "market";
+            for (const w of [orders.buy, orders.sell])
+                if (w && (w.bar < curBar || w.side === kind))
+                    (0, waiting_1.drop)(orders, w.side);
+        },
+        wait(w, _tag) {
+            if (!w)
+                return;
+            if (givenOn === curBar && about === null) {
+                w.stop = pendingStop;
+                w.target = pendingTarget;
+                pendingStop = pendingTarget = null;
+            }
+            (0, waiting_1.place)(orders, w);
+            about = w;
+        },
+        cancel(side, _tag) {
+            (0, waiting_1.drop)(orders, side);
+            if (about && about !== "market" && orders[about.side] !== about)
+                about = null;
+        },
         protect(kind, v, _tag) {
+            if (about && about !== "market") {
+                about[kind] = v;
+                return;
+            }
             if (qty !== 0 && !(pending && pending.kind !== "exit")) {
                 if (kind === "stop")
                     stop = v;
                 else
                     target = v;
             }
+            else if (!about && orders.last)
+                orders.last[kind] = v;
             else {
+                givenOn = curBar;
                 if (kind === "stop")
                     pendingStop = v;
                 else
@@ -1768,6 +1835,7 @@ function newBacktest(o, n, magnify) {
         beforeBar(i, b) {
             curBar = i;
             lastClose = b.close[i];
+            about = null;
             const px = b.open[i], t = b.time[i];
             if (pending) {
                 const p = pending;
@@ -1787,7 +1855,27 @@ function newBacktest(o, n, magnify) {
                         open("short", p.size ?? defSize, px, i, t);
                 }
             }
-            if (qty !== 0) {
+            if (qty !== 0)
+                (0, waiting_1.drop)(orders, qty > 0 ? "buy" : "sell");
+            if ((0, waiting_1.anyWaiting)(orders)) {
+                const h = {
+                    held: () => qty, stop: () => stop, target: () => target,
+                    close: (price, reason) => close(price, i, t, reason),
+                    open: (w, price) => {
+                        if (w.side === "sell" && !shorts)
+                            return;
+                        pendingStop = w.stop;
+                        pendingTarget = w.target;
+                        open(w.side === "buy" ? "long" : "short", w.size ?? defSize, price, i, t);
+                        pendingStop = pendingTarget = null;
+                        if (qty !== 0)
+                            by = w.type;
+                    },
+                };
+                (0, waiting_1.walk)(h, orders, { open: px, high: b.high[i], low: b.low[i], close: b.close[i] }, magnify && (() => magnify(i)));
+                (0, waiting_1.expire)(orders, i);
+            }
+            else if (qty !== 0) {
                 const long = qty > 0;
                 const hitStop = stop !== null && (long ? b.low[i] <= stop : b.high[i] >= stop);
                 const hitTarget = target !== null && (long ? b.high[i] >= target : b.low[i] <= target);
@@ -1815,7 +1903,7 @@ function newBacktest(o, n, magnify) {
             if (qty !== 0 && last >= 0) {
                 const q = Math.abs(qty), px = b.close[last];
                 const profit = (qty > 0 ? px - entryPrice : entryPrice - px) * q - fee(q * entryPrice) - fee(q * px);
-                openTrade = { side: qty > 0 ? "long" : "short", qty: q, entryBar, entryTime, entryPrice, exitBar: last, exitTime: b.time[last], exitPrice: px, profit, pct: (profit / (q * entryPrice)) * 100, reason: "end" };
+                openTrade = { side: qty > 0 ? "long" : "short", qty: q, entryBar, entryTime, entryPrice, exitBar: last, exitTime: b.time[last], exitPrice: px, profit, pct: (profit / (q * entryPrice)) * 100, reason: "end", ...(by ? { by } : {}) };
             }
             return (0, book_1.reportOf)(capital, list, equity, openTrade ? [openTrade] : []);
         },

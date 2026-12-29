@@ -137,7 +137,10 @@ let first = len(c) > 0 ? get(c, 0) : none
 
 ## Experts
 
-- Orders fill at the **next bar's open**, not at this bar's close.
+- `buy` and `sell` alone fill at the **next bar's open**, not at this bar's close. To enter at a price, write a pending order
+  (Via 0.13): `buy limit p` (lower), `buy stop p` (a breakout), the same for `sell`. It waits from the next bar.
+- A pending order stays until it fills. Add `expires 10`, or `cancel` when the setup is over; `exit` does not take it back.
+- `buy stop 105` is an entry at 105. A stop loss is `stop 105` on a line of its own, after the order.
 - `stop` and `target` written on the same bar as `buy`/`sell` apply to the new trade. Written while a
   trade is open, they move that trade's stop or target. If both are hit inside one bar, the stop wins.
 - `buy` while already long does nothing. `sell` while long closes the long and

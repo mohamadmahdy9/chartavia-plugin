@@ -291,6 +291,36 @@ if downCross and position == 1 then exit
 - The editor shows the backtest: net profit, trades, win rate, profit factor, drawdown and every trade.
   A backtest is past data, not a promise.
 
+### Pending orders (Via 0.13)
+
+```via
+expert "Pullback entry"
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+draw waiting_buy() name "Waiting buy" color gold as steps
+
+if crossup(a, b) then
+  buy limit close - vol expires 10
+  stop close - vol * 3
+  target close + vol * 2
+end
+if crossdown(a, b) then
+  cancel
+  exit
+end
+```
+
+- `buy limit p` buys when the price falls to `p`; `buy stop p` buys when it rises to `p`. `sell limit` and `sell stop` are the
+  other way round. The order waits from the next bar and fills at its price.
+- `expires 10` ends it after 10 bars. `cancel` takes it back. Without them it stays until it fills or a new one replaces it.
+- The `stop` and `target` after the order belong to the trade it will open.
+- A buy and a sell can wait together, for a range that may break either way; when one fills, the other is cancelled.
+- `waiting_buy()` and `waiting_sell()` give the waiting price, so you can draw it.
+
 ### Several trades at once (Via 0.12)
 
 ```via

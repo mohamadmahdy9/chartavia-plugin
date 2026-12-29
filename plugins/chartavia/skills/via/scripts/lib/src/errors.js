@@ -97,6 +97,10 @@ const M = {
         ar: `حدّد الصفقة التي يخصها "${p.what}"، مثل ${p.like}: فكل أمر في هذا السكربت له وسم`,
     }),
     unknown_tag: (p) => ({ en: `no buy or sell has the tag "${p.name}"${p.hint ? ` (did you mean "${p.hint}"?)` : ""}`, ar: `لا يوجد أمر buy أو sell بالوسم "${p.name}"${p.hint ? ` (هل تقصد "${p.hint}"؟)` : ""}` }),
+    waiting_full: (p) => ({
+        en: `an order was not placed: at most ${p.max} trades may have orders waiting at one time; use expires or cancel`,
+        ar: `لم يوضع أحد الأوامر: لا ينتظر أكثر من ${p.max} صفقة بأوامر معلّقة في وقت واحد؛ استخدم expires أو cancel`,
+    }),
     bad_tag: (p) => ({ en: `a tag must be a text or a number, 1 to ${p.max} characters`, ar: `يجب أن يكون الوسم نصًا أو رقمًا، من حرف واحد إلى ${p.max} حرفًا` }),
     size_cut: () => ({
         en: "an order got less than its size, or was skipped, because the open trades already use the whole account; give each trade a smaller size",

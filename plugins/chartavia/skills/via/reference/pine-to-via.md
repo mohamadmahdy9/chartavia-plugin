@@ -157,7 +157,12 @@ copy lines. Only port code you wrote yourself or code whose licence allows it.
 | `strategy.equity` / `strategy.openprofit` | `equity` / `profit` |
 | `pyramiding = 3`, `strategy.entry(id)`, `strategy.exit(..., from_entry = id)` | `option max_positions = 3` and a tag for each trade (Via 0.12): `buy tag "a"`, `stop s tag "a"`, `target t tag "a"`, `position("a")`. Unlike Pine, a buy and a sell with different tags stay open together |
 | `strategy.opentrades` | `open_trades()` |
-| partial exits, limit entries | not available: a trade closes whole, market orders at the next bar's open. For two targets open two trades with two tags |
+| `strategy.entry("L", strategy.long, limit = p)` | `buy limit p` (Via 0.13), with `expires 10` to end it after 10 bars |
+| `strategy.entry("L", strategy.long, stop = p)` | `buy stop p` (Via 0.13) |
+| `strategy.entry(..., stop = a, limit = b)` (stop-limit) | not available |
+| `strategy.cancel("L")` / `strategy.cancel_all()` | `cancel buy`, `cancel sell` or `cancel tag "L"` / `cancel` |
+| `strategy.oca.cancel` | built in: a waiting buy and a waiting sell of one trade cancel each other when one fills |
+| partial exits | not available: a trade closes whole. For two targets open two trades with two tags |
 
 ## Not available in Via (yet)
 

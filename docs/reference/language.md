@@ -341,6 +341,61 @@ Read-only position series: `position` (`1` long, `-1` short, `0` flat), `entry_p
 The tester reports: net profit, net %, trades, win rate, profit factor, max drawdown,
 average trade, and the list of trades.
 
+### Pending orders (v0.13)
+
+`buy` and `sell` alone trade at the open of the next bar. With `limit` or `stop` and a price after them the order **waits for
+its price** and fills at it, inside the bar:
+
+```via
+expert "Pullback entry"
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+draw waiting_buy() name "Waiting buy" color gold as steps
+
+if crossup(a, b) then
+  buy limit close - vol expires 10
+  stop close - vol * 3
+  target close + vol * 2
+end
+if crossdown(a, b) then
+  cancel
+  exit
+end
+```
+
+| Statement                         | Effect                                                             |
+|-----------------------------------|--------------------------------------------------------------------|
+| `buy [size] limit <price>`        | buy when the price falls to `price` (below the market)             |
+| `buy [size] stop <price>`         | buy when the price rises to `price` (a breakout, above the market) |
+| `sell [size] limit <price>`       | sell when the price rises to `price`                               |
+| `sell [size] stop <price>`        | sell when the price falls to `price`                               |
+| `... expires <bars>`              | after the price: the order ends if it has not filled within that many bars |
+| `cancel`, `cancel buy`, `cancel sell` | take back the waiting orders, or only the buy or the sell      |
+
+- The order waits **from the bar after** the one it was written on, and stays until it fills, expires, is cancelled or is
+  replaced. A new waiting buy replaces the waiting buy, a new waiting sell the waiting sell, and a plain `buy` or `sell`
+  replaces both. `exit` closes the trade and leaves the waiting orders; write `cancel` too when they should go.
+- A bar that opens past the price fills the order at the **open**. So does a price on the wrong side of the market (a
+  `buy limit` above it, a `buy stop` below it).
+- `stop` and `target` after the order belong to the trade it will open. On a later bar with no trade open they move those of
+  the order that waits.
+- **A buy and a sell may wait together** (a range that may break either way); when one fills, the other is cancelled.
+- When a trade is open, an order of the same side does nothing, and one of the opposite side closes the trade at its price and
+  turns it round (`option shorts = no`: it only closes).
+- `waiting_buy()` and `waiting_sell()` give the price of the waiting order, `none` when there is none.
+- With `max_positions` every trade has its own waiting orders: `buy limit p tag "a"`, `cancel tag "a"`, `waiting_buy("a")`;
+  `cancel` alone takes back all of them. At most 50 trades may have orders waiting at one time.
+- **Inside one bar** a candle does not say which price came first. The tester takes the price from the open to the nearer of the
+  high and the low, then to the other, then to the close. The bar magnifier of the deep backtest reads smaller candles instead.
+- **Alerts** for these trades come when the candle closes, on the site, the phone and Telegram. They are not sent to a webhook:
+  the order filled inside the candle, so an order sent at its close would get another price.
+- A price of `none`, or `expires` below 1, places nothing. `limit`, `expires` and `cancel` are not reserved words: a script may
+  still use them as names.
+
 ### Several trades at once (v0.12)
 
 An expert holds one trade at a time unless it asks for more. `option max_positions = N` (2 to 10) lets it hold up to N
@@ -429,6 +484,9 @@ Every keyword has an Arabic spelling. Mixing is allowed.
 | `stop`      | `وقف`     |
 | `target`    | `هدف`     |
 | `tag`       | `بوسم`    |
+| `limit`     | `بحد`     |
+| `expires`   | `ينتهي_بعد` |
+| `cancel`    | `ألغ`     |
 | `name`      | `باسم`    |
 | `color`     | `بلون`    |
 | `width`     | `بسمك`    |

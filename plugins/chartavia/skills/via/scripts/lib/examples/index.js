@@ -773,6 +773,40 @@ if gapDown then mark above "Gap" color gold
 `,
     },
     {
+        id: "expert-pending-breakout",
+        en: "Expert: pending orders on both sides of a range",
+        ar: "خبير: أوامر معلّقة على جهتي النطاق",
+        source: `expert "Range breakout with pending orders"
+
+# When the price goes quiet, a buy waits above the range and a sell below it.
+# The one that fills cancels the other; both end by themselves after a while.
+option capital = 10000
+option fee = 0.05
+
+input length = 20 "Range length" 5..200
+input quiet = 4 "Quiet range: at most (x ATR)" 1..20
+input wait = 10 "Cancel after (bars)" 1..200
+input reward = 1.5 "Target (x range height)" 0.5..10
+
+let top = highest(high, length)
+let bottom = lowest(low, length)
+let height = top - bottom
+let idle = waiting_buy() == waiting_buy() or waiting_sell() == waiting_sell()
+
+draw waiting_buy() name "Waiting buy" color blue as steps
+draw waiting_sell() name "Waiting sell" color rose as steps
+
+if position == 0 and not idle and height < atr(14) * quiet then
+  buy stop top expires wait
+  stop bottom
+  target top + height * reward
+  sell stop bottom expires wait
+  stop top
+  target bottom - height * reward
+end
+`,
+    },
+    {
         id: "expert-breakout",
         en: "Expert: channel breakout with ATR stop",
         ar: "خبير: اختراق القناة مع وقف بالـ ATR",

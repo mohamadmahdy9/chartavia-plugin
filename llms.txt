@@ -39,6 +39,7 @@ Read llms-full.txt (or ai/via-for-ai.md) for the complete reference, rules and c
 - [timeframes-dashboard](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/timeframes-dashboard.via): Seven timeframes on one dashboard
 - [text-follows-zoom](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/text-follows-zoom.via): Text that follows the zoom
 - [expert-two-strategies](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-two-strategies.via): Two strategies in one expert, each with its own trade
+- [expert-pending-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-pending-breakout.via): Expert: pending orders on both sides of a range
 - [expert-breakout](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-breakout.via): Expert: channel breakout with ATR stop
 - [expert-macd-cross](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-macd-cross.via): Expert: MACD signal-line cross
 - [expert-bollinger-reversion](https://github.com/mohamadmahdy9/chartavia-plugin/blob/main/examples/basics/expert-bollinger-reversion.via): Expert: Bollinger Bands reversion

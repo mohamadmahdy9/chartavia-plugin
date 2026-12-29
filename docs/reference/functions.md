@@ -202,6 +202,13 @@
 | `ltf(field, minutes, back = 0)` | A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script. <br>قائمة بالشموع الأصغر داخل كل شمعة (الإصدار 0.8)، من الأقدم إلى الأحدث: "time" أو "open" أو "high" أو "low" أو "close" أو "volume" لشموع 1 أو 3 أو 5 أو 15 أو 30 أو 60 دقيقة. فعلى شارت 15 دقيقة تعطي 1 حتى خمس عشرة قيمة. وتكون القائمة فارغة حيث لا تتوفر شموع أصغر، فافحص len() أولًا. حتى إطارين أصغر في السكربت. | `let c = ltf("close", 1)` |
 | `htf(field, minutes, back = 0)` | Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one. <br>افتتاح أو أعلى أو أدنى أو إغلاق شمعة من إطار زمني أعلى مبنية من شموع الشارت. back = 0 الشمعة التي ما زالت تتكوّن (دون بيانات مستقبلية)، و1 آخر شمعة اكتملت. | `htf("high", 1440, 1)` |
 
+## Pending orders (Via 0.13) · الأوامر المعلّقة (ڤيا 0.13)
+
+| Function | Meaning | Example |
+|---|---|---|
+| `waiting_buy(tag?)` | Price of the buy order that waits (buy limit, buy stop), or none. The tag is only for experts with option max_positions. <br>سعر أمر الشراء المنتظر (buy limit أو buy stop) أو لاشيء. الوسم للخبراء التي تستخدم option max_positions فقط. | `waiting_buy()` |
+| `waiting_sell(tag?)` | Price of the sell order that waits (sell limit, sell stop), or none. <br>سعر أمر البيع المنتظر (sell limit أو sell stop) أو لاشيء. | `waiting_sell()` |
+
 ## Several trades in one expert (Via 0.12) · عدة صفقات في خبير واحد (ڤيا 0.12)
 
 | Function | Meaning | Example |
@@ -280,6 +287,8 @@
 - `الرمز` = `symbol`
 - `الرمز_يحوي` = `symbol_has`
 - `صفقات_مفتوحة` = `open_trades`
+- `شراء_معلق` = `waiting_buy`
+- `بيع_معلق` = `waiting_sell`
 - `رمز_آخر` = `other`
 - `بيانات_خاصة` = `feed`
 - `مستويات_خاصة` = `feed_levels`
