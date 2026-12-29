@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = exports.lowerNeeds = exports.lowerFor = exports.lowerFit = exports.isLowerMinutes = exports.gapsOf = exports.firstAt = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.TAG_WORDS = exports.MAX_POSITIONS = exports.waitsForClose = exports.openTrades = exports.stepAhead = exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
-exports.VIA_VERSION = exports.SCREENER_WORDS = exports.SCREENER_TIMEFRAMES = exports.SCREENER_MARKETS = exports.MAX_COLUMNS = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = exports.isHigherMinutes = exports.higherNeeds = exports.higherFor = void 0;
+exports.lowerNeeds = exports.lowerFor = exports.lowerFit = exports.isLowerMinutes = exports.gapsOf = exports.firstAt = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.LIMIT_WORDS = exports.EXPIRES_WORDS = exports.CANCEL_WORDS = exports.TAG_WORDS = exports.MAX_POSITIONS = exports.waitsForClose = exports.openTrades = exports.hasWaiting = exports.stepAhead = exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
+exports.VIA_VERSION = exports.SCREENER_WORDS = exports.SCREENER_TIMEFRAMES = exports.SCREENER_MARKETS = exports.MAX_COLUMNS = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = exports.isHigherMinutes = exports.higherNeeds = exports.higherFor = exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.executeReport = executeReport;
@@ -39,11 +39,16 @@ Object.defineProperty(exports, "MAX_TOOL_POINTS", { enumerable: true, get: funct
 var ahead_2 = require("./ahead");
 Object.defineProperty(exports, "stepAhead", { enumerable: true, get: function () { return ahead_2.stepAhead; } });
 var runtime_3 = require("./runtime");
+Object.defineProperty(exports, "hasWaiting", { enumerable: true, get: function () { return runtime_3.hasWaiting; } });
 Object.defineProperty(exports, "openTrades", { enumerable: true, get: function () { return runtime_3.openTrades; } });
 Object.defineProperty(exports, "waitsForClose", { enumerable: true, get: function () { return runtime_3.waitsForClose; } });
 var book_1 = require("./book");
 Object.defineProperty(exports, "MAX_POSITIONS", { enumerable: true, get: function () { return book_1.MAX_POSITIONS; } });
 Object.defineProperty(exports, "TAG_WORDS", { enumerable: true, get: function () { return book_1.TAG_WORDS; } });
+var waiting_1 = require("./waiting");
+Object.defineProperty(exports, "CANCEL_WORDS", { enumerable: true, get: function () { return waiting_1.CANCEL_WORDS; } });
+Object.defineProperty(exports, "EXPIRES_WORDS", { enumerable: true, get: function () { return waiting_1.EXPIRES_WORDS; } });
+Object.defineProperty(exports, "LIMIT_WORDS", { enumerable: true, get: function () { return waiting_1.LIMIT_WORDS; } });
 var builtins_1 = require("./builtins");
 Object.defineProperty(exports, "FUNCS", { enumerable: true, get: function () { return builtins_1.FUNCS; } });
 Object.defineProperty(exports, "COLORS", { enumerable: true, get: function () { return builtins_1.COLORS; } });
@@ -98,7 +103,7 @@ Object.defineProperty(exports, "MAX_COLUMNS", { enumerable: true, get: function 
 Object.defineProperty(exports, "SCREENER_MARKETS", { enumerable: true, get: function () { return screen_2.SCREENER_MARKETS; } });
 Object.defineProperty(exports, "SCREENER_TIMEFRAMES", { enumerable: true, get: function () { return screen_2.SCREENER_TIMEFRAMES; } });
 Object.defineProperty(exports, "SCREENER_WORDS", { enumerable: true, get: function () { return screen_2.SCREENER_WORDS; } });
-exports.VIA_VERSION = "0.12.0";
+exports.VIA_VERSION = "0.13.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;

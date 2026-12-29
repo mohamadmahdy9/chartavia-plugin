@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.parse = parse;
 const errors_1 = require("./errors");
 const book_1 = require("./book");
+const waiting_1 = require("./waiting");
 const lexer_1 = require("./lexer");
 const named_1 = require("./named");
 const other_1 = require("./other");
@@ -387,11 +388,17 @@ class Parser {
                 case "sell": {
                     this.next();
                     const s = { k: "order", side: tok.value, ...pos };
-                    if (this.cur.type !== "nl" && this.cur.type !== "eof" && !this.isKw("end") && !this.isKw("else") && !this.isKw("elif")) {
-                        // `buy tag "a"`: a tag with no size. `buy tag` alone still reads a variable of that name as the size.
-                        const nx = this.peek();
-                        if (!(this.isTag() && (nx.type === "str" || nx.type === "name" || nx.type === "num")))
-                            s.size = this.expr();
+                    // `buy tag "a"`: a tag with no size. `buy tag` alone still reads a variable of that name as the size.
+                    if (!this.endsHere() && !this.tagHere() && !this.isKw("stop") && !this.limitHere())
+                        s.size = this.expr();
+                    // Via 0.13: an order that waits for its price, `buy limit 95 expires 10`, `buy 50 stop 105`.
+                    if (this.isKw("stop") || this.isWord(waiting_1.LIMIT_WORDS)) {
+                        const type = this.next().type === "kw" ? "stop" : "limit";
+                        s.at = { type, price: this.expr() };
+                        if (this.isWord(waiting_1.EXPIRES_WORDS)) {
+                            this.next();
+                            s.at.expires = this.expr();
+                        }
                     }
                     return this.tagged(s);
                 }
@@ -451,8 +458,33 @@ class Parser {
             this.next();
             return { k: "set", name: tok.value, e: this.expr(), ...pos };
         }
+        // Via 0.13: `cancel`, `cancel buy`, `cancel tag "a"`. Not reserved either.
+        if (tok.type === "name" && waiting_1.CANCEL_WORDS.includes(tok.value) && (this.endsHere(1) || this.tagHere(1) || (this.peek().type === "kw" && ["buy", "sell"].includes(this.peek().value)))) {
+            this.next();
+            const s = { k: "cancel", ...pos };
+            if (this.isKw("buy") || this.isKw("sell"))
+                s.side = this.next().value;
+            return this.tagged(s);
+        }
         const e = this.expr();
         return { k: "expr", e, ...pos };
+    }
+    /** The statement is over at this token (or `o` tokens further on). */
+    endsHere(o = 0) { const t = this.peek(o); return t.type === "nl" || t.type === "eof" || (t.type === "kw" && ["end", "else", "elif"].includes(t.value)); }
+    /** `tag` with a tag after it, not a variable of that name. */
+    tagHere(o = 0) {
+        const t = this.peek(o), nx = this.peek(o + 1);
+        return t.type === "name" && book_1.TAG_WORDS.includes(t.value) && (nx.type === "str" || nx.type === "name" || nx.type === "num");
+    }
+    isWord(words) { return this.cur.type === "name" && words.includes(this.cur.value); }
+    /** `buy limit <price>`; `buy limit` alone and `buy limit * 2` still read a variable of that name as the size, `buy limit(...)` the script's own function. */
+    limitHere() {
+        if (!this.isWord(waiting_1.LIMIT_WORDS) || this.tagHere(1))
+            return false;
+        const nx = this.peek();
+        if (this.isOp("(", nx))
+            return !this.t.some((t, k) => t.type === "name" && t.value === this.cur.value && this.t[k - 1]?.type === "kw" && this.t[k - 1].value === "fn");
+        return this.startsValue(nx) && !(nx.type === "name" && waiting_1.EXPIRES_WORDS.includes(nx.value));
     }
     isTag() { return this.cur.type === "name" && book_1.TAG_WORDS.includes(this.cur.value); }
     /** An order with the trade it is about, when one is written after it: `tag "breakout"` (Via 0.12). */

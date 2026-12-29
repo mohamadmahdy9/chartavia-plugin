@@ -339,6 +339,40 @@ if downCross and position == 1 then exit
 - يعرض المحرر الاختبار الرجعي: صافي الربح، وعدد الصفقات، ونسبة الربح، ومعامل الربح، وأكبر تراجع، وكل صفقة. الاختبار الرجعي
   تجربة على بيانات سابقة، وليس وعدًا بالأرباح.
 
+### الأوامر المعلّقة (ڤيا 0.13)
+
+</div>
+
+```via
+expert "Pullback entry"
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+draw waiting_buy() name "Waiting buy" color gold as steps
+
+if crossup(a, b) then
+  buy limit close - vol expires 10
+  stop close - vol * 3
+  target close + vol * 2
+end
+if crossdown(a, b) then
+  cancel
+  exit
+end
+```
+
+<div dir="rtl">
+
+- يشتري `buy limit p` عندما ينخفض السعر إلى `p`، ويشتري `buy stop p` عندما يرتفع إليه، والعكس في `sell limit` و`sell stop`.
+  ينتظر الأمر من الشمعة التالية ويُنفَّذ عند سعره.
+- تُنهي `expires 10` الأمر بعد 10 شموع، وتلغيه `cancel`. ومن دونهما يبقى حتى يُنفَّذ أو يحل محله أمر جديد.
+- يخص `stop` و`target` بعد الأمر الصفقةَ التي سيفتحها.
+- يمكن أن ينتظر أمر شراء وأمر بيع معًا لنطاق قد يُكسر من أي جهة، فإذا نُفّذ أحدهما أُلغي الآخر.
+- تعطي `waiting_buy()` و`waiting_sell()` السعر المنتظر لترسمه على الشارت.
+
 ### عدة صفقات في الوقت نفسه (ڤيا 0.12)
 
 </div>

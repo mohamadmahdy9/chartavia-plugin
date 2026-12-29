@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.12.0)
+# Via for AI assistants: quick version (Via 0.13.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -34,6 +34,7 @@ Rules that are easy to get wrong:
 - Drawing tools: `tool "Title"` makes a tool the member places by clicking 1 to 8 `point` inputs (check `a > 0` first). Draw only with `new_line`, `new_box`, `new_label`, `vline`, `hline`, `new_circle`; no `draw`, `level`, `mark`, `paint`, `alert` or orders. Future bars are fine (`a_bar + 100`, `time_bar(future_time)`). Read past candles in a tool with `bar_close(k)`, `bar_open(k)`, `bar_high(k)`, `bar_low(k)`, `bar_volume(k)` and `bar_hour(k, tz)` / `bar_minute` / `bar_weekday` (Via 0.7), not with kept lists: the tool then runs on the newest bar only. A tool runs on every bar only when a `keep` changes (`:=` or `push`) or a series function gets a computed value; `:=` on `let` names, function names and loop counters is fine. Astronomy: `moon_phase(time?)`, `next_moon(time, phase)`, `planet(name, time?, helio?)` (tropical longitude 0..360), `retrograde(name, time?)`. See section 15 of the language reference.
 - Colours: `blue white ink gray sky gold sand rose mint violet`, `#rrggbb`, `#rrggbbaa`, `fade(color, 0..1)`. Chartavia's style is calm: `blue` for the main line and bullish signals, `white`/`gray` for secondary lines, `rose` sparingly for bearish. Avoid loud green/red.
 - Experts only: `option capital/fee/size/shorts`, `buy [size%]`, `sell [size%]`, `exit`, `stop price`, `target price`, and the series `position` (1, -1, 0), `entry_price`, `bars_in_trade`, `equity`, `profit`. Orders fill at the next bar's open; stops and targets are checked inside each bar (the stop wins if both are hit). `buy` while already long does nothing. Indicators can never trade.
+- Via 0.13, pending orders in experts: `buy [size] limit PRICE`, `buy [size] stop PRICE`, `sell [size] limit PRICE`, `sell [size] stop PRICE`, each with an optional `expires BARS` after the price and then `tag "a"` if the expert uses tags. They wait from the next bar and fill at the price inside the bar (at the open when the bar opens past it). They stay until filled, expired, replaced or taken back with `cancel`, `cancel buy`, `cancel sell` or `cancel tag "a"`; `exit` does not take them back. `stop`/`target` lines right after an order belong to it. A waiting buy and a waiting sell cancel each other when one fills. `waiting_buy()` and `waiting_sell()` give the price or `none`; test with `let on = waiting_buy() == waiting_buy()` (yes when an order waits). Use these whenever the user wants an entry at a price; never imitate them with a remembered price and a market order. No stop-limit orders. Trade alerts of such an expert come at the candle's close and never go to a webhook.
 - Via 0.12, several trades at once in one expert (two strategies in one file, hedging, adding to a trade): `option max_positions = N` (2 to 10) and `tag "name"` at the end of EVERY order: `buy tag "a"`, `sell 30 tag "b"`, `stop p tag "a"`, `target p tag "a"`, `exit tag "a"` (`exit` alone closes all). Each tag is an independent trade with its own stop and target; different tags can be opposite. Pyramiding = a new tag per step, `buy tag "step" + steps`. Read a trade with `position("a")`, `entry_price("a")`, `bars_in_trade("a")`, `profit("a")` and count with `open_trades()`; never use bare `position` there. Sizes are % of equity per trade, default 100 / N, and together never more than the account. A tag without the option, or the option without tags, is an error. The trade alerts of such an expert are notifications only, never sent to a webhook. No partial exits: open two trades with two tags for two targets.
 - Via 0.6, Store developers only: `feed("gex", "call_wall", back = 0)` reads the developer's OWN data feed that his server pushes to Chartavia (options levels, real CVD, large trades...); the name is in quotes, up to 16 feeds, none when there is no data for the chart's symbol. Scripts never reach the internet: no URLs, HTTP or files. Feeds are made in the seller dashboard (Data feeds tab); see "Your own data feeds" in the language reference. Test locally with `--feed gex=gex.csv` (`time,call_wall,...`). Levels feeds: `feed_levels("liq")` gives a list of `[price, value]` pairs (empty when none); draw heatmaps with `heat(bar, lo, hi, value, max, color)` and horizontal histograms with `hbar(lo, hi, size0to1, color, "right")` on the last bar. Via 0.6.1: a levels feed with value names gives `[price, v1, v2, ...]` lists; events feeds: `feed_events("big")` gives this bar's events `[time, price, size, side, extra...]` (empty list when none; wrap `repeat` in `if len(ev) > 0`); `marker(bar, price, "up"|"down"|"circle"|"diamond"|"square", size, color, tip)` draws a marker whose tip shows on hover; `hbar_at(bar, lo, hi, bars, color, text)` draws a histogram bar from any bar. Test with `--feed big=big.csv` (`time,price,size,side`). Via 0.6.2: `feed_events(name, back, "oldest"|"newest"|"largest")` (up to 2,000 a bar) and `events_dropped(name)`; `ops_left()` to draw less when the budget runs low; `marker(..., tip, true)` writes the text beside it (size up to 44); `new_box(..., text, border_width, border_style)`; `heat(..., color, opacity)`; `hbar_px(lo, hi, right_px, width_px, color, text)` and `text_px(right_px, price, text, color)` for pixel placement; `fmt_time(ms, "HH:mm", "America/New_York")` and `trading_day(ms, 17, "America/New_York")` (named zones only, no viewer time zone). Via 0.6.3: `feed_events_sum(name, back, min_size)` gives `[buy_size, sell_size, buy_count, sell_count, events]` over ALL of a bar's events, and `feed_events_hist(name, back, bucket)` gives `[[price, buy, sell], ...]` per price bucket (up to 3,000 buckets); levels feeds take up to 3,000 levels and 16 values (24,000 numbers a point); `hbar_at(bar, lo, hi, bars, color, text, start_offset)` starts `start_offset` bars from the candle centre (split a footprint row: sells length `w` with start_offset `-w`, buys length `w` with start_offset `0`); `mono` (true) as the 8th value of `new_label`, 6th of `text_px` and last of `cell`/`cell_in`/`cell_style` for a fixed-width font.
 - Avoid look-ahead: compare with the previous bars' level, e.g. `close > prev(highest(high, 20))`. Fire signals once with `crossup`/`crossdown` or `cond and not prev(cond)`.
@@ -393,6 +394,61 @@ Read-only position series: `position` (`1` long, `-1` short, `0` flat), `entry_p
 
 The tester reports: net profit, net %, trades, win rate, profit factor, max drawdown,
 average trade, and the list of trades.
+
+##### Pending orders (v0.13)
+
+`buy` and `sell` alone trade at the open of the next bar. With `limit` or `stop` and a price after them the order **waits for
+its price** and fills at it, inside the bar:
+
+```via
+expert "Pullback entry"
+
+let a = ema(close, 9)
+let b = ema(close, 21)
+let vol = atr(14)
+draw a color blue
+draw b color white
+draw waiting_buy() name "Waiting buy" color gold as steps
+
+if crossup(a, b) then
+  buy limit close - vol expires 10
+  stop close - vol * 3
+  target close + vol * 2
+end
+if crossdown(a, b) then
+  cancel
+  exit
+end
+```
+
+| Statement                         | Effect                                                             |
+|-----------------------------------|--------------------------------------------------------------------|
+| `buy [size] limit <price>`        | buy when the price falls to `price` (below the market)             |
+| `buy [size] stop <price>`         | buy when the price rises to `price` (a breakout, above the market) |
+| `sell [size] limit <price>`       | sell when the price rises to `price`                               |
+| `sell [size] stop <price>`        | sell when the price falls to `price`                               |
+| `... expires <bars>`              | after the price: the order ends if it has not filled within that many bars |
+| `cancel`, `cancel buy`, `cancel sell` | take back the waiting orders, or only the buy or the sell      |
+
+- The order waits **from the bar after** the one it was written on, and stays until it fills, expires, is cancelled or is
+  replaced. A new waiting buy replaces the waiting buy, a new waiting sell the waiting sell, and a plain `buy` or `sell`
+  replaces both. `exit` closes the trade and leaves the waiting orders; write `cancel` too when they should go.
+- A bar that opens past the price fills the order at the **open**. So does a price on the wrong side of the market (a
+  `buy limit` above it, a `buy stop` below it).
+- `stop` and `target` after the order belong to the trade it will open. On a later bar with no trade open they move those of
+  the order that waits.
+- **A buy and a sell may wait together** (a range that may break either way); when one fills, the other is cancelled.
+- When a trade is open, an order of the same side does nothing, and one of the opposite side closes the trade at its price and
+  turns it round (`option shorts = no`: it only closes).
+- `waiting_buy()` and `waiting_sell()` give the price of the waiting order, `none` when there is none.
+- With `max_positions` every trade has its own waiting orders: `buy limit p tag "a"`, `cancel tag "a"`, `waiting_buy("a")`;
+  `cancel` alone takes back all of them. At most 50 trades may have orders waiting at one time.
+- **Inside one bar** a candle does not say which price came first. The tester takes the price from the open to the nearer of the
+  high and the low, then to the other, then to the close. The bar magnifier of the deep backtest reads smaller candles instead.
+- **Alerts** for these trades come when the candle closes, on the site, the phone and Telegram. They are not sent to a webhook:
+  the order filled inside the candle, so an order sent at its close would get another price.
+- A price of `none`, or `expires` below 1, places nothing. `limit`, `expires` and `cancel` are not reserved words: a script may
+  still use them as names.
 
 ##### Several trades at once (v0.12)
 
@@ -1091,6 +1147,8 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 - `htf_run(minutes, my_fn, back = 1)`: Like htf_eval, but over that timeframe's own history (v0.10): runs your function, with no arguments, on its candles and gives the value on the last finished one (back = 2 the one before). ema(close, 200) on the daily works on a 5-minute chart. The same timeframes as htf_bars.
 - `ltf(field, minutes, back = 0)`: A list of the smaller candles inside each bar (v0.8), oldest first: "time", "open", "high", "low", "close" or "volume" of its 1, 3, 5, 15, 30 or 60-minute candles. On a 15-minute chart, 1 gives up to fifteen values. The list is empty where there are no smaller candles, so check len() first. Up to 2 smaller timeframes a script.
 - `htf(field, minutes, back = 0)`: Open, high, low or close of a higher-timeframe bar built from the chart's bars. back 0 is the bar still forming (never future data), 1 the last finished one.
+- `waiting_buy(tag?)`: Price of the buy order that waits (buy limit, buy stop), or none. The tag is only for experts with option max_positions.
+- `waiting_sell(tag?)`: Price of the sell order that waits (sell limit, sell stop), or none.
 - `position(tag)`: 1 long, -1 short, 0 flat, for the trade with this tag. Needs option max_positions.
 - `entry_price(tag)`: Entry price of the trade with this tag, or none.
 - `bars_in_trade(tag)`: Bars since the trade with this tag was entered.

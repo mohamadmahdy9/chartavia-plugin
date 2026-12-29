@@ -47,6 +47,7 @@ Values in quotes below are examples.
 | `positions_tags` | with max_positions above 1 each trade needs its own tag, like: buy tag "breakout"; orders without a tag share one trade | عندما يزيد max_positions على 1 تحتاج كل صفقة إلى وسم خاص بها، مثل: buy tag "breakout"؛ فالأوامر التي بلا وسم تشترك في صفقة واحدة |
 | `which_trade` | say which trade "a value" is about, like undefined: every order in this script has a tag | حدّد الصفقة التي يخصها "a value"، مثل undefined: فكل أمر في هذا السكربت له وسم |
 | `unknown_tag` | no buy or sell has the tag "clse" (did you mean "close"?) | لا يوجد أمر buy أو sell بالوسم "clse" (هل تقصد "close"؟) |
+| `waiting_full` | an order was not placed: at most 16 trades may have orders waiting at one time; use expires or cancel | لم يوضع أحد الأوامر: لا ينتظر أكثر من 16 صفقة بأوامر معلّقة في وقت واحد؛ استخدم expires أو cancel |
 | `bad_tag` | a tag must be a text or a number, 1 to 16 characters | يجب أن يكون الوسم نصًا أو رقمًا، من حرف واحد إلى 16 حرفًا |
 | `size_cut` | an order got less than its size, or was skipped, because the open trades already use the whole account; give each trade a smaller size | أمر واحد على الأقل فُتح بحجم أقل من المطلوب أو لم يُفتح، لأن الصفقات المفتوحة تستخدم رأس المال كله؛ اجعل حجم كل صفقة أصغر |
 | `bad_info` | unknown info field "clse" (use version, author, description, license, homepage, id, credit or source) | حقل معلومات غير معروف "clse" (المتاح: version, author, description, license, homepage, id, credit, source) |

@@ -15,6 +15,7 @@ const feed_1 = require("./feed");
 const named_1 = require("./named");
 const screen_1 = require("./screen");
 const book_1 = require("./book");
+const waiting_1 = require("./waiting");
 const htf_1 = require("./htf");
 const OPTIONS = ["capital", "fee", "size", "shorts", "max_positions"];
 const INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
@@ -41,6 +42,8 @@ function check(p) {
     // Calls and names are looked up separately, so `len(xs)` still means the function.
     const v02 = new Set([...Object.keys(objects_1.OBJECT_FUNCS), ...Object.keys(objects_1.OBJECT_FUNC_AR)]);
     const reservedVar = (n) => reserved.has(n) && (!v02.has(n) || builtins_1.POSITION_SERIES.includes(n));
+    /** Later functions a script's own function may already be named after: it stays the script's. */
+    const yields = (fn) => fn === "open_trades" || waiting_1.WAITING_FNS.includes(fn);
     const globals = new Set();
     const keeps = new Set();
     /** Top-level let names: Via 0.5 lets `:=` change them too (they still start again on every bar). */
@@ -113,13 +116,14 @@ function check(p) {
                 return;
             case "call": {
                 const fname = resolveFn(e.name);
-                // A script's own function may already be called open_trades: it stays the script's.
-                const f = fname === "open_trades" && userFns.has(e.name) ? undefined : builtins_1.FUNCS[fname];
-                if (f && !expert && (book_1.TRADE_FNS.includes(fname) || fname === "open_trades")) {
+                const f = yields(fname) && userFns.has(e.name) ? undefined : builtins_1.FUNCS[fname];
+                if (f && !expert && (book_1.TRADE_FNS.includes(fname) || yields(fname))) {
                     err("expert_only", e, { what: e.name });
                     return;
                 }
                 if (book_1.TRADE_FNS.includes(fname) && e.args.length)
+                    ofTrade(fname, e.args[0], e);
+                if (f && waiting_1.WAITING_FNS.includes(fname))
                     ofTrade(fname, e.args[0], e);
                 if (fname === "option_text") {
                     const a = e.args[0];
@@ -248,7 +252,7 @@ function check(p) {
             err("not_in_tool", s, { what: s.k });
             return;
         }
-        if (inBlockFn && (s.k === "keep" || s.k === "mark" || s.k === "paint" || s.k === "alert" || s.k === "order" || s.k === "exit" || s.k === "stop" || s.k === "target")) {
+        if (inBlockFn && (s.k === "keep" || s.k === "mark" || s.k === "paint" || s.k === "alert" || s.k === "order" || s.k === "exit" || s.k === "stop" || s.k === "target" || s.k === "cancel")) {
             err("not_in_fn", s, { what: s.k === "order" ? s.side : s.k });
             return;
         }
@@ -328,7 +332,7 @@ function check(p) {
                 }
                 else
                     expr(s.body, params, true);
-                if (reserved.has(s.name) && resolveFn(s.name) !== "open_trades")
+                if (reserved.has(s.name) && !yields(resolveFn(s.name)))
                     err("reserved", s, { name: s.name });
                 else if (globals.has(s.name) || userFns.has(s.name))
                     err("redefined", s, { name: s.name });
@@ -400,6 +404,11 @@ function check(p) {
                 expertOnly(s.side);
                 if (s.size)
                     expr(s.size, locals, false);
+                if (s.at) {
+                    expr(s.at.price, locals, false);
+                    if (s.at.expires)
+                        expr(s.at.expires, locals, false);
+                }
                 orders.any++;
                 if (!s.tag)
                     orders.plain++;
@@ -414,10 +423,11 @@ function check(p) {
                 }
                 return;
             case "exit":
-                expertOnly("exit");
+            case "cancel":
+                expertOnly(s.k);
                 if (s.tag) {
                     expr(s.tag, locals, false);
-                    ofTrade("exit", s.tag, s);
+                    ofTrade(s.k, s.tag, s);
                 }
                 return;
             case "stop":

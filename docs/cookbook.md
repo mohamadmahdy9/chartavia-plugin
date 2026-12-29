@@ -32,6 +32,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [timeframes-dashboard](../examples/basics/timeframes-dashboard.via) | Seven timeframes on one dashboard | سبعة أطر زمنية في لوحة واحدة |  |
 | [text-follows-zoom](../examples/basics/text-follows-zoom.via) | Text that follows the zoom | نص يتبع تكبير الشارت |  |
 | [expert-two-strategies](../examples/basics/expert-two-strategies.via) | Two strategies in one expert, each with its own trade | استراتيجيتان في خبير واحد، لكل منهما صفقتها |  |
+| [expert-pending-breakout](../examples/basics/expert-pending-breakout.via) | Expert: pending orders on both sides of a range | خبير: أوامر معلّقة على جهتي النطاق |  |
 | [expert-breakout](../examples/basics/expert-breakout.via) | Expert: channel breakout with ATR stop | خبير: اختراق القناة مع وقف بالـ ATR |  |
 | [expert-macd-cross](../examples/basics/expert-macd-cross.via) | Expert: MACD signal-line cross | خبير: تقاطع MACD مع خط الإشارة |  |
 | [expert-bollinger-reversion](../examples/basics/expert-bollinger-reversion.via) | Expert: Bollinger Bands reversion | خبير: الارتداد من نطاقات بولينجر |  |

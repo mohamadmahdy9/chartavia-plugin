@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.TRADE_FNS = exports.TAG_WORDS = exports.MAX_TAG = exports.MAX_POSITIONS = void 0;
 exports.reportOf = reportOf;
 exports.newBook = newBook;
+const waiting_1 = require("./waiting");
 /** Most trades `option max_positions` may ask for. */
 exports.MAX_POSITIONS = 10;
 /** Longest tag, in characters. */
@@ -52,7 +53,7 @@ function byTag(list) {
         return { tag, trades: g.length, wins, winRate: (wins / g.length) * 100, netProfit: g.reduce((s, t) => s + t.profit, 0), profitFactor: factorOf(g) };
     });
 }
-/** `onCut`: an order got less of the account than it asked for, or nothing, because the open trades already use it. */
+/** `onCut`: an order got less of the account than it asked for, or nothing, because the open trades already use it (`size_cut`), or too many wait (`waiting_full`). */
 function newBook(o, n, magnify, onCut) {
     let cash = o.capital, curBar = 0, lastClose = 0;
     /** Tags with a trade open, an order waiting, or a stop or target given on this bar; in the order they came. */
@@ -65,7 +66,7 @@ function newBook(o, n, magnify, onCut) {
     const slotOf = (tag) => {
         let s = slots.get(tag);
         if (!s)
-            slots.set(tag, (s = { tag, qty: 0, entryPrice: 0, entryBar: -1, entryTime: 0, share: 0, stop: null, target: null, pending: null, pendingStop: null, pendingTarget: null }));
+            slots.set(tag, (s = { tag, qty: 0, entryPrice: 0, entryBar: -1, entryTime: 0, share: 0, stop: null, target: null, pending: null, pendingStop: null, pendingTarget: null, orders: (0, waiting_1.noOrders)(), about: null }));
         return s;
     };
     const tradeOf = (s, price, bar, time, reason) => {
@@ -73,7 +74,7 @@ function newBook(o, n, magnify, onCut) {
         const profit = (long ? price - s.entryPrice : s.entryPrice - price) * q - fee(q * s.entryPrice) - fee(q * price);
         return {
             side: long ? "long" : "short", qty: q, entryBar: s.entryBar, entryTime: s.entryTime, entryPrice: s.entryPrice,
-            exitBar: bar, exitTime: time, exitPrice: price, profit, pct: (profit / (q * s.entryPrice)) * 100, reason, ...(s.tag ? { tag: s.tag } : {}),
+            exitBar: bar, exitTime: time, exitPrice: price, profit, pct: (profit / (q * s.entryPrice)) * 100, reason, ...(s.tag ? { tag: s.tag } : {}), ...(s.by ? { by: s.by } : {}),
         };
     };
     const close = (s, price, bar, time, reason) => {
@@ -83,6 +84,7 @@ function newBook(o, n, magnify, onCut) {
         cash += s.qty * price - fee(s.qty * price);
         s.qty = 0;
         s.share = 0;
+        s.by = undefined;
         s.stop = s.target = null;
     };
     const open = (s, side, size, price, bar, time) => {
@@ -99,7 +101,7 @@ function newBook(o, n, magnify, onCut) {
         if (!(want > 0))
             return;
         if (share < want - 1e-9)
-            onCut();
+            onCut("size_cut");
         const e = eq(price);
         if (share <= 1e-9 || e <= 0 || price <= 0)
             return;
@@ -117,6 +119,8 @@ function newBook(o, n, magnify, onCut) {
     const read = (name, tag) => {
         const s = slots.get(tag), on = !!s && s.qty !== 0;
         switch (name) {
+            case "waiting_buy": return s?.orders.buy?.price ?? null;
+            case "waiting_sell": return s?.orders.sell?.price ?? null;
             case "position": return on ? Math.sign(s.qty) : 0;
             case "entry_price": return on ? s.entryPrice : null;
             case "bars_in_trade": return on ? curBar - s.entryBar : 0;
@@ -147,17 +151,65 @@ function newBook(o, n, magnify, onCut) {
                 return;
             }
             const s = kind === "exit" ? slots.get(tag) : slotOf(tag);
-            if (s)
-                s.pending = { kind, size };
+            if (!s)
+                return;
+            s.pending = { kind, size };
+            if (kind === "exit")
+                return;
+            s.about = "market";
+            for (const w of [s.orders.buy, s.orders.sell])
+                if (w && (w.bar < curBar || w.side === kind))
+                    (0, waiting_1.drop)(s.orders, w.side);
+        },
+        /** An order that waits for its price from the next bar on. */
+        wait(w, tag) {
+            if (!w)
+                return;
+            const had = slots.get(tag);
+            if (!had || !(0, waiting_1.anyWaiting)(had.orders)) {
+                let k = 0;
+                for (const x of slots.values())
+                    if ((0, waiting_1.anyWaiting)(x.orders))
+                        k++;
+                if (k >= waiting_1.MAX_WAITING) {
+                    onCut("waiting_full");
+                    return;
+                }
+            }
+            const s = slotOf(tag);
+            // A stop or target written just before the order, on the same bar.
+            if (s.about === null && s.pending === null) {
+                w.stop = s.pendingStop;
+                w.target = s.pendingTarget;
+                s.pendingStop = s.pendingTarget = null;
+            }
+            (0, waiting_1.place)(s.orders, w);
+            s.about = w;
+        },
+        /** `tag` null: the waiting orders of every trade. */
+        cancel(side, tag) {
+            for (const s of slots.values()) {
+                if (tag !== null && s.tag !== tag)
+                    continue;
+                (0, waiting_1.drop)(s.orders, side);
+                if (s.about && s.about !== "market" && s.orders[s.about.side] !== s.about)
+                    s.about = null;
+            }
         },
         protect(kind, v, tag) {
             const s = slotOf(tag);
+            if (s.about && s.about !== "market") {
+                s.about[kind] = v;
+                return;
+            }
             if (s.qty !== 0 && !(s.pending && s.pending.kind !== "exit")) {
                 if (kind === "stop")
                     s.stop = v;
                 else
                     s.target = v;
             }
+            else if (!s.about && s.orders.last)
+                s.orders.last[kind] = v;
             else if (kind === "stop")
                 s.pendingStop = v;
             else
@@ -171,6 +223,7 @@ function newBook(o, n, magnify, onCut) {
             const opening = [];
             for (const s of slots.values()) {
                 const p = s.pending;
+                s.about = null;
                 if (!p)
                     continue;
                 s.pending = null;
@@ -187,6 +240,10 @@ function newBook(o, n, magnify, onCut) {
                 open(s, side, size, px, i, t);
             let small;
             for (const s of slots.values()) {
+                if (s.qty !== 0)
+                    (0, waiting_1.drop)(s.orders, s.qty > 0 ? "buy" : "sell");
+                if ((0, waiting_1.anyWaiting)(s.orders))
+                    continue;
                 // A tag with nothing open and nothing waiting is forgotten.
                 if (s.qty === 0) {
                     slots.delete(s.tag);
@@ -211,6 +268,29 @@ function newBook(o, n, magnify, onCut) {
                 else if (hitTarget)
                     close(s, long ? Math.max(px, target) : Math.min(px, target), i, t, "target");
                 if (s.qty === 0)
+                    slots.delete(s.tag);
+            }
+            // Then the trades with waiting orders, so what closed above has left its share of the account.
+            for (const s of slots.values()) {
+                if (!(0, waiting_1.anyWaiting)(s.orders))
+                    continue;
+                const h = {
+                    held: () => s.qty, stop: () => s.stop, target: () => s.target,
+                    close: (price, reason) => close(s, price, i, t, reason),
+                    open: (w, price) => {
+                        if (w.side === "sell" && !o.shorts)
+                            return;
+                        s.pendingStop = w.stop;
+                        s.pendingTarget = w.target;
+                        open(s, w.side, w.size ?? o.size, price, i, t);
+                        s.pendingStop = s.pendingTarget = null;
+                        if (s.qty !== 0)
+                            s.by = w.type;
+                    },
+                };
+                (0, waiting_1.walk)(h, s.orders, { open: px, high: b.high[i], low: b.low[i], close: b.close[i] }, magnify && (() => (small ??= magnify(i) ?? [])));
+                (0, waiting_1.expire)(s.orders, i);
+                if (s.qty === 0 && !(0, waiting_1.anyWaiting)(s.orders))
                     slots.delete(s.tag);
             }
         },
