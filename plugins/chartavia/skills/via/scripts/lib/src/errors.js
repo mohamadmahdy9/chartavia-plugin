@@ -29,7 +29,7 @@ const M = {
     }),
     one_sort: () => ({ en: "only one column can sort the table", ar: "ترتيب الجدول يكون بعمود واحد فقط" }),
     bad_sort: (p) => ({ en: `sort takes asc or desc, not "${p.name}"`, ar: `بعد sort تُكتب asc أو desc، وليس "${p.name}"` }),
-    bad_column_as: (p) => ({ en: `unknown column format "${p.name}" (use percent, price or volume)`, ar: `تنسيق عمود غير معروف "${p.name}" (المتاح: percent, price, volume)` }),
+    bad_column_as: (p) => ({ en: `unknown column format "${p.name}" (use percent, price, volume or flag)`, ar: `تنسيق عمود غير معروف "${p.name}" (المتاح: percent, price, volume, flag)` }),
     bad_market: (p) => ({ en: `unknown market "${p.name}" (use ${p.list})`, ar: `سوق غير معروف "${p.name}" (المتاح: ${p.list})` }),
     bad_timeframe: (p) => ({ en: `unknown timeframe "${p.name}" (use ${p.list})`, ar: `إطار زمني غير معروف "${p.name}" (المتاح: ${p.list})` }),
     not_in_tool: (p) => ({
@@ -203,6 +203,18 @@ const M = {
     ltf_too_many: (p) => ({
         en: `one candle of this chart holds more than ${p.max} candles of ${p.min} minutes, so ltf() gives an empty list; read bigger ones`,
         ar: `شمعة واحدة من هذا الشارت تحوي أكثر من ${p.max} شمعة ${p.min} دقيقة، لذا تعيد ltf() قائمة فارغة؛ اقرأ شموعًا أكبر`,
+    }),
+    company_field: (p) => ({
+        en: `the value inside company() is one of these in quotes: ${p.list}`,
+        ar: `القيمة داخل company() واحدة من هذه بين علامتي تنصيص: ${p.list}`,
+    }),
+    filing_kind: (p) => ({
+        en: `the first value of ${p.name}() is one of these in quotes: ${p.list}`,
+        ar: `القيمة الأولى في ${p.name}() واحدة من هذه بين علامتي تنصيص: ${p.list}`,
+    }),
+    filing_window: (p) => ({
+        en: `filings() counts the last 1 to ${p.max} days, got ${p.got}`,
+        ar: `الدالة filings() تعدّ الإفصاحات في آخر 1 إلى ${p.max} يومًا، والقيمة المكتوبة ${p.got}`,
     }),
     feed_name: () => ({
         en: 'the first value of feed() must be the feed\'s name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall")',

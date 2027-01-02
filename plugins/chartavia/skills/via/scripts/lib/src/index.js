@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lowerNeeds = exports.lowerFor = exports.lowerFit = exports.isLowerMinutes = exports.gapsOf = exports.firstAt = exports.symbolsOf = exports.symbolsFor = exports.otherNeeds = exports.normalizeSymbol = exports.OTHER_ALIASES = exports.MAX_OTHERS = exports.alignFeed = exports.cleanFeeds = exports.feedNames = exports.FEED_FIELD_RE = exports.FEED_NAME_RE = exports.maxPointValues = exports.feedStride = exports.MAX_EVENTS = exports.MAX_EVENT_FIELDS = exports.MAX_LEVEL_VALUES = exports.MAX_FEED_LEVELS = exports.MAX_FEED_FIELDS = exports.MAX_FEEDS = exports.KEYWORDS = exports.themeColor = exports.POSITION_SERIES = exports.BAR_SERIES = exports.COLORS = exports.FUNCS = exports.LIMIT_WORDS = exports.EXPIRES_WORDS = exports.CANCEL_WORDS = exports.TAG_WORDS = exports.MAX_POSITIONS = exports.waitsForClose = exports.openTrades = exports.hasWaiting = exports.stepAhead = exports.MAX_TOOL_POINTS = exports.MAX_LEVEL = exports.MAX_DRAW = exports.timeOfBar = exports.defaultMaxMs = exports.defaultMaxOps = exports.barOfPoint = exports.ERROR_CODES = exports.makeError = exports.formatError = void 0;
-exports.VIA_VERSION = exports.SCREENER_WORDS = exports.SCREENER_TIMEFRAMES = exports.SCREENER_MARKETS = exports.MAX_COLUMNS = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = exports.isHigherMinutes = exports.higherNeeds = exports.higherFor = exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = void 0;
+exports.VIA_VERSION = exports.sampleCompany = exports.readsCompany = exports.MAX_FILING_DAYS = exports.FILING_KINDS = exports.COMPANY_FIELDS = exports.SCREENER_WORDS = exports.SCREENER_TIMEFRAMES = exports.SCREENER_MARKETS = exports.MAX_COLUMNS = exports.MAX_HIGHER = exports.HIGHER_MINUTES = exports.HIGHER_MAX_BARS = exports.HIGHER_COUNT = exports.sampleHigher = exports.isHigherMinutes = exports.higherNeeds = exports.higherFor = exports.MAX_LOWER = exports.LOWER_MINUTES = exports.LOWER_MAX_BARS = exports.sampleLower = void 0;
 exports.compile = compile;
 exports.execute = execute;
 exports.executeReport = executeReport;
@@ -103,7 +103,13 @@ Object.defineProperty(exports, "MAX_COLUMNS", { enumerable: true, get: function 
 Object.defineProperty(exports, "SCREENER_MARKETS", { enumerable: true, get: function () { return screen_2.SCREENER_MARKETS; } });
 Object.defineProperty(exports, "SCREENER_TIMEFRAMES", { enumerable: true, get: function () { return screen_2.SCREENER_TIMEFRAMES; } });
 Object.defineProperty(exports, "SCREENER_WORDS", { enumerable: true, get: function () { return screen_2.SCREENER_WORDS; } });
-exports.VIA_VERSION = "0.13.0";
+var company_1 = require("./company");
+Object.defineProperty(exports, "COMPANY_FIELDS", { enumerable: true, get: function () { return company_1.COMPANY_FIELDS; } });
+Object.defineProperty(exports, "FILING_KINDS", { enumerable: true, get: function () { return company_1.FILING_KINDS; } });
+Object.defineProperty(exports, "MAX_FILING_DAYS", { enumerable: true, get: function () { return company_1.MAX_FILING_DAYS; } });
+Object.defineProperty(exports, "readsCompany", { enumerable: true, get: function () { return company_1.readsCompany; } });
+Object.defineProperty(exports, "sampleCompany", { enumerable: true, get: function () { return company_1.sampleCompany; } });
+exports.VIA_VERSION = "0.14.0";
 /** Parses and checks a script. Never throws on bad input. */
 function compile(source) {
     let program;

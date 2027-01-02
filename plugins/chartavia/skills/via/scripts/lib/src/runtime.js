@@ -15,6 +15,7 @@ const other_1 = require("./other");
 const htf_1 = require("./htf");
 const book_1 = require("./book");
 const waiting_1 = require("./waiting");
+const company_1 = require("./company");
 const feed_1 = require("./feed");
 /** Most price rows feed_events_hist() gives for one bar (Via 0.6.3). */
 const MAX_HIST_ROWS = feed_1.MAX_FEED_LEVELS;
@@ -694,6 +695,29 @@ function run(p, input, opts = {}) {
         const v = d.points[j].v[k];
         return typeof v === "number" && Number.isFinite(v) ? v : null;
     };
+    // ---------- the company behind the symbol (Via 0.14) ----------
+    const firm = opts.company ?? null, filed = firm?.filings ? new company_1.Filings(firm.filings) : null;
+    const companyValue = (field) => {
+        if (!firm)
+            return null;
+        const x = field === "market_cap" ? (firm.shares !== undefined ? firm.shares * bars.close[i] : undefined)
+            : field === "float_percent" ? firm.floatPercent : firm[field];
+        return typeof x === "number" ? (Number.isFinite(x) ? x : null) : typeof x === "string" && x ? x : null;
+    };
+    const filingValue = (what, kind, days = 7) => {
+        if (what === "count" && (!isNum(days) || days < 1 || days > company_1.MAX_FILING_DAYS))
+            fx.fail("filing_window", { max: company_1.MAX_FILING_DAYS, got: (0, objects_1.toText)(days) });
+        if (!filed || typeof kind !== "string")
+            return null;
+        const t = bars.time[i], step = i ? t - bars.time[i - 1] : 0;
+        // The newest bar stands at the present, unless it is an old one (a replay): then it ends where the next would open.
+        const here = opts.now !== undefined && opts.now >= t && opts.now - t <= Math.max(10 * 86_400_000, 2 * step);
+        const end = i + 1 < n ? bars.time[i + 1] - 1 : here ? opts.now : t + step;
+        if (what === "count")
+            return filed.count(kind, days, end);
+        const f = filed.newest(kind, end);
+        return f ? (what === "days" ? Math.floor((end - f.t) / 86_400_000) : f.form) : null;
+    };
     const feedLevels = (nameV, backV) => {
         const name = typeof nameV === "string" ? nameV : "";
         const d = feedData.get(name);
@@ -1206,7 +1230,7 @@ function run(p, input, opts = {}) {
     // never runs script code, so two calls never overlap.
     let ctxCall, ctxVals, ctxViews;
     const ctx = {
-        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, htfBars, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist,
+        i: 0, bars, st: {}, fx, sym, other: otherValue, ltf: ltfValue, htfBars, feed: feedValue, feedLevels, feedEvents, eventsDropped, feedEventsSum, feedEventsHist, company: companyValue, filings: filingValue,
         trade: (name, tag) => (bt ? (name === null ? bt.count() : bt.read(name, tag === null && waiting_1.WAITING_FNS.includes(name) && !ctxCall.args.length ? "" : tagText(tag, ctxCall))) : null),
         opsUsed: () => ops, opsLeft: () => Math.max(0, opsEnd - ops),
         arg: (k) => {

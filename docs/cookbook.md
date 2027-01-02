@@ -25,6 +25,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 | [screener-strong-volume](../examples/basics/screener-strong-volume.via) | Screener: Egyptian stocks rising with strong volume | مرشّح: أسهم مصرية صاعدة بحجم تداول قوي |  |
 | [screener-pullback](../examples/basics/screener-pullback.via) | Screener: oversold inside a rising trend | مرشّح: تشبع بيعي داخل اتجاه صاعد |  |
 | [screener-breakout](../examples/basics/screener-breakout.via) | Screener: closing above the highest high | مرشّح: إغلاق فوق أعلى قمة |  |
+| [screener-small-float](../examples/basics/screener-small-float.via) | Screener: small float with no recent offering | مرشّح: أسهم حرة قليلة دون طرح حديث |  |
 | [expert-average-cross](../examples/basics/expert-average-cross.via) | Expert: trade the average cross | خبير: تداول تقاطع المتوسطات |  |
 | [expert-rsi-reversion](../examples/basics/expert-rsi-reversion.via) | Expert: RSI mean reversion with stop and target | خبير: الارتداد بمؤشر القوة النسبية مع وقف وهدف |  |
 | [trade-report-on-hover](../examples/basics/trade-report-on-hover.via) | Trade report on hover | تقرير الصفقة عند المرور عليها |  |
@@ -99,6 +100,7 @@ Open one, copy it into https://chartavia.com/chart/script and press Run, or ask 
 |---|---|---|---|
 | [golden-cross](../examples/screeners/golden-cross.via) | Screener: averages that crossed in the last candles | مرشّح: تقاطع متوسطين خلال آخر الشموع | bars_since() a cross, a choice input compared by its text |
 | [relative-strength](../examples/screeners/relative-strength.via) | Screener: stronger than the market index | مرشّح: أقوى من مؤشر السوق | other() with a symbol input, comparing two changes, a sorted column |
+| [small-float-offerings](../examples/screeners/small-float-offerings.via) | Screener: small float, strong volume, no recent offering | مرشّح: أسهم حرة قليلة وحجم قوي دون طرح حديث | company() figures and filings(), unknown values kept apart from zero, a flag column |
 | [squeeze](../examples/screeners/squeeze.via) | Screener: quiet ranges about to move | مرشّح: نطاقات هادئة قبل الحركة | bands() width against its own history, a yes/no column, a coloured column |
 
 ## Community library: classic studies (MIT) · مكتبة المجتمع: مؤشرات كلاسيكية (MIT)

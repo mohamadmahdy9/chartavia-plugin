@@ -8,6 +8,7 @@ exports.timeOfBar = timeOfBar;
 const builtins_1 = require("./builtins");
 const book_1 = require("./book");
 const waiting_1 = require("./waiting");
+const company_1 = require("./company");
 const astro_1 = require("./astro");
 /** Functions that draw or change chart objects and the panel (a drawing tool runs them on the newest bar only). */
 exports.DRAW_FNS = new Set(["layer", "new_line", "new_box", "new_label", "vline", "hline", "new_circle", "heat", "hbar", "hbar_at", "marker", "hbar_px", "text_px", "move", "stretch", "retext", "retip", "recolor", "restyle", "erase", "erase_all", "cell", "panel",
@@ -759,6 +760,14 @@ exports.OBJECT_FUNCS = {
     // the newest one that opened at or before this bar; back = 1 is that symbol's candle before it. The symbol is written
     // in quotes or comes from a symbol input, so the chart can fetch its candles before the run.
     other: { min: 2, max: 3, f: (a, c) => c.other(a[0], a[1], a[2] ?? 0) },
+    // ---------- the company behind the symbol (Via 0.14, screeners) ----------
+    // company(field): shares, float, float_percent, market_cap (numbers), country ("US"), sector, industry (texts), as known today.
+    company: { min: 1, max: 1, f: (a, c) => c.company(a[0]) },
+    // filings(kind, days = 7): how many official filings in the last days; filing_days(kind = "any"): days since the newest one;
+    // filing_form(kind = "any"): its form, "8-K". All none when the company's filings are not known.
+    filings: { min: 1, max: 2, f: (a, c) => c.filings("count", a[0], a[1] ?? 7) },
+    filing_days: { min: 0, max: 1, f: (a, c) => c.filings("days", a[0] ?? "any") },
+    filing_form: { min: 0, max: 1, f: (a, c) => c.filings("form", a[0] ?? "any") },
     // ---------- smaller candles (Via 0.8) ----------
     // ltf(field, minutes, back = 0): one value of each smaller candle inside this chart candle, oldest first. An empty list
     // when those candles do not go back that far. The minutes are a number or a number input, so the host can fetch them first.
@@ -812,7 +821,7 @@ exports.OBJECT_FUNC_AR = {
     "أعلى_بين": "high_between", "الرمز": "symbol", "الرمز_يحوي": "symbol_has", "أدنى_بين": "low_between", "صندوق_جديد": "new_box", "لافتة_جديدة": "new_label", "حرّك": "move", "امسح": "erase", "امسح_الكل": "erase_all", "نسق": "restyle", "غيّر_التلميح": "retip",
     "خلية": "cell", "لوحة": "panel", "لوحة_جديدة": "new_panel", "خلية_في": "cell_in", "تنسيق_خلية": "cell_style",
     "دمج_خلايا": "merge_cells", "إطار_لوحة": "panel_frame", "امسح_لوحة": "panel_clear", "نص": "to_text", "ساعة": "hour", "فريم_أعلى": "htf", "فريم_أصغر": "ltf", "رمز_آخر": "other", "بيانات_خاصة": "feed", "مستويات_خاصة": "feed_levels", "خلية_حرارة": "heat", "عمود_أفقي": "hbar", "عمود_أفقي_عند": "hbar_at", "علامة_حدث": "marker", "أحداث_خاصة": "feed_events", "أحداث_محذوفة": "events_dropped", "مجموع_أحداث": "feed_events_sum", "توزيع_أحداث": "feed_events_hist", "عمليات_مستخدمة": "ops_used", "عمليات_متبقية": "ops_left", "صيغة_وقت": "fmt_time", "يوم_تداول": "trading_day", "عمود_بكسل": "hbar_px", "نص_بكسل": "text_px",
-    ...astro_1.ASTRO_FUNC_AR, "شمعة_الوقت": "time_bar",
+    ...astro_1.ASTRO_FUNC_AR, ...company_1.COMPANY_FN_AR, "شمعة_الوقت": "time_bar",
     "افتتاح_شمعة": "bar_open", "أعلى_شمعة": "bar_high", "أدنى_شمعة": "bar_low", "إغلاق_شمعة": "bar_close", "حجم_شمعة": "bar_volume",
     "ساعة_شمعة": "bar_hour", "دالة_فريم_أعلى": "htf_eval", "خريطة": "map", "ضع_في_خريطة": "map_put", "من_خريطة": "map_get", "في_خريطة": "map_has", "احذف_من_خريطة": "map_del",
     "مفاتيح_خريطة": "map_keys", "قيم_خريطة": "map_values", "حجم_خريطة": "map_size", "أفرغ_خريطة": "map_clear", "نسخة": "copy", "صفقات_مفتوحة": "open_trades", "شراء_معلق": "waiting_buy", "بيع_معلق": "waiting_sell", "طبقة": "layer", "نص_اختيار": "option_text", "عدد_فريم_أعلى": "htf_count", "شموع_فريم_أعلى": "htf_bars", "تشغيل_فريم_أعلى": "htf_run", "دقيقة_شمعة": "bar_minute", "يوم_شمعة": "bar_weekday",

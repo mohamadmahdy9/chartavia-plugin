@@ -1,4 +1,4 @@
-# Via for AI assistants: quick version (Via 0.13.0)
+# Via for AI assistants: quick version (Via 0.14.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -45,7 +45,8 @@ Rules that are easy to get wrong:
 - Via 0.10 also: text that follows the zoom: `new_label(..., size = "auto", max_size = "large")` scales the text and its background with the candle width; `new_box(..., text_size = "auto")` fits the text to the box; both hide when too small to read. Not for panel cells or `text_px`.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
 - Via 0.9: hover text: `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show the text while the pointer is on the object (a tap on phones), up to 40 lines and 3,000 characters; update it each candle with `retip(id, text)`. `show_on_hover = zone` (an id, or a list of ids, of boxes or labels) in `new_line`, `new_label`, `new_box` draws the object only while the pointer is on that box. Optional values of these three functions (only these) may be given by name after the positional ones: `size = "small"`. Not in tools.
-- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w, 1M; US stocks from 15m up) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. Only price and volume exist: no earnings, P/E or news.
+- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume|flag] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w, 1M; US stocks from 15m up) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. No earnings, P/E, press news, trading halts or shares to borrow.
+- Via 0.14, screeners only, the company behind a US stock: `company("float")`, `"shares"`, `"float_percent"`, `"market_cap"`, `"country"` (two letters, main office; show it with `as flag`), `"sector"` (Technology, Healthcare, Financials, Real Estate, Energy, Materials, Utilities, Industrials, Consumer, Communication), `"industry"`; Egyptian stocks have country and sector only. Official filings of US stocks: `filings("offering", 30)` = how many in the last 1 to 90 days (default 7), `filing_days("8-K")`, `filing_form()`; kinds any, 8-K, 6-K, offering, results, deal, risk, people, report. Fields and kinds are literals in quotes. Counts are whole shares, so 20 million = `20000000`. Unknown is `none`, never 0, and comparisons with it are `no`: say so to the user (funds, and share counts of foreign companies, are unknown; the float is an estimate). Not inside a function run by `htf_eval`/`htf_run`. The user's own list of symbols and values goes in the script: `map("AAPL", 12.5, ...)` with `map_has(mine, symbol())`.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`), or 160 million for scripts that read `ltf()` (240 million on the member's own chart).
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
@@ -1000,13 +1001,62 @@ column trend name "Average" as price color close > trend ? blue : gray
   its own, only those are shown. `draw`, `level`, `mark` and `paint` work as in an indicator.
 - Read other symbols with `other()`, to compare with an index for example. Not in screeners: orders, chart points, `ltf()`,
   `htf_bars()`, `htf_run()` and data feeds. `htf()` and `htf_eval()` work.
+- `as flag` (v0.14) shows a two-letter country code (`"US"`) as the country's flag and name, as a picture on every device.
+
+##### The company behind a stock (v0.14)
+
+In a screener only, on US and Egyptian stocks:
+
+```via
+screener "Small float, no recent offering"
+info market "stocks"
+info timeframe "1d"
+
+match company("float") < 20000000 and filings("offering", 30) == 0 and volume > avg(volume, 20) * 2
+
+column company("float") name "Float" as volume sort asc
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("country") name "Country" as flag
+```
+
+`company(field)`, the field written in quotes, gives what is known **today**, the same on every candle:
+
+| Field | Value |
+|---|---|
+| `"shares"` | Shares outstanding |
+| `"float"` | Shares free to trade, our estimate from the company's own yearly figure |
+| `"float_percent"` | The same as a percentage of all shares |
+| `"market_cap"` | Shares outstanding times the candle's close |
+| `"country"` | Where the company's main office is, in two letters: `"US"`, `"CN"`, `"IL"` (not where it is registered) |
+| `"sector"` | US: `"Technology"`, `"Healthcare"`, `"Financials"`, `"Real Estate"`, `"Energy"`, `"Materials"`, `"Utilities"`, `"Industrials"`, `"Consumer"`, `"Communication"`. Egypt: the exchange's sector, such as `"Banks"` |
+| `"industry"` | The company's industry in the official US list, such as `"Semiconductors & Related Devices"` |
+
+Official filings of US stocks, by kind: `"any"`, `"8-K"`, `"6-K"` (foreign companies), `"offering"` (registrations and prospectuses to
+sell shares or bonds), `"results"`, `"deal"`, `"risk"` (listing notices, bankruptcy, late reports...), `"people"` (management changes),
+`"report"` (yearly and quarterly reports):
+
+- `filings(kind, days = 7)`: how many in the last 1 to 90 days. `0` means the company's filings were read and there is none.
+- `filing_days(kind = "any")`: whole days since the newest one; `0` is today. It looks back about three months.
+- `filing_form(kind = "any")`: the form of the newest one, such as `"8-K"` or `"424B5"`.
+
+A candle knows only what was filed before it ended, so `▲` marks on a chart are honest. These are filings with the regulator, not press
+news, and a filing shows up some minutes after it is published. Trading halts and shares to borrow are not available.
+
+**Not known is `none`, never zero.** Funds, coins and currencies have no company. Foreign companies and some with several share
+classes have no share count or float. Egyptian stocks have a country and a sector only. Comparisons with `none` are `no`, so such a
+symbol is not listed; write `either(company("float"), 0) < 20000000` only if you do want the unknown ones too.
+
+A list of your own, such as symbols with a value from your research, can be written in the script with a map, up to 500 pairs:
+`let mine = map("AAPL", 12.5, "TSLA", 3)`, then `match map_has(mine, symbol())` and `column map_get(mine, symbol()) name "Mine"`.
+
 - `screener`, `match`, `column`, `sort` and `percent` are not reserved: older scripts may keep them as names.
 
 Try it in the editor: press Run and the market is scanned; press a symbol to see it on the chart. A saved screener opens in the
 screener beside the chart, and can be published in the Store, free or paid, with its code open or closed.
 
 Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match`, `عمود` for `column`, `رتب تصاعدي` / `رتب تنازلي` for
-`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم` for `percent`, `price`, `volume`.
+`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم`, `علم` for `percent`, `price`, `volume`, `flag`.
 
 ## Part 3. Function list
 
@@ -1137,6 +1187,10 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 - `feed_events_sum(name, back = 0, min_size = 0)`: Totals over ALL of this bar's events, not only the 2,000 feed_events() gives (v0.6.3): [buy_size, sell_size, buy_count, sell_count, events] (side 1 buy, -1 sell; events with side 0 count in events only). Events smaller than min_size are left out. Chartavia adds them up, so the script never walks the events; each call costs one operation per 10 events.
 - `feed_events_hist(name, back, bucket)`: ALL of this bar's events summed per price bucket (v0.6.3): a list of [price, buy_size, sell_size], lowest price first, where price is the bucket's low end (bucket wide). Up to 3,000 buckets in one bar; use a bigger bucket if there are more. Each call costs one operation per 10 events.
 - `events_dropped(name, back = 0)`: How many of this bar's events feed_events() leaves out because the bar has more than 2,000 (v0.6.2), so the script can show it.
+- `company(field)`: What is known of the company behind a US or Egyptian stock (v0.14, screeners only): "shares", "float" (an estimate), "float_percent", "market_cap", "country" (two letters, where its main office is), "sector" or "industry". As of today, the same on every candle. none when it is not known, never zero: funds, and the share counts of foreign companies.
+- `filings(kind, days = 7)`: How many official filings a US company made in the last 1 to 90 days (v0.14, screeners only). Kinds: "any", "8-K", "6-K", "offering", "results", "deal", "risk", "people", "report". 0 means its filings were read and there is none; none means they are not known.
+- `filing_days(kind = "any")`: Whole days since the company's newest official filing of this kind (v0.14, screeners only); 0 is today. none when there is none in about three months, or when it is not known.
+- `filing_form(kind = "any")`: The form of the company's newest official filing of this kind, as text such as "8-K" or "424B5" (v0.14, screeners only).
 - `ops_used()`: Operations this run has used so far (v0.6.2).
 - `ops_left()`: Operations left before the run's limit (v0.6.2): draw less detail when it gets low instead of stopping.
 - `fmt_time(ms, pattern = "yyyy-MM-dd HH:mm", tz = "UTC")`: A time as text (v0.6.2), in UTC, a number of hours from UTC, or a named zone with daylight saving: America/New_York, America/Chicago, Europe/London, Europe/Berlin, Africa/Cairo, Asia/Riyadh, Asia/Dubai, Asia/Kolkata, Asia/Singapore, Asia/Hong_Kong, Asia/Tokyo, Australia/Sydney. Tokens: yyyy MM dd HH mm ss.

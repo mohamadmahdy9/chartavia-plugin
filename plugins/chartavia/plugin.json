@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "chartavia",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Chartavia (Via Script): ask for any indicator, trading expert, alert or drawing tool and get it written in Via, Chartavia's own language, checked with the real compiler and ready to paste. English and Arabic.",
   "author": { "name": "Chartavia", "url": "https://chartavia.com" },
   "homepage": "https://chartavia.com/docs/via#plugin",

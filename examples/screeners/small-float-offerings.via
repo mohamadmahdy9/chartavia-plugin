@@ -1,0 +1,26 @@
+# en: Screener: small float, strong volume, no recent offering
+# ar: مرشّح: أسهم حرة قليلة وحجم قوي دون طرح حديث
+# shows: company() figures and filings(), unknown values kept apart from zero, a flag column
+
+screener "Small float, strong volume"
+info market "stocks"
+info timeframe "1d"
+
+input most = 20 "Most free shares (millions)" 1..500
+input times = 2 "Volume against its average" 1..50
+input quiet = 30 "No offering filed in the last (days)" 1..90
+
+let free = company("float") / 1000000
+let busy = volume / avg(volume, 20)
+# none (not known) is never equal to 0, so a stock whose filings were not read is not listed
+let clean = filings("offering", quiet) == 0
+
+match free <= most and busy >= times and clean
+
+column free name "Float (M)" sort asc
+column busy name "Volume x"
+column company("market_cap") name "Market cap" as volume
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("sector") name "Sector"
+column company("country") name "Country" as flag

@@ -7,7 +7,7 @@ exports.MATCH_WORDS = ["match", "طابق"];
 exports.COLUMN_WORDS = ["column", "عمود"];
 exports.SORT_WORDS = ["sort", "رتب"];
 exports.DIR_WORDS = { asc: "asc", desc: "desc", "تصاعدي": "asc", "تنازلي": "desc" };
-exports.AS_WORDS = { percent: "percent", price: "price", volume: "volume", "نسبة": "percent", "سعر": "price", "حجم": "volume" };
+exports.AS_WORDS = { percent: "percent", price: "price", volume: "volume", flag: "flag", "علم": "flag", "نسبة": "percent", "سعر": "price", "حجم": "volume" };
 /** Most columns a screener may add beside the symbol, its price and its change. */
 exports.MAX_COLUMNS = 12;
 /** What `info market` and `info timeframe` may name: where the screener starts; the member can change both. */

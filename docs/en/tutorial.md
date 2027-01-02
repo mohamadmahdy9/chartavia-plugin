@@ -377,6 +377,8 @@ column pct(close, 5) name "5 candles" as percent
 - `match` is the condition. A symbol is listed when it is `yes` on the newest candle. There is exactly one.
 - Each `column` adds a column to the results: a value, its name, how it is written (`as percent`, `as price`,
   `as volume`) and, on one of them, the order (`sort asc` or `sort desc`).
+- On US stocks a screener can also read the company (Via 0.14): `company("float")`, `company("sector")`,
+  `filings("offering", 30)`, and `column company("country") name "Country" as flag`. What is not known is `none`, never zero.
 - `info market` and `info timeframe` say where it starts. You can choose any market before running it.
 - Press Run in the editor to scan the market, then press a symbol to see it on the chart, where `▲` marks when the
   condition began. A saved screener opens beside the chart, and you can publish it in the Store under your name.
