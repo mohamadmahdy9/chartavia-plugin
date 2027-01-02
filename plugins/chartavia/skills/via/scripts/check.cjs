@@ -19,7 +19,7 @@
 //   add --json for machine-readable output, --ar for Arabic messages
 "use strict";
 const fs = require("fs");
-const { compile, execute, formatError, higherTimeframes, lowerTimeframes, sampleHigher, sampleLower, otherSymbols, normalizeSymbol, scriptFeeds } = require("./lib/src/index.js");
+const { compile, execute, formatError, higherTimeframes, lowerTimeframes, readsCompany, sampleCompany, sampleHigher, sampleLower, otherSymbols, normalizeSymbol, scriptFeeds } = require("./lib/src/index.js");
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
@@ -146,10 +146,12 @@ for (const name of scriptFeeds(s)) {
   if (!fields.length) continue;
   feeds[name] = { fields, points: bars.map((b, i) => ({ time: b.time, v: fields.map((_, j) => +(b.close * (1 + (j % 2 ? -1 : 1) * (0.01 + 0.004 * j) + 0.002 * Math.sin(i / 9))).toFixed(5)) })) };
 }
+// The company behind the symbol, read by a screener with company() and filings() (Via 0.14): a made-up one.
+const company = readsCompany(s.program) ? sampleCompany(bars.at(-1).time) : undefined;
 // The same work limits as Store products and the chart (src/lib/via/store-bars.ts): 40 million operations and 4 s per
 // 5,000 candles, growing with more candles; scripts that read smaller candles may use 160 million in the same time.
 const f = Math.max(1, bars.length / 5000);
-const r = execute(s, bars, { inputs: placed, others, feeds, lower, higher, maxOps: Math.max(Object.keys(lower ?? {}).length ? 160_000_000 : 0, Math.round(40_000_000 * f)), maxMs: Math.round(4000 * f) });
+const r = execute(s, bars, { inputs: placed, others, feeds, lower, higher, company, maxOps: Math.max(Object.keys(lower ?? {}).length ? 160_000_000 : 0, Math.round(40_000_000 * f)), maxMs: Math.round(4000 * f) });
 const last = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]; return null; };
 const firstIdx = (arr) => arr.findIndex((v) => v !== null);
 const summary = {
@@ -194,6 +196,7 @@ else {
     console.log(`  match on the newest candle: ${r.screen.match ? "yes" : "no"} (it began ${r.marks.length} time(s) on these bars)`);
     s.columns.forEach((c, i) => console.log(`  column "${c.name}"${c.as ? ` as ${c.as}` : ""}${c.sort ? ` sort ${c.sort}` : ""}: ${r.screen.cells[i]}`));
   }
+  if (company) console.log("  company() and filings() on a made-up company; the real ones are read when it runs on Chartavia");
   const sampled = Object.keys(others).filter((k) => !given[k]);
   if (sampled.length) console.log(`  other() symbols on sample candles: ${sampled.join(", ")} (--other NAME=file.csv for real ones)`);
   const sampledLower = Object.keys(lower).filter((m) => !givenLower[m] && lower[m].length);

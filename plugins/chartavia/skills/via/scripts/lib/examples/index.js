@@ -533,6 +533,30 @@ column close > open ? "Up" : "Down" name "Candle"
 `,
     },
     {
+        id: "screener-small-float",
+        en: "Screener: small float with no recent offering",
+        ar: "مرشّح: أسهم حرة قليلة دون طرح حديث",
+        source: `screener "Small float, no recent offering"
+# company() is what is known about the company, filings() its official filings. Both give none when unknown, never 0.
+info market "stocks"
+info timeframe "1d"
+
+input most = 50 "Most free shares, millions · أقصى أسهم حرة بالمليون" 1..1000
+input quiet = 30 "No offering in the last days · دون طرح خلال أيام" 1..90
+
+let free = company("float") / 1000000
+
+match free <= most and filings("offering", quiet) == 0
+
+column free name "Float (M)" sort asc
+column volume / avg(volume, 20) name "Volume x"
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("sector") name "Sector"
+column company("country") name "Country" as flag
+`,
+    },
+    {
         id: "expert-average-cross",
         en: "Expert: trade the average cross",
         ar: "خبير: تداول تقاطع المتوسطات",

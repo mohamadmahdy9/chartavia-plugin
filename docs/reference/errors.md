@@ -15,7 +15,7 @@ Values in quotes below are examples.
 | `screener_match` | a screener needs at least one condition: match close > avg(close, 50) | يحتاج المرشّح إلى شرط واحد على الأقل: match close > avg(close, 50) |
 | `one_sort` | only one column can sort the table | ترتيب الجدول يكون بعمود واحد فقط |
 | `bad_sort` | sort takes asc or desc, not "clse" | بعد sort تُكتب asc أو desc، وليس "clse" |
-| `bad_column_as` | unknown column format "clse" (use percent, price or volume) | تنسيق عمود غير معروف "clse" (المتاح: percent, price, volume) |
+| `bad_column_as` | unknown column format "clse" (use percent, price, volume or flag) | تنسيق عمود غير معروف "clse" (المتاح: percent, price, volume, flag) |
 | `bad_market` | unknown market "clse" (use undefined) | سوق غير معروف "clse" (المتاح: undefined) |
 | `bad_timeframe` | unknown timeframe "clse" (use undefined) | إطار زمني غير معروف "clse" (المتاح: undefined) |
 | `not_in_tool` | "a value" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle | "a value" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle |
@@ -92,6 +92,9 @@ Values in quotes below are examples.
 | `ltf_not_lower` | undefined-minute candles do not fit inside this chart's candles, so ltf() gives empty lists; open a bigger timeframe that undefined minutes divide evenly | شموع undefined دقيقة لا تنقسم عليها شموع هذا الشارت، لذا تعيد ltf() قوائم فارغة؛ افتح إطارًا زمنيًا أكبر يقبل القسمة على undefined دقيقة |
 | `ltf_missing` | no undefined-minute candles for this symbol here, so ltf() gives empty lists | لا توجد شموع undefined دقيقة لهذا الرمز هنا، لذا تعيد ltf() قوائم فارغة |
 | `ltf_too_many` | one candle of this chart holds more than 16 candles of undefined minutes, so ltf() gives an empty list; read bigger ones | شمعة واحدة من هذا الشارت تحوي أكثر من 16 شمعة undefined دقيقة، لذا تعيد ltf() قائمة فارغة؛ اقرأ شموعًا أكبر |
+| `company_field` | the value inside company() is one of these in quotes: undefined | القيمة داخل company() واحدة من هذه بين علامتي تنصيص: undefined |
+| `filing_kind` | the first value of clse() is one of these in quotes: undefined | القيمة الأولى في clse() واحدة من هذه بين علامتي تنصيص: undefined |
+| `filing_window` | filings() counts the last 1 to 16 days, got 3 | الدالة filings() تعدّ الإفصاحات في آخر 1 إلى 16 يومًا، والقيمة المكتوبة 3 |
 | `feed_name` | the first value of feed() must be the feed's name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall") | القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall") |
 | `bad_feed_field` | feed "clse" has no field "3" (it has: undefined; a levels feed is read with feed_levels()) | مصدر البيانات "clse" ليس فيه الحقل "3" (المتاح: undefined) |
 | `feed_not_levels` | feed "clse" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events) | المصدر "clse" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث) |

@@ -1,4 +1,4 @@
-# Via for AI assistants: complete kit (Via 0.13.0)
+# Via for AI assistants: complete kit (Via 0.14.0)
 
 > For people: give this whole file to ChatGPT, Gemini, Claude or any AI, then ask for the indicator or expert you want.
 > Paste the result into https://chartavia.com/chart/script and press Run. Source: https://github.com/mohamadmahdy9/chartavia-plugin
@@ -45,7 +45,8 @@ Rules that are easy to get wrong:
 - Via 0.10 also: text that follows the zoom: `new_label(..., size = "auto", max_size = "large")` scales the text and its background with the candle width; `new_box(..., text_size = "auto")` fits the text to the box; both hide when too small to read. Not for panel cells or `text_px`.
 - Via 0.7 also: maps `map("top", high, "bot", low)` with `map_get(m, k, default)`, `map_put`, `map_has`, `map_del`, `map_keys`, `map_values`, `map_size`, `map_clear`, `copy` (records = maps with text keys; keep many in a kept list); `list(...)` takes up to 1,000 values; `new_box(..., text, border_width, border_style, text_align, text_valign, text_color, text_size)` with border 0 = none and `"center"`/`"middle"` text, instead of a box plus a label; `layer(id, -5..5)` to draw key lines above zones; `option_text(kind)` gives the chosen option's text (the input itself is its number). Comparisons with `none` are always `no`: test a list's `len` or use `either()` instead of `x == none`.
 - Via 0.9: hover text: `new_box(..., tooltip = "Line 1\nLine 2")` and `new_label(..., tooltip = ...)` show the text while the pointer is on the object (a tap on phones), up to 40 lines and 3,000 characters; update it each candle with `retip(id, text)`. `show_on_hover = zone` (an id, or a list of ids, of boxes or labels) in `new_line`, `new_label`, `new_box` draws the object only while the pointer is on that box. Optional values of these three functions (only these) may be given by name after the positional ones: `size = "small"`. Not in tools.
-- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w, 1M; US stocks from 15m up) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. Only price and volume exist: no earnings, P/E or news.
+- Via 0.11, screeners ("find me the stocks that..."): `screener "Title"`, then one top-level `match <condition>` (the symbol is listed when it is yes on the newest candle) and up to 12 `column <value> name "Title" [as percent|price|volume|flag] [sort asc|desc] [color c]`. `info market "egx"` (all, crypto, fx, stocks, egx) and `info timeframe "1d"` (1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w, 1M; US stocks from 15m up) say where it starts. Give the thresholds as inputs. No orders, points, `ltf`, `htf_bars`, `htf_run` or feeds; `other()`, `htf()` and `htf_eval()` work. No earnings, P/E, press news, trading halts or shares to borrow.
+- Via 0.14, screeners only, the company behind a US stock: `company("float")`, `"shares"`, `"float_percent"`, `"market_cap"`, `"country"` (two letters, main office; show it with `as flag`), `"sector"` (Technology, Healthcare, Financials, Real Estate, Energy, Materials, Utilities, Industrials, Consumer, Communication), `"industry"`; Egyptian stocks have country and sector only. Official filings of US stocks: `filings("offering", 30)` = how many in the last 1 to 90 days (default 7), `filing_days("8-K")`, `filing_form()`; kinds any, 8-K, 6-K, offering, results, deal, risk, people, report. Fields and kinds are literals in quotes. Counts are whole shares, so 20 million = `20000000`. Unknown is `none`, never 0, and comparisons with it are `no`: say so to the user (funds, and share counts of foreign companies, are unknown; the float is an estimate). Not inside a function run by `htf_eval`/`htf_run`. The user's own list of symbols and values goes in the script: `map("AAPL", 12.5, ...)` with `map_has(mine, symbol())`.
 - Limits: 32 `draw` and 32 `level` (more is an error: use `hline`, `new_line`, `new_label` instead), 3,000 marks, 3,000 lines, 3,000 boxes, 3,000 labels (the oldest is removed), 40,000 `heat` cells, 6,000 `hbar` bars, 5,000 loop steps per bar, 40 million operations on 5,000 bars (chart, Store and `tools/check.cjs`), or 160 million for scripts that read `ltf()` (240 million on the member's own chart).
 
 When a request matches an example in the file, start from that example. Never invent functions, settings or numbers. Never claim a strategy is profitable.
@@ -1174,13 +1175,62 @@ column trend name "Average" as price color close > trend ? blue : gray
   its own, only those are shown. `draw`, `level`, `mark` and `paint` work as in an indicator.
 - Read other symbols with `other()`, to compare with an index for example. Not in screeners: orders, chart points, `ltf()`,
   `htf_bars()`, `htf_run()` and data feeds. `htf()` and `htf_eval()` work.
+- `as flag` (v0.14) shows a two-letter country code (`"US"`) as the country's flag and name, as a picture on every device.
+
+##### The company behind a stock (v0.14)
+
+In a screener only, on US and Egyptian stocks:
+
+```via
+screener "Small float, no recent offering"
+info market "stocks"
+info timeframe "1d"
+
+match company("float") < 20000000 and filings("offering", 30) == 0 and volume > avg(volume, 20) * 2
+
+column company("float") name "Float" as volume sort asc
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("country") name "Country" as flag
+```
+
+`company(field)`, the field written in quotes, gives what is known **today**, the same on every candle:
+
+| Field | Value |
+|---|---|
+| `"shares"` | Shares outstanding |
+| `"float"` | Shares free to trade, our estimate from the company's own yearly figure |
+| `"float_percent"` | The same as a percentage of all shares |
+| `"market_cap"` | Shares outstanding times the candle's close |
+| `"country"` | Where the company's main office is, in two letters: `"US"`, `"CN"`, `"IL"` (not where it is registered) |
+| `"sector"` | US: `"Technology"`, `"Healthcare"`, `"Financials"`, `"Real Estate"`, `"Energy"`, `"Materials"`, `"Utilities"`, `"Industrials"`, `"Consumer"`, `"Communication"`. Egypt: the exchange's sector, such as `"Banks"` |
+| `"industry"` | The company's industry in the official US list, such as `"Semiconductors & Related Devices"` |
+
+Official filings of US stocks, by kind: `"any"`, `"8-K"`, `"6-K"` (foreign companies), `"offering"` (registrations and prospectuses to
+sell shares or bonds), `"results"`, `"deal"`, `"risk"` (listing notices, bankruptcy, late reports...), `"people"` (management changes),
+`"report"` (yearly and quarterly reports):
+
+- `filings(kind, days = 7)`: how many in the last 1 to 90 days. `0` means the company's filings were read and there is none.
+- `filing_days(kind = "any")`: whole days since the newest one; `0` is today. It looks back about three months.
+- `filing_form(kind = "any")`: the form of the newest one, such as `"8-K"` or `"424B5"`.
+
+A candle knows only what was filed before it ended, so `▲` marks on a chart are honest. These are filings with the regulator, not press
+news, and a filing shows up some minutes after it is published. Trading halts and shares to borrow are not available.
+
+**Not known is `none`, never zero.** Funds, coins and currencies have no company. Foreign companies and some with several share
+classes have no share count or float. Egyptian stocks have a country and a sector only. Comparisons with `none` are `no`, so such a
+symbol is not listed; write `either(company("float"), 0) < 20000000` only if you do want the unknown ones too.
+
+A list of your own, such as symbols with a value from your research, can be written in the script with a map, up to 500 pairs:
+`let mine = map("AAPL", 12.5, "TSLA", 3)`, then `match map_has(mine, symbol())` and `column map_get(mine, symbol()) name "Mine"`.
+
 - `screener`, `match`, `column`, `sort` and `percent` are not reserved: older scripts may keep them as names.
 
 Try it in the editor: press Run and the market is scanned; press a symbol to see it on the chart. A saved screener opens in the
 screener beside the chart, and can be published in the Store, free or paid, with its code open or closed.
 
 Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match`, `عمود` for `column`, `رتب تصاعدي` / `رتب تنازلي` for
-`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم` for `percent`, `price`, `volume`.
+`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم`, `علم` for `percent`, `price`, `volume`, `flag`.
 
 ## Part 3. Every built-in series, function and keyword
 
@@ -1377,6 +1427,10 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 | `feed_events_sum(name, back = 0, min_size = 0)` | Totals over ALL of this bar's events, not only the 2,000 feed_events() gives (v0.6.3): [buy_size, sell_size, buy_count, sell_count, events] (side 1 buy, -1 sell; events with side 0 count in events only). Events smaller than min_size are left out. Chartavia adds them up, so the script never walks the events; each call costs one operation per 10 events. <br>مجاميع كل أحداث هذه الشمعة، لا الـ 2000 التي تعطيها feed_events() فقط (الإصدار 0.6.3): [حجم_الشراء، حجم_البيع، عدد_الشراء، عدد_البيع، عدد_الأحداث] (الجانب 1 شراء و-1 بيع؛ والأحداث بجانب 0 تُعد في عدد الأحداث فقط). وتُستبعد الأحداث الأصغر من min_size. تجمعها شارتاڤيا فلا يمر السكربت على الأحداث؛ وتكلف كل مرة عملية واحدة لكل 10 أحداث. | `let s = feed_events_sum("tape", 0, 10)` |
 | `feed_events_hist(name, back, bucket)` | ALL of this bar's events summed per price bucket (v0.6.3): a list of [price, buy_size, sell_size], lowest price first, where price is the bucket's low end (bucket wide). Up to 3,000 buckets in one bar; use a bigger bucket if there are more. Each call costs one operation per 10 events. <br>كل أحداث هذه الشمعة مجموعة لكل شريحة سعرية (الإصدار 0.6.3): قائمة من [السعر، حجم_الشراء، حجم_البيع]، الأقل سعرًا أولًا، والسعر هو بداية الشريحة (عرضها bucket). حتى 3000 شريحة في الشمعة؛ واستخدم شريحة أكبر إن زادت. وتكلف كل مرة عملية واحدة لكل 10 أحداث. | `let rows = feed_events_hist("tape", 0, 0.25)` |
 | `events_dropped(name, back = 0)` | How many of this bar's events feed_events() leaves out because the bar has more than 2,000 (v0.6.2), so the script can show it. <br>عدد أحداث هذه الشمعة التي تتركها feed_events() لأن الشمعة فيها أكثر من 2000 حدث (الإصدار 0.6.2)، ليعرضه السكربت. | `let lost = events_dropped("big")` |
+| `company(field)` | What is known of the company behind a US or Egyptian stock (v0.14, screeners only): "shares", "float" (an estimate), "float_percent", "market_cap", "country" (two letters, where its main office is), "sector" or "industry". As of today, the same on every candle. none when it is not known, never zero: funds, and the share counts of foreign companies. <br>ما هو معروف عن الشركة صاحبة السهم الأمريكي أو المصري (الإصدار 0.14، في المرشّحات فقط): "shares" عدد الأسهم، أو "float" الأسهم الحرة (تقدير)، أو "float_percent" نسبتها، أو "market_cap" القيمة السوقية، أو "country" الدولة بحرفين حيث مقرها الرئيسي، أو "sector" القطاع، أو "industry" النشاط. القيمة كما هي اليوم وواحدة على كل الشموع. تعيد none إن لم تكن معروفة، ولا تعيد صفرًا أبدًا: مثل الصناديق، وعدد أسهم الشركات الأجنبية. | `match company("float") < 20000000` |
+| `filings(kind, days = 7)` | How many official filings a US company made in the last 1 to 90 days (v0.14, screeners only). Kinds: "any", "8-K", "6-K", "offering", "results", "deal", "risk", "people", "report". 0 means its filings were read and there is none; none means they are not known. <br>عدد الإفصاحات الرسمية لشركة أمريكية في آخر 1 إلى 90 يومًا (الإصدار 0.14، في المرشّحات فقط). الأنواع: "any" الكل، و‎"8-K"، و‎"6-K"، و"offering" الطروحات، و"results" النتائج، و"deal" الصفقات، و"risk" المخاطر، و"people" الإدارة، و"report" التقارير الدورية. القيمة 0 تعني أن إفصاحاتها قُرئت ولا يوجد شيء، وnone تعني أنها غير معروفة. | `match filings("offering", 30) == 0` |
+| `filing_days(kind = "any")` | Whole days since the company's newest official filing of this kind (v0.14, screeners only); 0 is today. none when there is none in about three months, or when it is not known. <br>عدد الأيام الكاملة منذ أحدث إفصاح رسمي للشركة من هذا النوع (الإصدار 0.14، في المرشّحات فقط)، و0 تعني اليوم. تعيد none إن لم يوجد إفصاح خلال نحو ثلاثة أشهر أو لم يكن معروفًا. | `column filing_days("8-K") name "Days since 8-K"` |
+| `filing_form(kind = "any")` | The form of the company's newest official filing of this kind, as text such as "8-K" or "424B5" (v0.14, screeners only). <br>نموذج أحدث إفصاح رسمي للشركة من هذا النوع، نصًا مثل ‎"8-K" أو ‎"424B5" (الإصدار 0.14، في المرشّحات فقط). | `column filing_form() name "Last filing"` |
 | `ops_used()` | Operations this run has used so far (v0.6.2). <br>عدد العمليات التي استهلكها التشغيل حتى الآن (الإصدار 0.6.2). | `let u = ops_used()` |
 | `ops_left()` | Operations left before the run's limit (v0.6.2): draw less detail when it gets low instead of stopping. <br>العمليات المتبقية قبل حد التشغيل (الإصدار 0.6.2): ارسم تفاصيل أقل عندما تقل بدل أن يتوقف السكربت. | `let fine = ops_left() > 500000` |
 | `fmt_time(ms, pattern = "yyyy-MM-dd HH:mm", tz = "UTC")` | A time as text (v0.6.2), in UTC, a number of hours from UTC, or a named zone with daylight saving: America/New_York, America/Chicago, Europe/London, Europe/Berlin, Africa/Cairo, Asia/Riyadh, Asia/Dubai, Asia/Kolkata, Asia/Singapore, Asia/Hong_Kong, Asia/Tokyo, Australia/Sydney. Tokens: yyyy MM dd HH mm ss. <br>وقت في صورة نص (الإصدار 0.6.2) بتوقيت UTC، أو بفارق ساعات عنه، أو بمنطقة زمنية مسماة مع التوقيت الصيفي، مثل America/New_York وAfrica/Cairo. الرموز: yyyy MM dd HH mm ss. | `let t = fmt_time(time, "HH:mm", "America/New_York")` |
@@ -1476,6 +1530,10 @@ Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match
 - `شراء_معلق` = `waiting_buy`
 - `بيع_معلق` = `waiting_sell`
 - `رمز_آخر` = `other`
+- `الشركة` = `company`
+- `إفصاحات` = `filings`
+- `أيام_الإفصاح` = `filing_days`
+- `نموذج_الإفصاح` = `filing_form`
 - `بيانات_خاصة` = `feed`
 - `مستويات_خاصة` = `feed_levels`
 - `خلية_حرارة` = `heat`
@@ -2581,6 +2639,36 @@ column (close / ceiling - 1) * 100 name "Above the high" as percent sort desc
 column ceiling name "Old high" as price
 column volume / avg(volume, 20) name "Volume x"
 column close > open ? "Up" : "Down" name "Candle"
+```
+
+### screener-small-float
+
+Screener: small float with no recent offering
+
+مرشّح: أسهم حرة قليلة دون طرح حديث
+
+```via
+# en: Screener: small float with no recent offering
+# ar: مرشّح: أسهم حرة قليلة دون طرح حديث
+
+screener "Small float, no recent offering"
+# company() is what is known about the company, filings() its official filings. Both give none when unknown, never 0.
+info market "stocks"
+info timeframe "1d"
+
+input most = 50 "Most free shares, millions · أقصى أسهم حرة بالمليون" 1..1000
+input quiet = 30 "No offering in the last days · دون طرح خلال أيام" 1..90
+
+let free = company("float") / 1000000
+
+match free <= most and filings("offering", quiet) == 0
+
+column free name "Float (M)" sort asc
+column volume / avg(volume, 20) name "Volume x"
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("sector") name "Sector"
+column company("country") name "Country" as flag
 ```
 
 ### expert-average-cross
@@ -4912,6 +5000,41 @@ column market name "Index change" as percent
 draw own name "Its change"
 ```
 
+### small-float-offerings
+
+Screener: small float, strong volume, no recent offering
+
+مرشّح: أسهم حرة قليلة وحجم قوي دون طرح حديث
+
+```via
+# en: Screener: small float, strong volume, no recent offering
+# ar: مرشّح: أسهم حرة قليلة وحجم قوي دون طرح حديث
+# shows: company() figures and filings(), unknown values kept apart from zero, a flag column
+
+screener "Small float, strong volume"
+info market "stocks"
+info timeframe "1d"
+
+input most = 20 "Most free shares (millions)" 1..500
+input times = 2 "Volume against its average" 1..50
+input quiet = 30 "No offering filed in the last (days)" 1..90
+
+let free = company("float") / 1000000
+let busy = volume / avg(volume, 20)
+# none (not known) is never equal to 0, so a stock whose filings were not read is not listed
+let clean = filings("offering", quiet) == 0
+
+match free <= most and busy >= times and clean
+
+column free name "Float (M)" sort asc
+column busy name "Volume x"
+column company("market_cap") name "Market cap" as volume
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("sector") name "Sector"
+column company("country") name "Country" as flag
+```
+
 ### squeeze
 
 Screener: quiet ranges about to move
@@ -6850,7 +6973,7 @@ Values in quotes below are examples.
 | `screener_match` | a screener needs at least one condition: match close > avg(close, 50) | يحتاج المرشّح إلى شرط واحد على الأقل: match close > avg(close, 50) |
 | `one_sort` | only one column can sort the table | ترتيب الجدول يكون بعمود واحد فقط |
 | `bad_sort` | sort takes asc or desc, not "clse" | بعد sort تُكتب asc أو desc، وليس "clse" |
-| `bad_column_as` | unknown column format "clse" (use percent, price or volume) | تنسيق عمود غير معروف "clse" (المتاح: percent, price, volume) |
+| `bad_column_as` | unknown column format "clse" (use percent, price, volume or flag) | تنسيق عمود غير معروف "clse" (المتاح: percent, price, volume, flag) |
 | `bad_market` | unknown market "clse" (use undefined) | سوق غير معروف "clse" (المتاح: undefined) |
 | `bad_timeframe` | unknown timeframe "clse" (use undefined) | إطار زمني غير معروف "clse" (المتاح: undefined) |
 | `not_in_tool` | "a value" cannot be used in a drawing tool; draw with new_line, new_box, new_label, vline, hline or new_circle | "a value" لا يُستخدم في أداة الرسم؛ ارسم بـ new_line أو new_box أو new_label أو vline أو hline أو new_circle |
@@ -6927,6 +7050,9 @@ Values in quotes below are examples.
 | `ltf_not_lower` | undefined-minute candles do not fit inside this chart's candles, so ltf() gives empty lists; open a bigger timeframe that undefined minutes divide evenly | شموع undefined دقيقة لا تنقسم عليها شموع هذا الشارت، لذا تعيد ltf() قوائم فارغة؛ افتح إطارًا زمنيًا أكبر يقبل القسمة على undefined دقيقة |
 | `ltf_missing` | no undefined-minute candles for this symbol here, so ltf() gives empty lists | لا توجد شموع undefined دقيقة لهذا الرمز هنا، لذا تعيد ltf() قوائم فارغة |
 | `ltf_too_many` | one candle of this chart holds more than 16 candles of undefined minutes, so ltf() gives an empty list; read bigger ones | شمعة واحدة من هذا الشارت تحوي أكثر من 16 شمعة undefined دقيقة، لذا تعيد ltf() قائمة فارغة؛ اقرأ شموعًا أكبر |
+| `company_field` | the value inside company() is one of these in quotes: undefined | القيمة داخل company() واحدة من هذه بين علامتي تنصيص: undefined |
+| `filing_kind` | the first value of clse() is one of these in quotes: undefined | القيمة الأولى في clse() واحدة من هذه بين علامتي تنصيص: undefined |
+| `filing_window` | filings() counts the last 1 to 16 days, got 3 | الدالة filings() تعدّ الإفصاحات في آخر 1 إلى 16 يومًا، والقيمة المكتوبة 3 |
 | `feed_name` | the first value of feed() must be the feed's name in quotes: lower case letters, digits and "_", e.g. feed("gex", "call_wall") | القيمة الأولى في feed() يجب أن تكون اسم مصدر البيانات بين علامتي تنصيص: حروف إنجليزية صغيرة وأرقام و"_"، مثل feed("gex", "call_wall") |
 | `bad_feed_field` | feed "clse" has no field "3" (it has: undefined; a levels feed is read with feed_levels()) | مصدر البيانات "clse" ليس فيه الحقل "3" (المتاح: undefined) |
 | `feed_not_levels` | feed "clse" is not a levels feed: feed_levels() reads levels feeds only (feed() reads series, feed_events() reads events) | المصدر "clse" ليس مصدر مستويات: الدالة feed_levels() تقرأ مصادر المستويات فقط (feed() للقيم، وfeed_events() للأحداث) |

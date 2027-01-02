@@ -1120,10 +1120,59 @@ column trend name "Average" as price color close > trend ? blue : gray
   its own, only those are shown. `draw`, `level`, `mark` and `paint` work as in an indicator.
 - Read other symbols with `other()`, to compare with an index for example. Not in screeners: orders, chart points, `ltf()`,
   `htf_bars()`, `htf_run()` and data feeds. `htf()` and `htf_eval()` work.
+- `as flag` (v0.14) shows a two-letter country code (`"US"`) as the country's flag and name, as a picture on every device.
+
+### The company behind a stock (v0.14)
+
+In a screener only, on US and Egyptian stocks:
+
+```via
+screener "Small float, no recent offering"
+info market "stocks"
+info timeframe "1d"
+
+match company("float") < 20000000 and filings("offering", 30) == 0 and volume > avg(volume, 20) * 2
+
+column company("float") name "Float" as volume sort asc
+column filing_form() name "Last filing"
+column filing_days() name "Days ago"
+column company("country") name "Country" as flag
+```
+
+`company(field)`, the field written in quotes, gives what is known **today**, the same on every candle:
+
+| Field | Value |
+|---|---|
+| `"shares"` | Shares outstanding |
+| `"float"` | Shares free to trade, our estimate from the company's own yearly figure |
+| `"float_percent"` | The same as a percentage of all shares |
+| `"market_cap"` | Shares outstanding times the candle's close |
+| `"country"` | Where the company's main office is, in two letters: `"US"`, `"CN"`, `"IL"` (not where it is registered) |
+| `"sector"` | US: `"Technology"`, `"Healthcare"`, `"Financials"`, `"Real Estate"`, `"Energy"`, `"Materials"`, `"Utilities"`, `"Industrials"`, `"Consumer"`, `"Communication"`. Egypt: the exchange's sector, such as `"Banks"` |
+| `"industry"` | The company's industry in the official US list, such as `"Semiconductors & Related Devices"` |
+
+Official filings of US stocks, by kind: `"any"`, `"8-K"`, `"6-K"` (foreign companies), `"offering"` (registrations and prospectuses to
+sell shares or bonds), `"results"`, `"deal"`, `"risk"` (listing notices, bankruptcy, late reports...), `"people"` (management changes),
+`"report"` (yearly and quarterly reports):
+
+- `filings(kind, days = 7)`: how many in the last 1 to 90 days. `0` means the company's filings were read and there is none.
+- `filing_days(kind = "any")`: whole days since the newest one; `0` is today. It looks back about three months.
+- `filing_form(kind = "any")`: the form of the newest one, such as `"8-K"` or `"424B5"`.
+
+A candle knows only what was filed before it ended, so `▲` marks on a chart are honest. These are filings with the regulator, not press
+news, and a filing shows up some minutes after it is published. Trading halts and shares to borrow are not available.
+
+**Not known is `none`, never zero.** Funds, coins and currencies have no company. Foreign companies and some with several share
+classes have no share count or float. Egyptian stocks have a country and a sector only. Comparisons with `none` are `no`, so such a
+symbol is not listed; write `either(company("float"), 0) < 20000000` only if you do want the unknown ones too.
+
+A list of your own, such as symbols with a value from your research, can be written in the script with a map, up to 500 pairs:
+`let mine = map("AAPL", 12.5, "TSLA", 3)`, then `match map_has(mine, symbol())` and `column map_get(mine, symbol()) name "Mine"`.
+
 - `screener`, `match`, `column`, `sort` and `percent` are not reserved: older scripts may keep them as names.
 
 Try it in the editor: press Run and the market is scanned; press a symbol to see it on the chart. A saved screener opens in the
 screener beside the chart, and can be published in the Store, free or paid, with its code open or closed.
 
 Arabic words: `مرشّح` (or `ماسح`) for the header, `طابق` for `match`, `عمود` for `column`, `رتب تصاعدي` / `رتب تنازلي` for
-`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم` for `percent`, `price`, `volume`.
+`sort asc` / `sort desc`, and `نسبة`, `سعر`, `حجم`, `علم` for `percent`, `price`, `volume`, `flag`.

@@ -16,6 +16,7 @@ const named_1 = require("./named");
 const screen_1 = require("./screen");
 const book_1 = require("./book");
 const waiting_1 = require("./waiting");
+const company_1 = require("./company");
 const htf_1 = require("./htf");
 const OPTIONS = ["capital", "fee", "size", "shorts", "max_positions"];
 const INFO_FIELDS = ["version", "author", "description", "license", "homepage", "id", "credit", "source"];
@@ -44,6 +45,7 @@ function check(p) {
     const reservedVar = (n) => reserved.has(n) && (!v02.has(n) || builtins_1.POSITION_SERIES.includes(n));
     /** Later functions a script's own function may already be named after: it stays the script's. */
     const yields = (fn) => fn === "open_trades" || waiting_1.WAITING_FNS.includes(fn);
+    const later = (fn) => yields(fn) || company_1.COMPANY_FNS.includes(fn);
     const globals = new Set();
     const keeps = new Set();
     /** Top-level let names: Via 0.5 lets `:=` change them too (they still start again on every bar). */
@@ -116,7 +118,7 @@ function check(p) {
                 return;
             case "call": {
                 const fname = resolveFn(e.name);
-                const f = yields(fname) && userFns.has(e.name) ? undefined : builtins_1.FUNCS[fname];
+                const f = later(fname) && userFns.has(e.name) ? undefined : builtins_1.FUNCS[fname];
                 if (f && !expert && (book_1.TRADE_FNS.includes(fname) || yields(fname))) {
                     err("expert_only", e, { what: e.name });
                     return;
@@ -130,6 +132,15 @@ function check(p) {
                     if (e.args.length !== 1 || a.k !== "name" || locals.has(a.name) || !optionInputs.has(a.name))
                         err("option_text", a ?? e);
                     return;
+                }
+                if (f && company_1.COMPANY_FNS.includes(fname)) {
+                    if (p.kind !== "screener") {
+                        err("screener_only", e, { what: e.name });
+                        return;
+                    }
+                    const a = e.args[0], list = fname === "company" ? company_1.COMPANY_FIELDS : company_1.FILING_KINDS;
+                    if (a && (a.k !== "str" || !list.includes(a.v)))
+                        err(fname === "company" ? "company_field" : "filing_kind", a, { name: e.name, list: list.join(", ") });
                 }
                 if (p.kind === "screener" && (NOT_IN_SCREENER.includes(fname) || fname.startsWith("feed_")))
                     err("not_in_screener", e, { what: e.name });
@@ -332,7 +343,7 @@ function check(p) {
                 }
                 else
                     expr(s.body, params, true);
-                if (reserved.has(s.name) && !yields(resolveFn(s.name)))
+                if (reserved.has(s.name) && !later(resolveFn(s.name)))
                     err("reserved", s, { name: s.name });
                 else if (globals.has(s.name) || userFns.has(s.name))
                     err("redefined", s, { name: s.name });
